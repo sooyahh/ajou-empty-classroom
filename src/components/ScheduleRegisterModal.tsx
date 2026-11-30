@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarPlus, Search, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import {
   DAY_KEYS,
   DAY_LABELS,
@@ -72,14 +72,14 @@ export function ScheduleRegisterModal({
       return;
     }
     if (!organization.trim() || !title.trim()) {
-      setErrorMsg('단체/수업명과 일정 제목을 입력해 주세요.');
+      setErrorMsg('단체·과목명과 일정 제목을 입력해 주세요.');
       return;
     }
 
     const startMin = parseTimeToMin(startTime);
     const endMin = parseTimeToMin(endTime);
     if (endMin <= startMin) {
-      setErrorMsg('종료 시각은 시작 시각보다 늦어야 합니다.');
+      setErrorMsg('종료 시각은 시작 시각보다 늦어야 해요.');
       return;
     }
 
@@ -114,7 +114,7 @@ export function ScheduleRegisterModal({
       await onSubmit(schedule);
       onClose();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : '등록 중 오류가 발생했습니다.');
+      setErrorMsg(err instanceof Error ? err.message : '등록 중 오류가 발생했어요.');
     } finally {
       setSaving(false);
     }
@@ -122,37 +122,45 @@ export function ScheduleRegisterModal({
 
   return (
     <div
-      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-ink/30 backdrop-blur-[1px] sm:items-center sm:p-4"
+      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-grey-900/35 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="동아리 및 보강 일정 등록"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-t-[16px] border border-line bg-surface shadow-xl sm:rounded-[12px]"
+        className="w-full max-w-md overflow-hidden rounded-t-[20px] bg-white shadow-2xl sm:rounded-[18px]"
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 className="flex items-center gap-2 text-[15px] font-bold tracking-tight text-ink">
-            <CalendarPlus className="h-4 w-4 text-brand" strokeWidth={1.75} />
-            동아리 · 보강 · 대관 일정 등록
+        {/* Mobile Handle */}
+        <div
+          className="mx-auto mt-2.5 h-1 w-9 rounded-full bg-grey-200 sm:hidden"
+          aria-hidden="true"
+        />
+
+        <div className="flex items-center justify-between px-5 pt-4 pb-3">
+          <h2 className="text-[18px] font-bold tracking-tight text-grey-900">
+            동아리 · 보강 일정 등록
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="rounded-[6px] p-1.5 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+            className="rounded-full p-2 text-grey-400 transition-colors hover:bg-grey-100 hover:text-grey-800"
           >
-            <X className="h-4 w-4" strokeWidth={1.75} />
+            <X className="h-[18px] w-[18px]" strokeWidth={1.75} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="max-h-[80vh] space-y-4 overflow-y-auto px-5 py-4">
+        <form onSubmit={handleSubmit} className="max-h-[82vh] space-y-4 overflow-y-auto px-5 pb-5">
           {/* Room Search */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
+            <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
               강의실 선택
             </label>
             <div className="relative">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-grey-500"
                 strokeWidth={1.75}
               />
               <input
@@ -163,11 +171,11 @@ export function ScheduleRegisterModal({
                   setSelectedRoom(null);
                 }}
                 placeholder="예: 팔409, 다B106, 성203"
-                className="w-full rounded-[8px] border border-line bg-surface py-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+                className="h-11 w-full rounded-[12px] bg-grey-100 pl-10 pr-3 text-[14px] text-grey-900 placeholder:text-grey-500 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
               />
             </div>
             {suggestions.length > 0 && (
-              <div className="mt-1 divide-y divide-line/60 overflow-hidden rounded-[8px] border border-line bg-surface shadow-sm">
+              <div className="mt-1.5 divide-y divide-grey-100 overflow-hidden rounded-[12px] border border-grey-200 bg-white shadow-sm">
                 {suggestions.map((r) => (
                   <button
                     key={r.id}
@@ -176,16 +184,16 @@ export function ScheduleRegisterModal({
                       setSelectedRoom(r);
                       setRoomSearch(r.displayName);
                     }}
-                    className="flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-brand-soft/60"
+                    className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-[13px] hover:bg-grey-50"
                   >
-                    <span className="font-semibold text-ink">{r.displayName}</span>
-                    <span className="font-num text-ink-muted">{r.shortCode}</span>
+                    <span className="font-semibold text-grey-900">{r.displayName}</span>
+                    <span className="text-grey-400">{r.shortCode}</span>
                   </button>
                 ))}
               </div>
             )}
             {selectedRoom && (
-              <p className="mt-1.5 text-[11px] font-medium text-sage">
+              <p className="mt-1.5 text-[12px] font-medium text-sage">
                 선택됨: {selectedRoom.displayName} ({selectedRoom.shortCode})
               </p>
             )}
@@ -193,7 +201,7 @@ export function ScheduleRegisterModal({
 
           {/* Category */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
+            <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
               일정 유형
             </label>
             <div className="grid grid-cols-3 gap-1.5">
@@ -208,10 +216,10 @@ export function ScheduleRegisterModal({
                   key={val}
                   type="button"
                   onClick={() => setCategory(val)}
-                  className={`rounded-[8px] border py-2 text-xs font-medium transition-colors ${
+                  className={`h-9 rounded-[10px] text-[13px] font-medium ${
                     category === val
-                      ? 'border-brand bg-brand text-white'
-                      : 'border-line bg-surface text-ink-secondary hover:border-line-strong hover:text-ink'
+                      ? 'bg-grey-900 text-white'
+                      : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
                   }`}
                 >
                   {label}
@@ -222,17 +230,17 @@ export function ScheduleRegisterModal({
 
           {/* Scope */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
+            <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
               반복 여부
             </label>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="flex rounded-[10px] bg-grey-100 p-1">
               <button
                 type="button"
                 onClick={() => setScope('ONCE')}
-                className={`rounded-[8px] border py-2 text-xs font-medium transition-colors ${
+                className={`h-8 flex-1 rounded-[8px] text-[13px] ${
                   scope === 'ONCE'
-                    ? 'border-ink bg-ink text-white'
-                    : 'border-line bg-surface text-ink-secondary hover:border-line-strong'
+                    ? 'bg-white font-semibold text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                    : 'text-grey-600'
                 }`}
               >
                 특정 날짜 (1회성)
@@ -240,10 +248,10 @@ export function ScheduleRegisterModal({
               <button
                 type="button"
                 onClick={() => setScope('WEEKLY')}
-                className={`rounded-[8px] border py-2 text-xs font-medium transition-colors ${
+                className={`h-8 flex-1 rounded-[8px] text-[13px] ${
                   scope === 'WEEKLY'
-                    ? 'border-ink bg-ink text-white'
-                    : 'border-line bg-surface text-ink-secondary hover:border-line-strong'
+                    ? 'bg-white font-semibold text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                    : 'text-grey-600'
                 }`}
               >
                 매주 반복 (정기모임)
@@ -255,17 +263,17 @@ export function ScheduleRegisterModal({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {scope === 'ONCE' ? (
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">날짜</label>
+                <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">날짜</label>
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="font-num w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-xs font-medium text-ink focus:border-brand focus:outline-none"
+                  className="h-10 w-full rounded-[10px] bg-grey-100 px-3 text-[13px] font-medium text-grey-900 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
                 />
               </div>
             ) : (
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
+                <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
                   매주 요일
                 </label>
                 <div className="flex gap-1">
@@ -274,10 +282,10 @@ export function ScheduleRegisterModal({
                       key={d}
                       type="button"
                       onClick={() => setDay(d)}
-                      className={`h-8 flex-1 rounded-[6px] text-xs font-medium transition-colors ${
+                      className={`h-9 flex-1 rounded-[8px] text-[12px] font-medium ${
                         day === d
-                          ? 'bg-brand text-white'
-                          : 'bg-surface-muted text-ink-secondary hover:text-ink'
+                          ? 'bg-grey-900 text-white'
+                          : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
                       }`}
                     >
                       {DAY_LABELS[d]}
@@ -288,7 +296,7 @@ export function ScheduleRegisterModal({
             )}
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
+              <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
                 사용 시간
               </label>
               <div className="flex items-center gap-1.5">
@@ -296,14 +304,14 @@ export function ScheduleRegisterModal({
                   type="time"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  className="font-num w-full rounded-[8px] border border-line bg-surface px-2 py-2 text-xs font-medium text-ink focus:border-brand focus:outline-none"
+                  className="h-10 w-full rounded-[10px] bg-grey-100 px-2.5 text-[13px] font-medium text-grey-900 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
                 />
-                <span className="text-ink-muted">–</span>
+                <span className="text-grey-400">–</span>
                 <input
                   type="time"
                   value={endTime}
                   onChange={(e) => setEndTime(e.target.value)}
-                  className="font-num w-full rounded-[8px] border border-line bg-surface px-2 py-2 text-xs font-medium text-ink focus:border-brand focus:outline-none"
+                  className="h-10 w-full rounded-[10px] bg-grey-100 px-2.5 text-[13px] font-medium text-grey-900 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
                 />
               </div>
             </div>
@@ -312,8 +320,8 @@ export function ScheduleRegisterModal({
           {/* Organization & Title */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
-                단체 / 과목명
+              <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
+                단체 · 과목명
               </label>
               <input
                 type="text"
@@ -321,11 +329,11 @@ export function ScheduleRegisterModal({
                 onChange={(e) => setOrganization(e.target.value)}
                 placeholder="예: 수학과 소학회 MiC"
                 maxLength={40}
-                className="w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+                className="h-10 w-full rounded-[10px] bg-grey-100 px-3 text-[13px] text-grey-900 placeholder:text-grey-500 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
               />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-ink-secondary">
+              <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
                 일정 제목
               </label>
               <input
@@ -334,13 +342,13 @@ export function ScheduleRegisterModal({
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="예: 정기 세미나 / 기말 보강"
                 maxLength={50}
-                className="w-full rounded-[8px] border border-line bg-surface px-3 py-2 text-xs text-ink placeholder:text-ink-muted focus:border-brand focus:outline-none"
+                className="h-10 w-full rounded-[10px] bg-grey-100 px-3 text-[13px] text-grey-900 placeholder:text-grey-500 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
               />
             </div>
           </div>
 
           {errorMsg && (
-            <p className="rounded-[8px] border border-vermilion-border bg-vermilion-soft px-3 py-2 text-xs font-medium text-vermilion">
+            <p className="rounded-[10px] bg-vermilion-soft px-3.5 py-2.5 text-[13px] font-medium text-vermilion">
               {errorMsg}
             </p>
           )}
@@ -348,7 +356,7 @@ export function ScheduleRegisterModal({
           <button
             type="submit"
             disabled={saving}
-            className="w-full rounded-[8px] bg-brand py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+            className="w-full rounded-[12px] bg-brand py-3 text-[15px] font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
           >
             {saving ? '등록 중...' : '일정 등록하기'}
           </button>

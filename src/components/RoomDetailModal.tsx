@@ -1,9 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CalendarPlus,
-  CheckCircle2,
-  Clock,
   ExternalLink,
   Hand,
   Lock,
@@ -18,6 +16,7 @@ import {
   type Classroom,
   type DayKey,
   type ExamPeriod,
+  type LectureSession,
   type LiveReport,
   type LiveReportType,
 } from '../types/timetable';
@@ -52,7 +51,19 @@ interface RoomDetailModalProps {
   onClose: () => void;
 }
 
-const IN_USE_REASONS = ['동아리/학회 모임', '보강/특강 진행', '팀플/스터디'];
+type DetailViewMode = 'daily' | 'weekly';
+
+const IN_USE_REASONS = ['동아리·학회 모임', '보강·특강 진행', '팀플·스터디'];
+
+function getSessionStamp(s: LectureSession): string | null {
+  if (s.source === 'NOTICE') return '공지 행사';
+  if (s.source === 'CLUB') return '동아리';
+  if (s.source === 'MAKEUP') return '보강·시험';
+  if (s.source === 'SEMINAR') return '세미나';
+  if (s.source === 'LIVE_REPORT') return '현장 제보';
+  if (!s.source && s.level === 'grad') return '대학원';
+  return null;
+}
 
 export function RoomDetailModal({
   room,
@@ -71,7 +82,12 @@ export function RoomDetailModal({
   onOpenRegisterForRoom,
   onClose,
 }: RoomDetailModalProps) {
+  const [viewMode, setViewMode] = useState<DetailViewMode>('daily');
   const [activeDay, setActiveDay] = useState<DayKey>(initialDay);
+  const [selectedSession, setSelectedSession] = useState<{
+    day: DayKey;
+    session: LectureSession;
+  } | null>(null);
   const [showInUseForm, setShowInUseForm] = useState(false);
   const [selectedReason, setSelectedReason] = useState(IN_USE_REASONS[0]);
   const [durationMin, setDurationMin] = useState(90);
@@ -80,6 +96,7 @@ export function RoomDetailModal({
   useEffect(() => {
     setActiveDay(initialDay);
     setShowInUseForm(false);
+    setSelectedSession(null);
   }, [initialDay, room.id]);
 
   useEffect(() => {
@@ -100,8 +117,39 @@ export function RoomDetailModal({
   );
   const timeline = buildDayTimeline(room, activeDay);
 
-  const hasSunday = (room.schedules.sun?.length ?? 0) > 0;
-  const visibleDays = hasSunday ? DAY_KEYS : DAY_KEYS.slice(0, 6);
+  const hasSaturday = (room.schedules.sat?.length ?? 0) > 0 || initialDay === 'sat';
+  const hasSunday = (room.schedules.sun?.length ?? 0) > 0 || initialDay === 'sun';
+  const visibleDays: DayKey[] = hasSunday
+    ? DAY_KEYS
+    : hasSaturday
+      ? DAY_KEYS.slice(0, 6)
+      : DAY_KEYS.slice(0, 5);
+
+  // Weekly grid hour bounds (09:00 ~ 21:00 default, expands if early/late lectures exist)
+  const { gridStartHour, gridEndHour } = useMemo(() => {
+    let minH = 9;
+    let maxH = 21;
+    for (const d of visibleDays) {
+      for (const s of room.schedules[d] ?? []) {
+        minH = Math.min(minH, Math.floor(s.startMin / 60));
+        maxH = Math.max(maxH, Math.ceil(s.endMin / 60));
+      }
+    }
+    return {
+      gridStartHour: Math.max(7, minH),
+      gridEndHour: Math.min(24, maxH),
+    };
+  }, [room.schedules, visibleDays]);
+
+  const gridStartMin = gridStartHour * 60;
+  const gridEndMin = gridEndHour * 60;
+  const gridSpanMin = Math.max(60, gridEndMin - gridStartMin);
+  const gridHours = Array.from(
+    { length: gridEndHour - gridStartHour },
+    (_, i) => gridStartHour + i,
+  );
+  const hourHeightPx = 38;
+  const totalGridHeightPx = gridHours.length * hourHeightPx;
 
   const handleSubmitInUse = async () => {
     try {
@@ -122,40 +170,54 @@ export function RoomDetailModal({
     }
   };
 
+  const statusTone =
+    availability.status === 'EMPTY'
+      ? 'bg-sage-soft'
+      : availability.status === 'SOON_OCCUPIED'
+        ? 'bg-ochre-soft'
+        : 'bg-grey-50';
+
   return (
     <div
-      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-ink/30 backdrop-blur-[1px] sm:items-stretch sm:justify-end"
+      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-grey-900/35 backdrop-blur-[2px] sm:items-stretch sm:justify-end"
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${room.displayName} 상세 시간표`}
         onClick={(e) => e.stopPropagation()}
-        className="animate-sheet flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-[16px] bg-surface shadow-2xl sm:ml-auto sm:h-full sm:max-h-none sm:w-[480px] sm:rounded-none sm:border-l sm:border-line"
+        className="animate-sheet flex max-h-[90vh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white shadow-2xl sm:ml-auto sm:h-full sm:max-h-none sm:w-[460px] sm:rounded-none sm:border-l sm:border-grey-200"
       >
+        {/* Mobile Handle */}
+        <div
+          className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-grey-200 sm:hidden"
+          aria-hidden="true"
+        />
+
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-line px-5 py-4">
+        <div className="flex items-start justify-between px-5 pt-4 pb-3">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-[18px] font-bold tracking-tight text-ink">{room.displayName}</h2>
-              <span className="font-num rounded-[4px] border border-line bg-surface-subtle px-1.5 py-0.5 text-[11px] font-medium text-ink-secondary">
-                {room.shortCode}
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-ink-muted">
+            <h2 className="text-[20px] font-bold tracking-tight text-grey-900">
+              {room.displayName}
+            </h2>
+            <p className="mt-0.5 text-[13px] text-grey-500">
               {room.buildingName} · {room.floorLabel}
+              {room.isSpecialRoom ? ' · 실습실' : ''}
             </p>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               onClick={() => onToggleFavorite(room.id)}
               aria-label={isFavorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
-              className={`rounded-[6px] p-2 transition-colors hover:bg-surface-muted ${
-                isFavorite ? 'text-ochre-dot' : 'text-ink-muted hover:text-ink'
+              className={`rounded-full p-2 transition-colors hover:bg-grey-100 ${
+                isFavorite ? 'text-ochre-dot' : 'text-grey-400 hover:text-grey-700'
               }`}
             >
               <Star
-                className={`h-4 w-4 ${isFavorite ? 'fill-ochre-dot' : ''}`}
+                className={`h-[18px] w-[18px] ${isFavorite ? 'fill-ochre-dot' : ''}`}
                 strokeWidth={1.75}
               />
             </button>
@@ -163,155 +225,120 @@ export function RoomDetailModal({
               type="button"
               onClick={onClose}
               aria-label="닫기"
-              className="rounded-[6px] p-2 text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink"
+              className="rounded-full p-2 text-grey-400 transition-colors hover:bg-grey-100 hover:text-grey-800"
             >
-              <X className="h-4 w-4" strokeWidth={1.75} />
+              <X className="h-[18px] w-[18px]" strokeWidth={1.75} />
             </button>
           </div>
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex-1 overflow-y-auto px-5 pb-5">
           {isSameDayAsQuery && activeExamPeriod && (
-            <ExamPeriodBanner examPeriod={activeExamPeriod} compact />
+            <div className="mb-3">
+              <ExamPeriodBanner examPeriod={activeExamPeriod} compact />
+            </div>
           )}
 
           {room.isSpecialRoom && (
-            <div className="mb-3 flex items-start gap-2 rounded-[8px] border border-ochre-border bg-ochre-soft px-3 py-2.5 text-xs text-ochre">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
-              <span>
-                {room.roomNote || '실습·특수 강의실로 평시 출입문이 잠겨 있을 수 있습니다.'}
+            <div className="mb-3 flex items-start gap-2 rounded-[12px] bg-ochre-soft px-3.5 py-2.5 text-[13px] text-ochre">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+              <span className="leading-snug">
+                {room.roomNote || '실습·특수 강의실이라 평시 출입문이 잠겨 있을 수 있어요.'}
               </span>
             </div>
           )}
 
-          {/* Status Summary Box */}
-          <div
-            className={`mb-4 rounded-[10px] border p-4 ${
-              availability.status === 'LOCKED'
-                ? 'border-line-strong bg-surface-muted/70'
-                : availability.status === 'OCCUPIED'
-                  ? 'border-vermilion-border bg-vermilion-soft'
-                  : availability.status === 'SOON_OCCUPIED'
-                    ? 'border-ochre-border bg-ochre-soft'
-                    : 'border-sage-border bg-sage-soft'
-            }`}
-          >
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-secondary">
-              <Clock className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
-              <span className="font-num">
-                {isSameDayAsQuery ? `${selectedDate.replace(/-/g, '.')} ` : ''}
-                {DAY_LABELS[activeDay]}요일 {formatMinutes(queryMin)} 기준
-              </span>
-            </div>
+          {/* Status Summary Card */}
+          <div className={`mb-4 rounded-[16px] px-4 py-4 ${statusTone}`}>
+            <p className="text-[12px] font-medium text-grey-500">
+              {isSameDayAsQuery ? `${selectedDate.replace(/-/g, '.')} ` : ''}
+              {DAY_LABELS[activeDay]}요일 {formatMinutes(queryMin)} 기준
+            </p>
 
             {availability.status === 'LOCKED' && availability.activeLockReport ? (
-              <div className="mt-2">
-                <p className="flex items-center gap-1.5 text-[15px] font-bold text-ink">
-                  <Lock className="h-4 w-4 text-ink-secondary" strokeWidth={1.75} />
-                  출입문 잠김이 제보된 강의실입니다
+              <div className="mt-1.5">
+                <p className="flex items-center gap-1.5 text-[17px] font-bold text-grey-900">
+                  <Lock className="h-4 w-4 text-grey-600" strokeWidth={1.75} />문 잠김이 제보된
+                  강의실이에요
                 </p>
-                <p className="mt-1 text-xs text-ink-secondary">
-                  다른 학생이 문 잠김을 제보했습니다 (공감{' '}
-                  <span className="font-num font-semibold">
-                    {availability.activeLockReport.upvotes}
-                  </span>
-                  ). 다른 빈 강의실 이용을 권장합니다.
+                <p className="mt-1 text-[13px] text-grey-600">
+                  다른 학생이 문 잠김을 제보했어요 (공감 {availability.activeLockReport.upvotes}명).
+                  다른 빈 강의실을 이용해 주세요.
                 </p>
               </div>
             ) : availability.status === 'OCCUPIED' && availability.currentSession ? (
-              <div className="mt-2">
-                <p className="text-[15px] font-bold text-vermilion">
-                  현재 사용 중 ·{' '}
-                  <span className="font-num">
-                    {formatMinutes(availability.currentSession.endMin)}
-                  </span>{' '}
-                  종료 예정
+              <div className="mt-1.5">
+                <p className="text-[17px] font-bold text-grey-900">
+                  {formatMinutes(availability.currentSession.endMin)}에 수업이 끝나요
+                  <span className="ml-2 text-[14px] font-semibold text-grey-500">
+                    {availability.currentEndsInMinutes}분 남음
+                  </span>
                 </p>
-                <p className="mt-1 text-xs text-ink-secondary">
-                  종료까지{' '}
-                  <strong className="font-num font-semibold text-vermilion">
-                    {availability.currentEndsInMinutes}분
-                  </strong>{' '}
-                  남았습니다.
-                  {availability.nextEmptyAtMin !== null &&
-                    availability.nextEmptyAtMin > availability.currentSession.endMin && (
-                      <>
-                        {' '}
-                        (연강 포함 공실 시각:{' '}
-                        <span className="font-num font-semibold text-ink">
-                          {formatMinutes(availability.nextEmptyAtMin)}
-                        </span>
-                        )
-                      </>
-                    )}
-                </p>
-                <p className="mt-2 rounded-[6px] border border-vermilion-border/70 bg-surface px-2.5 py-1.5 text-xs text-ink">
-                  <strong className="font-semibold">{availability.currentSession.title}</strong>
+                <p className="mt-1 text-[13px] text-grey-600">
+                  <strong className="font-semibold text-grey-800">
+                    {availability.currentSession.title}
+                  </strong>
                   {availability.currentSession.professor
                     ? ` · ${availability.currentSession.professor}`
                     : ''}{' '}
-                  <span className="font-num text-ink-muted">
-                    ({formatMinutes(availability.currentSession.startMin)}–
-                    {formatMinutes(availability.currentSession.endMin)})
-                  </span>
+                  ({formatMinutes(availability.currentSession.startMin)}–
+                  {formatMinutes(availability.currentSession.endMin)})
                 </p>
+                {availability.nextEmptyAtMin !== null &&
+                  availability.nextEmptyAtMin > availability.currentSession.endMin && (
+                    <p className="mt-1 text-[12px] text-grey-500">
+                      연강 포함 실제 공실 시각: {formatMinutes(availability.nextEmptyAtMin)}
+                    </p>
+                  )}
               </div>
             ) : availability.status === 'SOON_OCCUPIED' && availability.nextSession ? (
-              <div className="mt-2">
-                <p className="text-[15px] font-bold text-ochre">
-                  앞 일정 종료 ·{' '}
-                  <span className="font-num">{availability.freeMinutes}분</span> 뒤 다음 일정 시작
+              <div className="mt-1.5">
+                <p className="text-[17px] font-bold text-ochre">
+                  {availability.freeMinutes}분 뒤 다음 일정이 시작해요
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                  <strong className="font-num font-semibold text-ink">
+                <p className="mt-1 text-[13px] leading-relaxed text-grey-700">
+                  <strong className="font-semibold text-grey-900">
                     {formatMinutes(availability.nextSession.startMin)}
                   </strong>{' '}
-                  일정({availability.nextSession.title})을 듣는다면 지금 입실하셔도 됩니다. 자습
-                  목적이라면 다른 빈 강의실을 권장합니다.
+                  {availability.nextSession.title} 수강 시 지금 입실할 수 있어요. 자습 목적이라면
+                  다른 빈 강의실을 추천해요.
                 </p>
               </div>
             ) : (
-              <div className="mt-2">
-                <p className="flex items-center gap-1.5 text-[15px] font-bold text-sage">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                  지금 바로 이용 가능합니다
-                </p>
-                <p className="mt-1 text-xs text-ink-secondary">
+              <div className="mt-1.5">
+                <p className="text-[17px] font-bold text-sage">지금 바로 쓸 수 있어요</p>
+                <p className="mt-1 text-[13px] text-grey-700">
                   {availability.isFreeRestOfDay ? (
-                    <>오늘 남은 예정 일정이 없습니다.</>
+                    <>오늘 남은 예정 일정이 없어요.</>
                   ) : (
                     <>
-                      다음 일정(
-                      <span className="font-num font-medium text-ink">
+                      <strong className="font-semibold text-grey-900">
                         {formatMinutes(availability.emptyUntilMin!)}
-                      </span>{' '}
-                      · {availability.nextSession?.title}) 전까지{' '}
+                      </strong>{' '}
+                      ({availability.nextSession?.title}) 전까지{' '}
                       <strong className="font-semibold text-sage">
                         {formatDurationKo(availability.freeMinutes)}
                       </strong>{' '}
-                      비어있습니다.
+                      비어 있어요.
                     </>
                   )}
                 </p>
                 {availability.prevSession && (
-                  <p className="mt-1 text-[11px] text-ink-muted">
+                  <p className="mt-1 text-[12px] text-grey-500">
                     직전 일정({availability.prevSession.title})은{' '}
-                    <span className="font-num">
-                      {formatMinutes(availability.prevSession.endMin)}
-                    </span>
-                    에 종료되었습니다.
+                    {formatMinutes(availability.prevSession.endMin)}에 끝났어요.
                   </p>
                 )}
               </div>
             )}
           </div>
 
-          {/* Live Crowdsource Reporting Bar */}
+          {/* Live Crowdsource Reporting Strip */}
           {isSameDayAsQuery && (
-            <div className="mb-4 rounded-[8px] border border-line bg-surface-subtle p-3">
+            <div className="mb-5 rounded-[14px] bg-grey-50 px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-ink">
+                <span className="text-[13px] font-semibold text-grey-800">
                   현장 상황이 시간표와 다른가요?
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -319,7 +346,7 @@ export function RoomDetailModal({
                     type="button"
                     disabled={submitting}
                     onClick={() => setShowInUseForm((v) => !v)}
-                    className="inline-flex items-center gap-1 rounded-[6px] border border-vermilion-border bg-surface px-2.5 py-1.5 text-xs font-medium text-vermilion transition-colors hover:bg-vermilion-soft"
+                    className="inline-flex h-8 items-center gap-1 rounded-full bg-white px-3 text-[12px] font-semibold text-vermilion shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-vermilion-soft"
                   >
                     <Hand className="h-3.5 w-3.5" strokeWidth={1.75} />
                     사용 중 제보
@@ -328,7 +355,7 @@ export function RoomDetailModal({
                     type="button"
                     disabled={submitting}
                     onClick={handleSubmitLocked}
-                    className="inline-flex items-center gap-1 rounded-[6px] border border-line-strong bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink"
+                    className="inline-flex h-8 items-center gap-1 rounded-full bg-white px-3 text-[12px] font-semibold text-grey-700 shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-grey-100"
                   >
                     <Lock className="h-3.5 w-3.5" strokeWidth={1.75} />문 잠김
                   </button>
@@ -336,17 +363,17 @@ export function RoomDetailModal({
               </div>
 
               {showInUseForm && (
-                <div className="mt-2.5 space-y-2.5 rounded-[8px] border border-line bg-surface p-3">
+                <div className="mt-3 space-y-2.5 rounded-[12px] bg-white p-3 shadow-[0_1px_4px_rgba(0,0,0,0.05)]">
                   <div className="flex flex-wrap gap-1.5">
                     {IN_USE_REASONS.map((r) => (
                       <button
                         key={r}
                         type="button"
                         onClick={() => setSelectedReason(r)}
-                        className={`rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors ${
+                        className={`rounded-full px-3 py-1 text-[12px] font-medium ${
                           selectedReason === r
-                            ? 'border-vermilion bg-vermilion text-white'
-                            : 'border-line bg-surface-subtle text-ink-secondary hover:border-line-strong'
+                            ? 'bg-grey-900 text-white'
+                            : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
                         }`}
                       >
                         {r}
@@ -354,17 +381,17 @@ export function RoomDetailModal({
                     ))}
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1 text-xs">
-                      <span className="text-ink-muted">예상 유지:</span>
+                    <div className="flex items-center gap-1 text-[12px]">
+                      <span className="text-grey-500">예상 시간</span>
                       {[60, 90, 120].map((m) => (
                         <button
                           key={m}
                           type="button"
                           onClick={() => setDurationMin(m)}
-                          className={`font-num rounded-[5px] border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                          className={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${
                             durationMin === m
-                              ? 'border-ink bg-ink text-white'
-                              : 'border-line bg-surface-subtle text-ink-secondary hover:border-line-strong'
+                              ? 'bg-grey-900 text-white'
+                              : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
                           }`}
                         >
                           {m === 60 ? '1시간' : m === 90 ? '1.5시간' : '2시간'}
@@ -375,7 +402,7 @@ export function RoomDetailModal({
                       type="button"
                       disabled={submitting}
                       onClick={handleSubmitInUse}
-                      className="rounded-[6px] bg-vermilion px-3 py-1 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                      className="rounded-full bg-vermilion px-3.5 py-1 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-60"
                     >
                       등록
                     </button>
@@ -390,12 +417,12 @@ export function RoomDetailModal({
                     return (
                       <div
                         key={rep.id}
-                        className="flex items-center justify-between gap-2 rounded-[8px] border border-line bg-surface px-3 py-2 text-xs"
+                        className="flex items-center justify-between gap-2 rounded-[10px] bg-white px-3 py-2 text-[12px]"
                       >
                         <div className="flex min-w-0 items-center gap-1.5">
                           {rep.reportType === 'LOCKED' ? (
                             <Lock
-                              className="h-3.5 w-3.5 shrink-0 text-ink-secondary"
+                              className="h-3.5 w-3.5 shrink-0 text-grey-600"
                               strokeWidth={1.75}
                             />
                           ) : (
@@ -404,27 +431,27 @@ export function RoomDetailModal({
                               strokeWidth={1.75}
                             />
                           )}
-                          <span className="truncate font-semibold text-ink">
+                          <span className="truncate font-semibold text-grey-900">
                             {rep.reportType === 'LOCKED' ? '문 잠김' : rep.reason}
                           </span>
-                          <span className="font-num shrink-0 text-[11px] text-ink-muted">
-                            ({formatMinutes(rep.startMin)}–{formatMinutes(rep.endMin)})
+                          <span className="shrink-0 text-[11px] text-grey-500">
+                            {formatMinutes(rep.startMin)}–{formatMinutes(rep.endMin)}
                           </span>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-1">
                           <button
                             type="button"
                             onClick={() => onUpvoteReport(rep.id, rep.upvotes)}
-                            className="inline-flex items-center gap-1 rounded-[5px] border border-line bg-surface-subtle px-2 py-1 text-[11px] font-medium text-ink-secondary transition-colors hover:border-brand-border hover:bg-brand-soft hover:text-brand"
+                            className="inline-flex items-center gap-1 rounded-full bg-grey-100 px-2.5 py-1 text-[11px] font-medium text-grey-700 hover:bg-brand-soft hover:text-brand"
                           >
                             <ThumbsUp className="h-3 w-3" strokeWidth={1.75} />
-                            <span className="font-num">맞아요 {rep.upvotes}</span>
+                            맞아요 {rep.upvotes}
                           </button>
                           {isMine && (
                             <button
                               type="button"
                               onClick={() => onDeleteReport(rep.id)}
-                              className="rounded-[5px] border border-vermilion-border bg-vermilion-soft px-2 py-1 text-[11px] font-medium text-vermilion transition-opacity hover:opacity-85"
+                              className="rounded-full bg-vermilion-soft px-2.5 py-1 text-[11px] font-medium text-vermilion hover:opacity-85"
                             >
                               해제
                             </button>
@@ -438,211 +465,371 @@ export function RoomDetailModal({
             </div>
           )}
 
-          {/* Day Switcher */}
-          <div className="mb-4 flex items-center gap-1 rounded-[8px] bg-surface-muted p-1">
-            {visibleDays.map((d) => {
-              const count = room.schedules[d]?.length ?? 0;
-              const active = activeDay === d;
-              return (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => setActiveDay(d)}
-                  className={`flex-1 rounded-[6px] py-1.5 text-xs transition-colors ${
-                    active
-                      ? 'bg-surface font-semibold text-ink shadow-2xs'
-                      : 'text-ink-secondary hover:text-ink'
-                  }`}
-                >
-                  {DAY_LABELS[d]}
-                  <span className="font-num ml-0.5 text-[10px] text-ink-muted">({count})</span>
-                </button>
-              );
-            })}
+          {/* View Mode Switcher: Daily vs Weekly Timetable */}
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="text-[15px] font-bold text-grey-900">강의실 시간표</h3>
+            <div className="inline-flex rounded-[10px] bg-grey-100 p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('daily')}
+                className={`rounded-[8px] px-3 py-1 text-[12px] ${
+                  viewMode === 'daily'
+                    ? 'bg-white font-semibold text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                    : 'text-grey-600 hover:text-grey-900'
+                }`}
+              >
+                일간 일정
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('weekly')}
+                className={`rounded-[8px] px-3 py-1 text-[12px] ${
+                  viewMode === 'weekly'
+                    ? 'bg-white font-semibold text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                    : 'text-grey-600 hover:text-grey-900'
+                }`}
+              >
+                주간 시간표
+              </button>
+            </div>
           </div>
 
-          {/* Full Day Chronological Ledger */}
-          <div className="relative space-y-1.5">
-            {timeline.map((seg, idx) => {
-              const duration = seg.endMin - seg.startMin;
-              const isNowInSeg = queryMin >= seg.startMin && queryMin < seg.endMin;
-              const isLast = idx === timeline.length - 1;
-
-              if (seg.type === 'EMPTY') {
-                return (
-                  <div
-                    key={`empty-${seg.startMin}-${idx}`}
-                    className="flex items-stretch gap-3"
-                  >
-                    <div className="font-num w-[84px] shrink-0 pt-2 text-[11px] text-ink-muted">
-                      {formatMinutes(seg.startMin)}–{formatMinutes(seg.endMin)}
-                    </div>
-
-                    <div className="relative flex w-3 shrink-0 flex-col items-center">
-                      <span
-                        className={`mt-2.5 h-2 w-2 rounded-full ${
-                          isNowInSeg ? 'bg-sage' : 'border border-line-strong bg-surface'
-                        }`}
-                      />
-                      {!isLast && <span className="mt-1 w-px flex-1 bg-line" />}
-                    </div>
-
-                    <div
-                      className={`min-w-0 flex-1 ${
-                        isNowInSeg
-                          ? 'rounded-[8px] border border-sage-border bg-sage-soft/70 px-3 py-2'
-                          : 'py-1.5'
+          {viewMode === 'daily' ? (
+            <>
+              {/* Day Switcher */}
+              <div className="mb-4 flex items-center gap-1 rounded-[10px] bg-grey-100 p-1">
+                {visibleDays.map((d) => {
+                  const count = room.schedules[d]?.length ?? 0;
+                  const active = activeDay === d;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setActiveDay(d)}
+                      className={`flex-1 rounded-[8px] py-1.5 text-[13px] ${
+                        active
+                          ? 'bg-white font-semibold text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                          : 'text-grey-600 hover:text-grey-900'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className={isNowInSeg ? 'font-semibold text-sage' : 'text-ink-muted'}>
-                          {isNowInSeg ? '현재 공강' : '공강'} · {formatDurationKo(duration)}
-                        </span>
+                      {DAY_LABELS[d]}
+                      <span className="ml-0.5 text-[11px] text-grey-400">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Daily Chronological Schedule */}
+              <div className="space-y-1.5">
+                {timeline.map((seg, idx) => {
+                  const duration = seg.endMin - seg.startMin;
+                  const isNowInSeg = queryMin >= seg.startMin && queryMin < seg.endMin;
+
+                  if (seg.type === 'EMPTY') {
+                    return (
+                      <div
+                        key={`empty-${seg.startMin}-${idx}`}
+                        className={`flex items-center justify-between gap-3 rounded-[12px] px-3.5 py-2.5 text-[13px] ${
+                          isNowInSeg ? 'bg-sage-soft text-sage' : 'text-grey-500'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="w-[86px] shrink-0 text-[12px] text-grey-500">
+                            {formatMinutes(seg.startMin)}–{formatMinutes(seg.endMin)}
+                          </span>
+                          <span className={isNowInSeg ? 'font-semibold text-sage' : ''}>
+                            {isNowInSeg ? '지금 비어 있음' : '공강'} · {formatDurationKo(duration)}
+                          </span>
+                        </div>
                         {isNowInSeg && (
-                          <span className="rounded-[4px] bg-sage px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                          <span className="rounded-full bg-sage px-2 py-0.5 text-[11px] font-semibold text-white">
                             지금
                           </span>
                         )}
                       </div>
+                    );
+                  }
+
+                  const s = seg.session!;
+                  const isIrregular =
+                    s.source === 'NOTICE' ||
+                    s.source === 'CLUB' ||
+                    s.source === 'MAKEUP' ||
+                    s.source === 'SEMINAR';
+                  const isLiveReport = s.source === 'LIVE_REPORT';
+                  const stampLabel = getSessionStamp(s);
+
+                  const rowBg = isNowInSeg
+                    ? 'bg-brand-soft/75'
+                    : isLiveReport
+                      ? 'bg-vermilion-soft/70'
+                      : isIrregular
+                        ? 'bg-ochre-soft/75'
+                        : 'bg-grey-50';
+
+                  return (
+                    <div
+                      key={`lec-${seg.startMin}-${idx}`}
+                      className={`rounded-[12px] px-3.5 py-3 ${rowBg}`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-grey-500">
+                            <span>
+                              {formatMinutes(s.startMin)}–{formatMinutes(s.endMin)}
+                            </span>
+                            {stampLabel && (
+                              <span
+                                className={`font-semibold ${
+                                  isLiveReport
+                                    ? 'text-vermilion'
+                                    : isIrregular
+                                      ? 'text-ochre'
+                                      : 'text-brand'
+                                }`}
+                              >
+                                · {stampLabel}
+                              </span>
+                            )}
+                            {isNowInSeg && (
+                              <span className="font-semibold text-brand">· 진행 중</span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 text-[14px] font-semibold text-grey-900">
+                            {s.title}
+                          </div>
+                          {(s.professor || s.department || s.rawTime) && (
+                            <div className="mt-0.5 text-[12px] text-grey-500">
+                              {[s.professor, s.department].filter(Boolean).join(' · ')}
+                              {s.rawTime ? ` (${s.rawTime})` : ''}
+                            </div>
+                          )}
+                          {s.noticeTitle && s.noticeTitle !== s.title && (
+                            <div className="mt-0.5 text-[11px] text-grey-500">
+                              출처 공지: {s.noticeTitle}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1">
+                          {s.sourceUrl && (
+                            <a
+                              href={s.sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-0.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-brand shadow-[0_1px_2px_rgba(0,0,0,0.06)] hover:bg-brand-soft"
+                            >
+                              원문
+                              <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                            </a>
+                          )}
+                          {s.scheduleId && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteSchedule(s.scheduleId!)}
+                              title="내가 등록한 일정 삭제"
+                              className="rounded-full p-1.5 text-grey-400 hover:bg-white hover:text-vermilion"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                );
-              }
-
-              const s = seg.session!;
-              const isIrregular =
-                s.source === 'NOTICE' ||
-                s.source === 'CLUB' ||
-                s.source === 'MAKEUP' ||
-                s.source === 'SEMINAR';
-              const isLiveReport = s.source === 'LIVE_REPORT';
-
-              const cardStyle = isNowInSeg
-                ? 'border-vermilion-border bg-vermilion-soft/60'
-                : isIrregular
-                  ? 'border-brand-border bg-brand-soft/45'
-                  : 'border-line bg-surface';
-
-              const stampLabel =
-                s.source === 'NOTICE'
-                  ? '공지 행사'
-                  : s.source === 'CLUB'
-                    ? '동아리'
-                    : s.source === 'MAKEUP'
-                      ? '보강·시험'
-                      : s.source === 'SEMINAR'
-                        ? '세미나'
-                        : isLiveReport
-                          ? '현장 제보'
-                          : !s.source && s.level === 'grad'
-                            ? '대학원'
-                            : null;
-
-              return (
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            /* Everytime-style Weekly Timetable Grid */
+            <div>
+              <div className="overflow-hidden rounded-[14px] border border-grey-200 bg-white">
+                {/* Day Columns Header */}
                 <div
-                  key={`lec-${seg.startMin}-${idx}`}
-                  className="flex items-stretch gap-3"
+                  className="grid border-b border-grey-200 bg-grey-50 text-center text-[12px] font-semibold text-grey-600"
+                  style={{
+                    gridTemplateColumns: `34px repeat(${visibleDays.length}, minmax(0, 1fr))`,
+                  }}
                 >
-                  <div className="font-num w-[84px] shrink-0 pt-2.5 text-[11px] font-medium text-ink-secondary">
-                    {formatMinutes(s.startMin)}–{formatMinutes(s.endMin)}
+                  <div className="py-2" />
+                  {visibleDays.map((d) => {
+                    const isTodayCol = d === initialDay;
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => {
+                          setActiveDay(d);
+                          setViewMode('daily');
+                        }}
+                        className={`border-l border-grey-200 py-2 transition-colors hover:bg-grey-100 ${
+                          isTodayCol ? 'text-brand' : 'text-grey-700'
+                        }`}
+                      >
+                        {DAY_LABELS[d]}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Time Axis + Day Columns */}
+                <div
+                  className="grid"
+                  style={{
+                    gridTemplateColumns: `34px repeat(${visibleDays.length}, minmax(0, 1fr))`,
+                    height: `${totalGridHeightPx}px`,
+                  }}
+                >
+                  {/* Hour Labels */}
+                  <div className="relative bg-grey-50/50 text-right text-[10px] font-medium text-grey-400">
+                    {gridHours.map((h, i) => (
+                      <div
+                        key={h}
+                        style={{ top: `${i * hourHeightPx}px`, height: `${hourHeightPx}px` }}
+                        className="absolute inset-x-0 border-t border-grey-100 pr-1.5 pt-0.5 first:border-t-0"
+                      >
+                        {h}
+                      </div>
+                    ))}
                   </div>
 
-                  <div className="relative flex w-3 shrink-0 flex-col items-center">
-                    <span
-                      className={`mt-3 h-2 w-2 rounded-full ${
-                        isNowInSeg
-                          ? 'bg-vermilion'
-                          : isIrregular
-                            ? 'bg-brand'
-                            : 'bg-ink-muted/60'
-                      }`}
-                    />
-                    {!isLast && <span className="mt-1 w-px flex-1 bg-line" />}
-                  </div>
+                  {/* Columns per Day */}
+                  {visibleDays.map((d) => {
+                    const sessions = room.schedules[d] ?? [];
+                    const isQueryCol = d === initialDay;
+                    const nowLineTopPct =
+                      isQueryCol && queryMin >= gridStartMin && queryMin <= gridEndMin
+                        ? ((queryMin - gridStartMin) / gridSpanMin) * 100
+                        : null;
 
-                  <div className={`min-w-0 flex-1 rounded-[8px] border px-3 py-2.5 ${cardStyle}`}>
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="text-[13px] font-semibold leading-snug text-ink">
-                        {s.title}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {stampLabel && (
-                          <span
-                            className={`rounded-[4px] border px-1.5 py-0.5 text-[10px] font-semibold ${
-                              isLiveReport
-                                ? 'border-vermilion-border bg-vermilion-soft text-vermilion'
-                                : isIrregular
-                                  ? 'border-brand-border bg-brand-soft text-brand'
-                                  : 'border-line bg-surface-subtle text-ink-secondary'
-                            }`}
+                    return (
+                      <div key={d} className="relative border-l border-grey-100">
+                        {gridHours.map((h, i) => (
+                          <div
+                            key={h}
+                            style={{ top: `${i * hourHeightPx}px`, height: `${hourHeightPx}px` }}
+                            className="pointer-events-none absolute inset-x-0 border-t border-grey-100 first:border-t-0"
+                          />
+                        ))}
+
+                        {sessions.map((s, idx) => {
+                          const clampedStart = Math.max(gridStartMin, Math.min(gridEndMin, s.startMin));
+                          const clampedEnd = Math.max(gridStartMin, Math.min(gridEndMin, s.endMin));
+                          if (clampedEnd <= clampedStart) return null;
+
+                          const topPct = ((clampedStart - gridStartMin) / gridSpanMin) * 100;
+                          const heightPct = ((clampedEnd - clampedStart) / gridSpanMin) * 100;
+                          const isIrregular =
+                            s.source === 'NOTICE' ||
+                            s.source === 'CLUB' ||
+                            s.source === 'MAKEUP' ||
+                            s.source === 'SEMINAR';
+                          const isLiveReport = s.source === 'LIVE_REPORT';
+                          const isPicked =
+                            selectedSession?.day === d && selectedSession?.session === s;
+
+                          const blockTone = isLiveReport
+                            ? 'bg-vermilion-soft border-l-vermilion text-grey-900'
+                            : isIrregular
+                              ? 'bg-ochre-soft border-l-ochre-dot text-grey-900'
+                              : 'bg-[#EBF4FD] border-l-brand text-grey-900';
+
+                          return (
+                            <button
+                              key={`${d}-${s.startMin}-${idx}`}
+                              type="button"
+                              onClick={() => setSelectedSession({ day: d, session: s })}
+                              style={{
+                                top: `${topPct}%`,
+                                height: `${heightPct}%`,
+                              }}
+                              className={`absolute inset-x-[2px] overflow-hidden rounded-[4px] border-l-[2.5px] px-1 py-0.5 text-left transition-shadow ${blockTone} ${
+                                isPicked ? 'z-20 ring-2 ring-brand' : 'z-10 hover:brightness-97'
+                              }`}
+                            >
+                              <div className="line-clamp-2 text-[10px] font-semibold leading-[1.2]">
+                                {s.title}
+                              </div>
+                              {s.endMin - s.startMin >= 70 && s.professor && (
+                                <div className="mt-0.5 truncate text-[9px] text-grey-600">
+                                  {s.professor}
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+
+                        {nowLineTopPct !== null && (
+                          <div
+                            style={{ top: `${nowLineTopPct}%` }}
+                            className="pointer-events-none absolute inset-x-0 z-30 flex items-center"
                           >
-                            {stampLabel}
-                          </span>
-                        )}
-                        {isNowInSeg && (
-                          <span className="rounded-[4px] bg-vermilion px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                            진행 중
-                          </span>
+                            <span className="-ml-1 h-2 w-2 rounded-full bg-sage" />
+                            <span className="h-[1.5px] flex-1 bg-sage" />
+                          </div>
                         )}
                       </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Selected Session Detail Card below Weekly Grid */}
+              {selectedSession ? (
+                <div className="mt-3 rounded-[12px] bg-grey-50 px-3.5 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[12px] font-medium text-brand">
+                        {DAY_LABELS[selectedSession.day]}요일{' '}
+                        {formatMinutes(selectedSession.session.startMin)}–
+                        {formatMinutes(selectedSession.session.endMin)}
+                        {getSessionStamp(selectedSession.session)
+                          ? ` · ${getSessionStamp(selectedSession.session)}`
+                          : ''}
+                      </p>
+                      <p className="mt-0.5 text-[14px] font-bold text-grey-900">
+                        {selectedSession.session.title}
+                      </p>
+                      {(selectedSession.session.professor ||
+                        selectedSession.session.department) && (
+                        <p className="mt-0.5 text-[12px] text-grey-600">
+                          {[selectedSession.session.professor, selectedSession.session.department]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
                     </div>
-
-                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-ink-secondary">
-                        {s.professor && <span>{s.professor}</span>}
-                        {s.department && <span>· {s.department}</span>}
-                        {s.rawTime && <span className="text-ink-muted">({s.rawTime})</span>}
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        {s.sourceUrl && (
-                          <a
-                            href={s.sourceUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-0.5 rounded-[4px] border border-brand-border bg-surface px-1.5 py-0.5 text-[11px] font-medium text-brand transition-colors hover:bg-brand hover:text-white"
-                          >
-                            공지 원문
-                            <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
-                          </a>
-                        )}
-                        {s.scheduleId && (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteSchedule(s.scheduleId!)}
-                            title="내가 등록한 일정 삭제"
-                            className="rounded-[4px] p-1 text-ink-muted transition-colors hover:bg-surface hover:text-vermilion"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {s.noticeTitle && s.noticeTitle !== s.title && (
-                      <div className="mt-1 text-[10px] text-ink-muted">
-                        출처 공지: {s.noticeTitle}
-                      </div>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSession(null)}
+                      aria-label="선택 닫기"
+                      className="rounded-full p-1 text-grey-400 hover:bg-grey-200 hover:text-grey-700"
+                    >
+                      <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </button>
                   </div>
                 </div>
-              );
-            })}
-          </div>
+              ) : (
+                <p className="mt-2.5 text-center text-[12px] text-grey-400">
+                  수업 블록을 누르면 상세 정보를 볼 수 있어요
+                </p>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Footer Action */}
-        <div className="border-t border-line bg-surface-subtle px-5 py-3">
+        {/* Bottom CTA */}
+        <div className="border-t border-grey-100 bg-white px-5 py-3">
           <button
             type="button"
             onClick={() => {
               onClose();
               onOpenRegisterForRoom(room);
             }}
-            className="flex w-full items-center justify-center gap-1.5 rounded-[8px] border border-brand-border bg-surface py-2 text-xs font-semibold text-brand transition-colors hover:bg-brand-soft"
+            className="flex w-full items-center justify-center gap-1.5 rounded-[12px] bg-grey-100 py-3 text-[14px] font-semibold text-grey-800 transition-colors hover:bg-grey-200"
           >
-            <CalendarPlus className="h-3.5 w-3.5" strokeWidth={1.75} />이 강의실에 동아리·보강 일정
-            등록하기
+            <CalendarPlus className="h-4 w-4 text-brand" strokeWidth={1.75} />이 강의실에
+            동아리·보강 일정 등록하기
           </button>
         </div>
       </div>
