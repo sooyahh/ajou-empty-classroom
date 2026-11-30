@@ -1,0 +1,57 @@
+name: Sync Ajou Notices
+
+on:
+  schedule:
+    # Run daily at 08:00 KST (23:00 UTC previous day)
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+    inputs:
+      lookback_days:
+        description: 'Days to look back on Ajou notice board'
+        required: false
+        default: '45'
+
+permissions:
+  contents: write
+
+jobs:
+  sync-notices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Python parser unit tests
+        run: python -m unittest discover -s scripts -p "test_*.py"
+
+      - name: Collect Ajou irregular notices and exam periods
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          LOOKBACK="${{ github.event.inputs.lookback_days || '45' }}"
+          if [ -n "$GEMINI_API_KEY" ]; then
+            python scripts/collect_ajou_notices.py --lookback-days "$LOOKBACK" --pages 3 --use-gemini
+          else
+            python scripts/collect_ajou_notices.py --lookback-days "$LOOKBACK" --pages 3
+          fi
+
+      - name: Verify updated dataset integrity
+        run: python .agents/skills/update-ajou-data/scripts/verify_datasets.py
+
+      - name: Commit and push if events changed
+        run: |
+          # Check if anything besides updatedAt timestamp changed, or commit updated dataset
+          if git diff --quiet public/data/ajou-events.json; then
+            echo "No changes in ajou-events.json"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/ajou-events.json
+          git commit -m "chore(data): sync Ajou notice events"
+          git push

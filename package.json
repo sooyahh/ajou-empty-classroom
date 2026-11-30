@@ -8,6 +8,12 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest",
+    "test:run": "vitest run",
+    "test:py": "python -m unittest discover -s scripts -p \"test_*.py\"",
+    "lint": "eslint src vite.config.ts",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" vite.config.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" vite.config.ts",
+    "check": "tsc -b && npm run lint && vitest run && npm run test:py && vite build",
     "collect": "python scripts/collect_ajou_timetable.py",
     "collect:notices": "python scripts/collect_ajou_notices.py"
   },
@@ -17,12 +23,18 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.18.0",
     "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.10.5",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^9.18.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "prettier": "^3.4.2",
     "tailwindcss": "^4.0.0",
     "typescript": "^5.7.2",
+    "typescript-eslint": "^8.20.0",
     "vite": "^6.0.7",
     "vitest": "^3.0.4"
   }
