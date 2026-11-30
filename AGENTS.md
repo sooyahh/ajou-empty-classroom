@@ -52,22 +52,46 @@
 
 ---
 
-## 4. Automatic Git Commit Policy
+## 4. Automatic Git Workflow (Commit · Branch · Push)
 
-When you complete a distinct unit of work (such as a feature, bug fix, refactoring, data update, or configuration update) in this repository, automatically stage and commit the changes before finishing your response.
+모든 에이전트(Claude Code, Antigravity 등)는 사용자가 따로 지시하지 않아도, 하나의 작업 단위(기능, 버그 수정, 리팩터링, 데이터·설정 갱신)를 마치면 아래 흐름을 **자동으로** 수행합니다.
 
-### When to Commit
-- **Commit** once the requested task is complete and verified.
-- **Do NOT commit** if:
-  - The user explicitly asked not to commit or only asked for analysis/questions.
-  - Verification (`npm run check`, `npm run build`, or relevant tests) fails.
-  - Only untracked temporary/secret files exist (never force-add `.env`, `.env.local`, `data/raw/`, `data/community-local.json`, etc.).
+### 4.1 작업 시작
+1. `git status`로 상태를 확인합니다. 이미 남아 있던 미커밋 변경은 건드리지도, 커밋하지도 말고 사용자에게 보고만 합니다.
+2. 미커밋 변경이 없을 때만 `main`을 최신화(`git pull --ff-only`)한 뒤 작업 브랜치를 만듭니다. 미커밋 변경이 있으면 브랜치를 전환하지 말고 보고 후 지시를 기다립니다.
+3. 브랜치 이름은 `<에이전트>/<타입>-<짧은-요약>` 형식입니다.
+   - 예: `claude/feat-building-sort`, `antigravity/fix-parser-gap`
+   - `<에이전트>`: `claude`, `antigravity` 등 자기 이름. 다른 에이전트 접두사의 브랜치에는 커밋·push하지 않습니다.
+4. 여러 에이전트가 동시에 작업할 때는 같은 폴더에서 브랜치를 바꾸지 말고 `git worktree add`로 별도 폴더에서 작업합니다.
 
-### Pre-Commit Checklist
-1. Run `npm run check` (or the relevant subset if only docs/markdown changed) and ensure all checks pass with zero errors.
-2. Run `git status` to verify only intended files are staged.
+### 4.2 커밋
+- **커밋 조건**: 작업이 끝나고 `npm run check`(문서만 바꿨다면 생략 가능)가 오류 없이 통과해야 합니다. 실패하면 커밋하지 말고 실패 내용을 보고합니다.
+- **스테이징**: `git add -A` / `git add .` 금지. 이번 작업에서 수정한 파일만 경로로 지정해 `git add`합니다.
+- **금지 파일**: `.env`, `.env.local`, `data/raw/`, `data/community-local.json` 등 비밀·임시 파일은 절대 강제 추가하지 않습니다.
+- **커밋 단위**: 작업 하나당 커밋 하나. 서로 무관한 변경은 나눠서 커밋합니다.
+- **형식**: Conventional Commits (`feat:`, `fix:`, `refactor:`, `style:`, `test:`, `docs:`, `chore:`), 제목은 한국어로 *무엇을·왜* 간결하게 씁니다 (예: `feat: 강의실 필터에 건물별 정렬 추가`).
+- **작성자 표시**: 메시지 끝에 트레일러를 붙여 어느 에이전트의 커밋인지 구분합니다.
+  - Claude: `Co-Authored-By: Claude <noreply@anthropic.com>`
+  - Antigravity: `Co-Authored-By: Antigravity <noreply@google.com>`
+- `--no-verify`, 다른 사람(에이전트) 커밋에 대한 `--amend`는 사용하지 않습니다.
 
-### Commit Format
-- Use **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `style:`, `test:`, `docs:`, `chore:`).
-- Keep the subject line concise and descriptive of *what* and *why* (e.g., `feat: 강의실 필터에 건물별 정렬 추가`, `fix: 시간표 파서 공강 계산 오류 수정`).
-- Report the created commit hash and message in your final response.
+### 4.3 Push 및 main 반영
+1. 커밋 후 작업 브랜치를 push합니다: `git push -u origin <브랜치>`
+2. `main`에 반영합니다 (fast-forward만 허용):
+   ```
+   git switch main
+   git pull --ff-only
+   git merge --ff-only <브랜치>
+   git push origin main
+   ```
+3. fast-forward가 불가능하면(다른 에이전트가 먼저 `main`을 갱신한 경우) 작업 브랜치를 `git rebase main`으로 갱신하고 `npm run check`를 다시 통과시킨 뒤 2단계를 반복합니다. 리베이스 충돌이 나면 `git rebase --abort` 후 멈추고 보고합니다.
+4. `main`에 반영된 작업 브랜치는 로컬·원격에서 삭제합니다 (`git branch -d`, `git push origin --delete`).
+
+### 4.4 절대 금지
+- `git push --force` / `--force-with-lease` (`main`과 다른 에이전트 브랜치 모두)
+- 검증 실패 상태로 커밋·push
+- 충돌을 임의로 해결해 다른 에이전트의 변경을 덮어쓰기
+- 사용자가 "커밋하지 마", "분석만" 등으로 요청한 경우의 커밋·push
+
+### 4.5 최종 보고
+응답 마지막에 다음을 보고합니다: 브랜치명, 커밋 해시와 메시지, 커밋한 파일 목록, 커밋하지 않고 남긴 파일 목록, push 및 `main` 반영 결과.
