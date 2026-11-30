@@ -4,7 +4,6 @@ import { DAY_KEYS, DAY_LABELS, type DayKey } from '../types/timetable';
 import { formatMinutes } from '../lib/availability';
 
 interface HeaderTimeBarProps {
-  semesterLabel: string;
   emptyCount: number;
   totalCount: number;
   isLive: boolean;
@@ -21,21 +20,16 @@ interface HeaderTimeBarProps {
   onOpenRegisterModal: () => void;
 }
 
-const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토'] as const;
-
-function formatKoreanDate(ymd: string): string {
+function formatKoreanDate(ymd: string, day: DayKey): string {
   const [y, m, d] = ymd.split('-').map(Number);
   if (!y || !m || !d) return ymd;
-  const dt = new Date(y, m - 1, d);
-  const weekday = WEEKDAY_KO[dt.getDay()];
-  return `${m}월 ${d}일 ${weekday}요일`;
+  return `${m}월 ${d}일 ${DAY_LABELS[day]}요일`;
 }
 
-function formatShortDate(ymd: string): string {
+function formatShortDate(ymd: string, day: DayKey): string {
   const [y, m, d] = ymd.split('-').map(Number);
   if (!y || !m || !d) return ymd;
-  const weekday = WEEKDAY_KO[new Date(y, m - 1, d).getDay()];
-  return `${m}/${d}(${weekday})`;
+  return `${m}/${d}(${DAY_LABELS[day]})`;
 }
 
 export function HeaderTimeBar({
@@ -190,7 +184,7 @@ export function HeaderTimeBar({
               <button
                 type="button"
                 onClick={onOpenRegisterModal}
-                className="rounded-full bg-brand px-3 py-1 text-[13px] font-semibold text-white"
+                className="rounded-full bg-brand px-3 py-1 text-[13px] font-semibold text-on-color"
               >
                 일정 등록
               </button>
@@ -212,7 +206,7 @@ export function HeaderTimeBar({
                 }`}
               >
                 <span>
-                  {formatKoreanDate(selectedDate)} {timeStr} 기준
+                  {formatKoreanDate(selectedDate, selectedDay)} {timeStr} 기준
                 </span>
                 <ChevronDown
                   className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
@@ -250,10 +244,10 @@ export function HeaderTimeBar({
               }`}
             >
               <span className="xl:hidden">
-                {formatShortDate(selectedDate)} {timeStr} 기준
+                {formatShortDate(selectedDate, selectedDay)} {timeStr} 기준
               </span>
               <span className="hidden xl:inline">
-                {formatKoreanDate(selectedDate)} {timeStr} 기준
+                {formatKoreanDate(selectedDate, selectedDay)} {timeStr} 기준
               </span>
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`}
@@ -286,7 +280,7 @@ export function HeaderTimeBar({
           <button
             type="button"
             onClick={onOpenRegisterModal}
-            className="rounded-full bg-brand px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand-hover"
+            className="rounded-full bg-brand px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap text-on-color transition-colors hover:bg-brand-hover"
           >
             일정 등록
           </button>

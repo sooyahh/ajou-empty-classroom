@@ -85,6 +85,19 @@ export interface MergedCampusData {
   reportsByRoomOnDate: Record<string, LiveReport[]>;
 }
 
+function compareSessions(a: LectureSession, b: LectureSession): number {
+  return a.startMin - b.startMin || a.endMin - b.endMin;
+}
+
+function getSortedSessions(sessions: readonly LectureSession[]): readonly LectureSession[] {
+  for (let i = 1; i < sessions.length; i++) {
+    if (compareSessions(sessions[i - 1], sessions[i]) > 0) {
+      return [...sessions].sort(compareSessions);
+    }
+  }
+  return sessions;
+}
+
 function createEmptyRoom(meta: RoomMeta): Classroom {
   return {
     ...meta,
@@ -121,13 +134,8 @@ export function mergeRoomsWithExternalEvents(
     roomMap.set(r.id, {
       ...r,
       schedules: {
-        mon: [...(r.schedules.mon ?? [])],
-        tue: [...(r.schedules.tue ?? [])],
-        wed: [...(r.schedules.wed ?? [])],
-        thu: [...(r.schedules.thu ?? [])],
-        fri: [...(r.schedules.fri ?? [])],
-        sat: [...(r.schedules.sat ?? [])],
-        sun: [...(r.schedules.sun ?? [])],
+        ...r.schedules,
+        [targetDay]: [...(r.schedules[targetDay] ?? [])],
       },
     });
   }
@@ -136,6 +144,8 @@ export function mergeRoomsWithExternalEvents(
   for (const b of baseBuildings) {
     buildingMap.set(b.code, { ...b });
   }
+
+  const dirtyRoomIds = new Set<string>();
 
   const ensureRoom = (meta: RoomMeta): Classroom => {
     const existing = roomMap.get(meta.id);
@@ -175,6 +185,7 @@ export function mergeRoomsWithExternalEvents(
       noticeTitle: ev.noticeTitle,
       organization: ev.department,
     });
+    dirtyRoomIds.add(room.id);
   }
 
   // 2. Overlay community schedules (CLUB / MAKEUP / SEMINAR)
@@ -202,6 +213,7 @@ export function mergeRoomsWithExternalEvents(
       organization: sch.organization,
       scheduleId: sch.id,
     });
+    dirtyRoomIds.add(room.id);
   }
 
   // 3. Collect active live reports on targetDate
@@ -231,13 +243,14 @@ export function mergeRoomsWithExternalEvents(
           source: 'LIVE_REPORT',
           reportId: rep.id,
         });
+        dirtyRoomIds.add(room.id);
       }
     }
   }
 
-  // Sort targetDay schedules for every room
-  for (const room of roomMap.values()) {
-    room.schedules[targetDay].sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+  // Sort targetDay schedules only for rooms that received external events
+  for (const roomId of dirtyRoomIds) {
+    roomMap.get(roomId)?.schedules[targetDay].sort(compareSessions);
   }
 
   const buildings = Array.from(buildingMap.values()).sort(
@@ -258,9 +271,7 @@ export function evaluateRoomAvailability(
   dayEndMin: number = DEFAULT_DAY_END_MIN,
   activeReports: LiveReport[] = [],
 ): RoomAvailability {
-  const sessions = [...(room.schedules[day] ?? [])].sort(
-    (a, b) => a.startMin - b.startMin || a.endMin - b.endMin,
-  );
+  const sessions = getSortedSessions(room.schedules[day] ?? []);
 
   // Check if room is reported LOCKED at queryMin
   const activeLockReport =
@@ -378,9 +389,7 @@ export function buildDayTimeline(
   startMin: number = DEFAULT_DAY_START_MIN,
   endMin: number = DEFAULT_DAY_END_MIN,
 ): TimelineSegment[] {
-  const sessions = [...(room.schedules[day] ?? [])].sort(
-    (a, b) => a.startMin - b.startMin || a.endMin - b.endMin,
-  );
+  const sessions = getSortedSessions(room.schedules[day] ?? []);
 
   const segments: TimelineSegment[] = [];
   let cursor = startMin;
@@ -420,21 +429,17 @@ export function buildDayTimeline(
 }
 
 function normalizeSearchText(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[\s\-_]/g, '')
-    .replace(/관/g, '')
-    .replace(/호/g, '');
+  return text.toLowerCase().replace(/[\s\-_관호]/g, '');
 }
 
 export function matchesRoomSearch(room: Classroom, rawQuery: string): boolean {
   const trimmed = rawQuery.trim();
   if (!trimmed) return true;
 
-  const q = normalizeSearchText(trimmed);
-  if (!q) return true;
+  const tokens = trimmed.split(/\s+/).map(normalizeSearchText).filter(Boolean);
+  if (tokens.length === 0) return true;
 
-  const candidates = [
+  const haystack = [
     room.displayName,
     room.shortCode,
     room.buildingName,
@@ -445,16 +450,12 @@ export function matchesRoomSearch(room: Classroom, rawQuery: string): boolean {
     room.floorLabel,
     room.floor < 0 ? `${room.buildingName}지하` : '',
     room.floor < 0 ? `${room.shortName}지하` : '',
-  ].map(normalizeSearchText);
+  ]
+    .join('\n')
+    .toLowerCase()
+    .replace(/[ \t\-_관호]/g, '');
 
-  const tokens = trimmed.split(/\s+/).map(normalizeSearchText).filter(Boolean);
-
-  if (tokens.length > 1) {
-    const combined = candidates.join(' ');
-    return tokens.every((tok) => combined.includes(tok));
-  }
-
-  return candidates.some((c) => c.includes(q));
+  return tokens.every((tok) => haystack.includes(tok));
 }
 
 export interface TimelineRange {
@@ -517,7 +518,7 @@ export function buildTimelineBar(
     const e = Math.min(b, range.endMin);
     return e > s ? [s, e] : null;
   };
-  const sorted = [...sessions].sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+  const sorted = getSortedSessions(sessions);
   const blocks: TimelineBarBlock[] = [];
 
   for (const s of sorted) {

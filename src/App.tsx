@@ -84,21 +84,14 @@ function loadFavorites(): string[] {
   }
 }
 
-function isRoomAvailableForFilter(
-  room: Classroom,
-  availability: RoomAvailability,
-  policySummary: RoomPolicySummary,
-  minFree: MinFreeFilter,
-  excludeSpecial: boolean,
-  excludeRestricted: boolean,
-): boolean {
-  if (excludeSpecial && room.isSpecialRoom) return false;
-  if (excludeRestricted && policySummary.hasRestricted) return false;
-  if (minFree === '60') return availability.status === 'EMPTY' && availability.freeMinutes >= 60;
-  if (minFree === '120') return availability.status === 'EMPTY' && availability.freeMinutes >= 120;
-  if (minFree === '180') return availability.status === 'EMPTY' && availability.freeMinutes >= 180;
-  if (minFree === 'rest') return availability.status === 'EMPTY' && availability.isFreeRestOfDay;
-  return availability.status === 'EMPTY';
+function matchesMinFreeFilter(availability: RoomAvailability, minFree: MinFreeFilter): boolean {
+  if (minFree === 'all') return true;
+  if (minFree === 'now') {
+    return availability.status !== 'OCCUPIED' && availability.status !== 'LOCKED';
+  }
+  if (availability.status !== 'EMPTY') return false;
+  if (minFree === 'rest') return availability.isFreeRestOfDay;
+  return availability.freeMinutes >= Number(minFree);
 }
 
 export default function App() {
@@ -342,8 +335,8 @@ export default function App() {
     await refreshCommunity();
   };
 
-  const handleUpvoteReport = async (reportId: string, currentUpvotes: number) => {
-    await upvoteLiveReport(reportId, currentUpvotes, storageMode);
+  const handleUpvoteReport = async (reportId: string) => {
+    await upvoteLiveReport(reportId, storageMode);
     await refreshCommunity();
   };
 
@@ -383,14 +376,8 @@ export default function App() {
       stats[code].total += 1;
       totalSum += 1;
       if (
-        isRoomAvailableForFilter(
-          item.room,
-          item.availability,
-          item.policySummary,
-          minFree,
-          excludeSpecial,
-          excludeRestricted,
-        )
+        item.availability.status === 'EMPTY' &&
+        matchesMinFreeFilter(item.availability, minFree)
       ) {
         stats[code].empty += 1;
         emptySum += 1;
@@ -414,10 +401,12 @@ export default function App() {
       .map(([floor, label]) => ({ floor, label }));
   }, [evaluatedRooms, selectedBuilding, excludeSpecial, excludeRestricted]);
 
-  const favoriteItems = useMemo(() => {
-    const favSet = new Set(favoriteIds);
-    return evaluatedRooms.filter((item) => favSet.has(item.room.id));
-  }, [evaluatedRooms, favoriteIds]);
+  const favoriteIdSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
+
+  const favoriteItems = useMemo(
+    () => evaluatedRooms.filter((item) => favoriteIdSet.has(item.room.id)),
+    [evaluatedRooms, favoriteIdSet],
+  );
 
   const makeListTimeline = useCallback(
     (rooms: readonly Classroom[]): ListTimeline => ({
@@ -442,33 +431,7 @@ export default function App() {
       if (excludeSpecial && room.isSpecialRoom) return false;
       if (excludeRestricted && policySummary.hasRestricted) return false;
 
-      if (
-        minFree === 'now' &&
-        (availability.status === 'OCCUPIED' || availability.status === 'LOCKED')
-      ) {
-        return false;
-      }
-      if (minFree === '60' && (availability.status !== 'EMPTY' || availability.freeMinutes < 60)) {
-        return false;
-      }
-      if (
-        minFree === '120' &&
-        (availability.status !== 'EMPTY' || availability.freeMinutes < 120)
-      ) {
-        return false;
-      }
-      if (
-        minFree === '180' &&
-        (availability.status !== 'EMPTY' || availability.freeMinutes < 180)
-      ) {
-        return false;
-      }
-      if (
-        minFree === 'rest' &&
-        (availability.status !== 'EMPTY' || !availability.isFreeRestOfDay)
-      ) {
-        return false;
-      }
+      if (!matchesMinFreeFilter(availability, minFree)) return false;
       return true;
     });
 
@@ -508,13 +471,13 @@ export default function App() {
     minFree,
   ]);
 
-  const filteredRoomsTimeline = useMemo(
-    () => makeListTimeline(filteredRooms.map((i) => i.room)),
-    [filteredRooms, makeListTimeline],
-  );
-
   const hasSearchQuery = searchQuery.trim() !== '';
   const isFocusedView = selectedBuilding !== 'all' || hasSearchQuery;
+
+  const filteredRoomsTimeline = useMemo(() => {
+    if (selectedBuilding === 'all' || hasSearchQuery) return null;
+    return makeListTimeline(filteredRooms.map((i) => i.room));
+  }, [selectedBuilding, hasSearchQuery, filteredRooms, makeListTimeline]);
 
   const roomGroups = useMemo(() => {
     if (!mergedCampus) return [];
@@ -547,7 +510,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas text-ink-secondary">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white text-grey-600">
         <Loader2 className="h-6 w-6 animate-spin text-brand" strokeWidth={1.75} />
         <p className="text-xs font-medium">아주대학교 시간표와 공지 일정을 불러오는 중...</p>
       </div>
@@ -556,11 +519,11 @@ export default function App() {
 
   if (error || !dataset || !mergedCampus) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
-        <div className="max-w-md rounded-[10px] border border-vermilion-border bg-surface p-6 text-center">
+      <div className="flex min-h-screen items-center justify-center bg-white p-4">
+        <div className="max-w-md rounded-[10px] border border-vermilion-border bg-white p-6 text-center">
           <AlertCircle className="mx-auto h-8 w-8 text-vermilion" strokeWidth={1.75} />
-          <h2 className="mt-3 text-sm font-bold text-ink">데이터를 불러올 수 없습니다</h2>
-          <p className="mt-1 text-xs text-ink-secondary">{error}</p>
+          <h2 className="mt-3 text-sm font-bold text-grey-900">데이터를 불러올 수 없습니다</h2>
+          <p className="mt-1 text-xs text-grey-600">{error}</p>
         </div>
       </div>
     );
@@ -589,7 +552,6 @@ export default function App() {
       {/* Left / Center Stage: 3D Isometric Campus Miniature Map */}
       <div className="relative flex flex-col lg:h-full lg:min-w-0 lg:flex-1">
         <HeaderTimeBar
-          semesterLabel={dataset.semesterLabel}
           emptyCount={totalEmpty}
           totalCount={totalScopedRooms}
           isLive={isLive}
@@ -852,14 +814,14 @@ export default function App() {
                 </div>
               )}
               <div className="lg:pt-3">
-                <TimelineAxis timeline={filteredRoomsTimeline} />
+                {filteredRoomsTimeline && <TimelineAxis timeline={filteredRoomsTimeline} />}
                 {filteredRooms.map(({ room, availability, policySummary }) => (
                   <RoomRow
                     key={room.id}
                     room={room}
                     availability={availability}
                     policySummary={policySummary}
-                    timeline={filteredRoomsTimeline}
+                    timeline={filteredRoomsTimeline ?? undefined}
                     onSelect={(r) => setSelectedRoomId(r.id)}
                   />
                 ))}
@@ -931,7 +893,7 @@ export default function App() {
           policySummary={selectedRoomItem?.policySummary}
           activeReports={mergedCampus.reportsByRoomOnDate[selectedRoom.id] ?? []}
           clientToken={clientToken}
-          isFavorite={favoriteIds.includes(selectedRoom.id)}
+          isFavorite={favoriteIdSet.has(selectedRoom.id)}
           onToggleFavorite={toggleFavorite}
           onCreateReport={handleCreateReport}
           onUpvoteReport={handleUpvoteReport}

@@ -22,6 +22,7 @@ import {
   type LiveReport,
   type LiveReportType,
   type RoomPolicySummary,
+  type SessionSource,
 } from '../types/timetable';
 import { ExamPeriodBanner } from './ExamPeriodBanner';
 import {
@@ -48,7 +49,7 @@ interface RoomDetailModalProps {
     reason: string,
     durationMin: number,
   ) => Promise<void>;
-  onUpvoteReport: (reportId: string, currentUpvotes: number) => Promise<void>;
+  onUpvoteReport: (reportId: string) => Promise<void>;
   onDeleteReport: (reportId: string) => Promise<void>;
   onDeleteSchedule: (scheduleId: string) => Promise<void>;
   onOpenRegisterForRoom: (room: Classroom) => void;
@@ -58,6 +59,10 @@ interface RoomDetailModalProps {
 type DetailViewMode = 'daily' | 'weekly';
 
 const IN_USE_REASONS = ['동아리·학회 모임', '보강·특강 진행', '팀플·스터디'];
+
+function isIrregularSource(source?: SessionSource): boolean {
+  return source === 'NOTICE' || source === 'CLUB' || source === 'MAKEUP' || source === 'SEMINAR';
+}
 
 function getSessionStamp(s: LectureSession): string | null {
   if (s.source === 'NOTICE') return '공지 행사';
@@ -189,7 +194,7 @@ export function RoomDetailModal({
 
   return (
     <div
-      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-grey-900/35 backdrop-blur-[2px] sm:items-stretch sm:justify-end"
+      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-scrim/35 backdrop-blur-[2px] sm:items-stretch sm:justify-end"
       onClick={onClose}
     >
       <div
@@ -260,27 +265,20 @@ export function RoomDetailModal({
           )}
 
           {policySummary?.activePolicies.map((pol) => {
-            if (pol.level === 'RESTRICTED') {
+            if (pol.level === 'RESTRICTED' || pol.level === 'CAUTION') {
+              const isRestricted = pol.level === 'RESTRICTED';
               return (
                 <div
                   key={pol.id}
-                  className="mb-3 flex items-start gap-2 rounded-[12px] bg-vermilion-soft px-3.5 py-2.5 text-[13px] text-vermilion"
+                  className={`mb-3 flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px] ${
+                    isRestricted ? 'bg-vermilion-soft text-vermilion' : 'bg-ochre-soft text-ochre'
+                  }`}
                 >
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
-                  <div className="min-w-0 leading-snug">
-                    <div className="font-semibold">{pol.title}</div>
-                    <p className="mt-0.5 text-[12.5px] opacity-90">{pol.description}</p>
-                  </div>
-                </div>
-              );
-            }
-            if (pol.level === 'CAUTION') {
-              return (
-                <div
-                  key={pol.id}
-                  className="mb-3 flex items-start gap-2 rounded-[12px] bg-ochre-soft px-3.5 py-2.5 text-[13px] text-ochre"
-                >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  {isRestricted ? (
+                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  ) : (
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  )}
                   <div className="min-w-0 leading-snug">
                     <div className="font-semibold">{pol.title}</div>
                     <p className="mt-0.5 text-[12.5px] opacity-90">{pol.description}</p>
@@ -478,7 +476,7 @@ export function RoomDetailModal({
                       type="button"
                       disabled={submitting}
                       onClick={handleSubmitInUse}
-                      className="rounded-full bg-vermilion px-3.5 py-1 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                      className="rounded-full bg-vermilion px-3.5 py-1 text-[12px] font-semibold text-on-color hover:opacity-90 disabled:opacity-60"
                     >
                       등록
                     </button>
@@ -517,7 +515,7 @@ export function RoomDetailModal({
                         <div className="flex shrink-0 items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => onUpvoteReport(rep.id, rep.upvotes)}
+                            onClick={() => onUpvoteReport(rep.id)}
                             className="inline-flex items-center gap-1 rounded-full bg-grey-100 px-2.5 py-1 text-[11px] font-medium text-grey-700 hover:bg-brand-soft hover:text-brand"
                           >
                             <ThumbsUp className="h-3 w-3" strokeWidth={1.75} />
@@ -618,7 +616,7 @@ export function RoomDetailModal({
                           </span>
                         </div>
                         {isNowInSeg && (
-                          <span className="rounded-full bg-sage px-2 py-0.5 text-[11px] font-semibold text-white">
+                          <span className="rounded-full bg-sage px-2 py-0.5 text-[11px] font-semibold text-on-color">
                             지금
                           </span>
                         )}
@@ -627,11 +625,7 @@ export function RoomDetailModal({
                   }
 
                   const s = seg.session!;
-                  const isIrregular =
-                    s.source === 'NOTICE' ||
-                    s.source === 'CLUB' ||
-                    s.source === 'MAKEUP' ||
-                    s.source === 'SEMINAR';
+                  const isIrregular = isIrregularSource(s.source);
                   const isLiveReport = s.source === 'LIVE_REPORT';
                   const stampLabel = getSessionStamp(s);
 
@@ -789,17 +783,16 @@ export function RoomDetailModal({
                         ))}
 
                         {sessions.map((s, idx) => {
-                          const clampedStart = Math.max(gridStartMin, Math.min(gridEndMin, s.startMin));
+                          const clampedStart = Math.max(
+                            gridStartMin,
+                            Math.min(gridEndMin, s.startMin),
+                          );
                           const clampedEnd = Math.max(gridStartMin, Math.min(gridEndMin, s.endMin));
                           if (clampedEnd <= clampedStart) return null;
 
                           const topPct = ((clampedStart - gridStartMin) / gridSpanMin) * 100;
                           const heightPct = ((clampedEnd - clampedStart) / gridSpanMin) * 100;
-                          const isIrregular =
-                            s.source === 'NOTICE' ||
-                            s.source === 'CLUB' ||
-                            s.source === 'MAKEUP' ||
-                            s.source === 'SEMINAR';
+                          const isIrregular = isIrregularSource(s.source);
                           const isLiveReport = s.source === 'LIVE_REPORT';
                           const isPicked =
                             selectedSession?.day === d && selectedSession?.session === s;
@@ -808,7 +801,7 @@ export function RoomDetailModal({
                             ? 'bg-vermilion-soft border-l-vermilion text-grey-900'
                             : isIrregular
                               ? 'bg-ochre-soft border-l-ochre-dot text-grey-900'
-                              : 'bg-[#EBF4FD] border-l-brand text-grey-900';
+                              : 'bg-brand-soft border-l-brand text-grey-900';
 
                           return (
                             <button
@@ -852,39 +845,45 @@ export function RoomDetailModal({
 
               {/* Selected Session Detail Card below Weekly Grid */}
               {selectedSession ? (
-                <div className="mt-3 rounded-[12px] bg-grey-50 px-3.5 py-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[12px] font-medium text-brand">
-                        {DAY_LABELS[selectedSession.day]}요일{' '}
-                        {formatMinutes(selectedSession.session.startMin)}–
-                        {formatMinutes(selectedSession.session.endMin)}
-                        {getSessionStamp(selectedSession.session)
-                          ? ` · ${getSessionStamp(selectedSession.session)}`
-                          : ''}
-                      </p>
-                      <p className="mt-0.5 text-[14px] font-bold text-grey-900">
-                        {selectedSession.session.title}
-                      </p>
-                      {(selectedSession.session.professor ||
-                        selectedSession.session.department) && (
-                        <p className="mt-0.5 text-[12px] text-grey-600">
-                          {[selectedSession.session.professor, selectedSession.session.department]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      )}
+                (() => {
+                  const selectedSessionStamp = getSessionStamp(selectedSession.session);
+                  return (
+                    <div className="mt-3 rounded-[12px] bg-grey-50 px-3.5 py-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-[12px] font-medium text-brand">
+                            {DAY_LABELS[selectedSession.day]}요일{' '}
+                            {formatMinutes(selectedSession.session.startMin)}–
+                            {formatMinutes(selectedSession.session.endMin)}
+                            {selectedSessionStamp ? ` · ${selectedSessionStamp}` : ''}
+                          </p>
+                          <p className="mt-0.5 text-[14px] font-bold text-grey-900">
+                            {selectedSession.session.title}
+                          </p>
+                          {(selectedSession.session.professor ||
+                            selectedSession.session.department) && (
+                            <p className="mt-0.5 text-[12px] text-grey-600">
+                              {[
+                                selectedSession.session.professor,
+                                selectedSession.session.department,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedSession(null)}
+                          aria-label="선택 닫기"
+                          className="rounded-full p-1 text-grey-400 hover:bg-grey-200 hover:text-grey-700"
+                        >
+                          <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        </button>
+                      </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSession(null)}
-                      aria-label="선택 닫기"
-                      className="rounded-full p-1 text-grey-400 hover:bg-grey-200 hover:text-grey-700"
-                    >
-                      <X className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    </button>
-                  </div>
-                </div>
+                  );
+                })()
               ) : (
                 <p className="mt-2.5 text-center text-[12px] text-grey-400">
                   수업 블록을 누르면 상세 정보를 볼 수 있어요

@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import html
 import json
-import os
 import re
 import urllib.request
 from datetime import date, datetime
@@ -123,6 +122,10 @@ TIME_SINGLE_PATTERN = re.compile(
 )
 
 
+def _clean_html_text(raw: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", raw))).strip()
+
+
 def _strip_html_to_lines(fragment: str) -> list[str]:
     text = re.sub(r"<(br|p|div|li|tr|h[1-6])[^>]*>", "\n", fragment, flags=re.IGNORECASE)
     text = re.sub(r"<td[^>]*>|<th[^>]*>", " | ", text, flags=re.IGNORECASE)
@@ -165,24 +168,13 @@ def parse_notice_list_html(page_html: str) -> list[dict[str, Any]]:
             tr,
             flags=re.IGNORECASE,
         )
-        title = ""
-        if m_title:
-            title = html.unescape(re.sub(r"<[^>]+>", " ", m_title.group(1)))
-            title = re.sub(r"\s+", " ", title).strip()
+        title = _clean_html_text(m_title.group(1)) if m_title else ""
 
         m_cate = re.search(r'<span[^>]*class="b-cate"[^>]*>([\s\S]*?)</span>', tr)
-        category = (
-            re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", m_cate.group(1)))).strip()
-            if m_cate
-            else ""
-        )
+        category = _clean_html_text(m_cate.group(1)) if m_cate else ""
 
         m_writer = re.search(r'<span[^>]*class="b-writer"[^>]*>([\s\S]*?)</span>', tr)
-        writer = (
-            re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", m_writer.group(1)))).strip()
-            if m_writer
-            else ""
-        )
+        writer = _clean_html_text(m_writer.group(1)) if m_writer else ""
 
         m_date = re.search(r'<span[^>]*class="b-date"[^>]*>([\s\S]*?)</span>', tr)
         post_date = _normalize_post_date(m_date.group(1)) if m_date else ""
@@ -204,25 +196,13 @@ def parse_notice_list_html(page_html: str) -> list[dict[str, Any]]:
 def parse_notice_detail_html(article_no: str, detail_html: str) -> dict[str, Any]:
     """Parse an Ajou notice detail page into structured fields."""
     m_title = re.search(r'<span[^>]*class="b-title"[^>]*>([\s\S]*?)</span>', detail_html)
-    title = (
-        re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", m_title.group(1)))).strip()
-        if m_title
-        else ""
-    )
+    title = _clean_html_text(m_title.group(1)) if m_title else ""
 
     m_cate = re.search(r'<span[^>]*class="b-cate"[^>]*>([\s\S]*?)</span>', detail_html)
-    category = (
-        re.sub(r"[\[\]\s]+", "", html.unescape(re.sub(r"<[^>]+>", " ", m_cate.group(1))))
-        if m_cate
-        else ""
-    )
+    category = re.sub(r"[\[\]\s]+", "", _clean_html_text(m_cate.group(1))) if m_cate else ""
 
     m_writer = re.search(r'<li[^>]*class="b-writer-box"[^>]*>([\s\S]*?)</li>', detail_html)
-    writer = (
-        re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", m_writer.group(1)))).strip()
-        if m_writer
-        else ""
-    )
+    writer = _clean_html_text(m_writer.group(1)) if m_writer else ""
 
     m_date = re.search(r'<li[^>]*class="b-date-box"[^>]*>([\s\S]*?)</li>', detail_html)
     post_date = _normalize_post_date(m_date.group(1)) if m_date else ""
@@ -333,7 +313,7 @@ def classify_notice_event_kind(raw_title: str, row_or_body: str = "") -> str:
     return "EVENT"
 
 
-def normalize_event_activity_title(raw_title: str, event_kind: str) -> str:
+def normalize_event_activity_title(raw_title: str) -> str:
     """Convert a notice post title (e.g. '...감독 모집', '...신청 안내') into the actual room activity name."""
     t = raw_title.strip()
     # Remove leading repost prefixes
@@ -347,11 +327,7 @@ def normalize_event_activity_title(raw_title: str, event_kind: str) -> str:
     # Remove trailing date parentheses like (12.03.(목))
     t = re.sub(r"\s*\(\d{1,2}[./]\d{1,2}\.?(?:\([월화수목금토일]\))?\)\s*$", "", t)
     t = re.sub(r"\s+", " ", t).strip()
-    if not t:
-        t = raw_title.strip()
-    if event_kind == "EXAM" and "고사장" not in t and ("기말고사" in t or "중간고사" in t or "시험" in t):
-        return t
-    return t
+    return t or raw_title.strip()
 
 
 def extract_rooms_from_text(text: str) -> list[dict[str, Any]]:
@@ -430,7 +406,7 @@ def extract_events_from_notice(detail: dict[str, Any]) -> list[dict[str, Any]]:
         if key in seen_keys:
             return
         seen_keys.add(key)
-        clean_title = normalize_event_activity_title(raw_title, "EVENT")
+        clean_title = normalize_event_activity_title(raw_title)
         events.append(
             {
                 "id": f"notice-{detail['articleNo']}-{room['id']}-{ev_date}-{start_min}",
@@ -454,7 +430,7 @@ def extract_events_from_notice(detail: dict[str, Any]) -> list[dict[str, Any]]:
     for table in re.findall(r"<table[\s\S]*?</table>", content_html, flags=re.IGNORECASE):
         for tr in re.findall(r"<tr[\s\S]*?</tr>", table, flags=re.IGNORECASE):
             cells = [
-                re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", c))).strip()
+                _clean_html_text(c)
                 for c in re.findall(r"<t[dh][^>]*>([\s\S]*?)</t[dh]>", tr, flags=re.IGNORECASE)
             ]
             row_text = " ".join(cells)
@@ -623,8 +599,6 @@ def parse_academic_calendar_exam_periods(
 
     for month_str, body in month_blocks:
         month_num = int(month_str)
-        # Ajou academic year runs Mar(year) .. Feb(year+1)
-        block_year = year + 1 if month_num <= 2 else year
 
         wraps = re.findall(
             r'<p[^>]*class="b-cal-date"[^>]*>([\s\S]*?)</p>\s*<ul[^>]*>([\s\S]*?)</ul>',
@@ -632,9 +606,9 @@ def parse_academic_calendar_exam_periods(
             flags=re.IGNORECASE,
         )
         for raw_date_html, raw_ul_html in wraps:
-            date_text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", raw_date_html))).strip()
+            date_text = _clean_html_text(raw_date_html)
             li_items = [
-                re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", li))).strip()
+                _clean_html_text(li)
                 for li in re.findall(r"<li[^>]*>([\s\S]*?)</li>", raw_ul_html, flags=re.IGNORECASE)
             ]
             exam_titles = [

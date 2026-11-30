@@ -1,52 +1,102 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
-    "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --font-sans:
+    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+    'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
 
-  --color-grey-50: #F9FAFB;
-  --color-grey-100: #F2F4F6;
-  --color-grey-200: #E5E8EB;
-  --color-grey-300: #D1D6DB;
-  --color-grey-400: #B0B8C1;
-  --color-grey-500: #8B95A1;
-  --color-grey-600: #6B7684;
-  --color-grey-700: #4E5968;
-  --color-grey-800: #333D4B;
-  --color-grey-900: #191F28;
+  --color-grey-50: #f9fafb;
+  --color-grey-100: #f2f4f6;
+  --color-grey-200: #e5e8eb;
+  --color-grey-300: #d1d6db;
+  --color-grey-400: #b0b8c1;
+  --color-grey-500: #8b95a1;
+  --color-grey-600: #6b7684;
+  --color-grey-700: #4e5968;
+  --color-grey-800: #333d4b;
+  --color-grey-900: #191f28;
 
   /* 아주블루 (Pantone 285 근사값, 공식 HEX 미확인으로 잠정 사용) */
-  --color-brand: #0072CE;
-  --color-brand-hover: #005EAA;
-  --color-brand-soft: #E8F3FF;
-  --color-brand-border: #B8D8F5;
+  --color-brand: #0072ce;
+  --color-brand-hover: #005eaa;
+  --color-brand-soft: #e8f3ff;
 
-  /* 기존 이름 유지 (모달 호환) */
-  --color-canvas: #FFFFFF;
-  --color-surface: #FFFFFF;
-  --color-surface-subtle: #F9FAFB;
-  --color-surface-muted: #F2F4F6;
-  --color-line: #E5E8EB;
-  --color-line-strong: #D1D6DB;
-  --color-ink: #191F28;
-  --color-ink-secondary: #4E5968;
-  --color-ink-muted: #8B95A1;
+  --color-sage: #0a8f55;
+  --color-sage-soft: #e9f7f0;
+  --color-ochre: #c2570c;
+  --color-ochre-dot: #f08a24;
+  --color-ochre-soft: #fff4e8;
+  --color-ochre-border: #ffd5a8;
+  --color-vermilion: #e03e3e;
+  --color-vermilion-soft: #ffeded;
+  --color-vermilion-border: #ffc9c9;
 
-  --color-sage: #0A8F55;
-  --color-sage-soft: #E9F7F0;
-  --color-sage-border: #BCE5D0;
-  --color-ochre: #C2570C;
-  --color-ochre-dot: #F08A24;
-  --color-ochre-soft: #FFF4E8;
-  --color-ochre-border: #FFD5A8;
-  --color-vermilion: #E03E3E;
-  --color-vermilion-soft: #FFEDED;
-  --color-vermilion-border: #FFC9C9;
+  /* 모드와 무관하게 고정되는 색 */
+  --color-on-color: #ffffff; /* 브랜드·상태 색 버튼 위 글자 */
+  --color-scrim: #000000; /* 모달 뒤 어둡게 */
+  --color-map-bg: #ede6d8;
+}
+
+/*
+ * 다크 모드: 시스템 설정(prefers-color-scheme)을 따릅니다.
+ * 클래스 이름은 그대로 두고 토큰 값만 바꿉니다. white/grey 단계가 뒤집히므로
+ * `bg-grey-900 text-white` 같은 선택 칩은 자동으로 밝은 칩+어두운 글자가 됩니다.
+ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --color-white: #17171c;
+    --color-black: #ffffff;
+
+    --color-grey-50: #1e1e24;
+    --color-grey-100: #27272e;
+    --color-grey-200: #34343d;
+    --color-grey-300: #45454f;
+    --color-grey-400: #62626d;
+    --color-grey-500: #858590;
+    --color-grey-600: #a2a2ac;
+    --color-grey-700: #c3c3ca;
+    --color-grey-800: #e1e1e5;
+    --color-grey-900: #f4f4f6;
+
+    --color-brand: #2f86e0;
+    --color-brand-hover: #4a98ea;
+    --color-brand-soft: #172a40;
+    --color-brand-border: #234a72;
+
+    --color-canvas: #17171c;
+    --color-surface: #17171c;
+    --color-surface-subtle: #1e1e24;
+    --color-surface-muted: #27272e;
+    --color-line: #34343d;
+    --color-line-strong: #45454f;
+    --color-ink: #f4f4f6;
+    --color-ink-secondary: #c3c3ca;
+    --color-ink-muted: #858590;
+
+    --color-sage: #2eaf74;
+    --color-sage-soft: #13281e;
+    --color-sage-border: #1f4a36;
+    --color-ochre: #f0954a;
+    --color-ochre-dot: #f08a24;
+    --color-ochre-soft: #2d2016;
+    --color-ochre-border: #5a3b1e;
+    --color-vermilion: #f26b6b;
+    --color-vermilion-soft: #321a1c;
+    --color-vermilion-border: #5e2b2e;
+
+    --color-map-bg: #827f77; /* 지도 이미지 바탕(#EDE6D8)에 아래 필터를 적용한 색 */
+  }
+
+  .map-image {
+    filter: brightness(0.55) saturate(0.9);
+  }
 }
 
 @layer base {
   body {
-    background-color: #FFFFFF;
+    background-color: var(--color-white);
     color: var(--color-grey-900);
     font-family: var(--font-sans);
     letter-spacing: -0.01em;
@@ -59,11 +109,6 @@
     background-color: color-mix(in srgb, var(--color-brand) 16%, transparent);
     color: var(--color-brand);
   }
-}
-
-.font-num {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
 }
 
 .no-scrollbar::-webkit-scrollbar {

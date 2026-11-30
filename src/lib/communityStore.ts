@@ -241,12 +241,9 @@ export async function submitLiveReport(
 
 export async function upvoteLiveReport(
   reportId: string,
-  currentUpvotes: number,
   mode: CommunityStorageMode,
 ): Promise<void> {
   if (mode === 'supabase' && isSupabaseConfigured()) {
-    // Server increments by exactly 1; the client-side count is only a hint.
-    void currentUpvotes;
     const res = await callSupabaseRpc('upvote_live_report', { p_id: reportId });
     if (!res.ok) throw new Error('공감 반영에 실패했습니다.');
     return;
