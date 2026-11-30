@@ -50,7 +50,8 @@ import {
   upvoteLiveReport,
   type CommunityStorageMode,
 } from './lib/communityStore';
-import { HeaderTimeBar } from './components/HeaderTimeBar';
+import { HeaderTimeBar, TimeSelector } from './components/HeaderTimeBar';
+import { BuildingRatioSummary, RatioRing } from './components/RatioRing';
 import { SearchBar } from './components/SearchBar';
 import { FavoritesSection } from './components/FavoritesSection';
 import { FilterPanel, type MinFreeFilter } from './components/FilterPanel';
@@ -364,26 +365,22 @@ export default function App() {
   };
 
   // Building stats dynamically reflect active duration & special/restricted-room filters on the 3D map
-  const { buildingStats, totalEmpty, totalScopedRooms } = useMemo(() => {
+  const buildingStats = useMemo(() => {
     const stats: Record<string, { empty: number; total: number }> = {};
-    let emptySum = 0;
-    let totalSum = 0;
     for (const item of evaluatedRooms) {
       const code = item.room.buildingCode;
       if (!stats[code]) stats[code] = { empty: 0, total: 0 };
       if (excludeSpecial && item.room.isSpecialRoom) continue;
       if (excludeRestricted && item.policySummary.hasRestricted) continue;
       stats[code].total += 1;
-      totalSum += 1;
       if (
         item.availability.status === 'EMPTY' &&
         matchesMinFreeFilter(item.availability, minFree)
       ) {
         stats[code].empty += 1;
-        emptySum += 1;
       }
     }
-    return { buildingStats: stats, totalEmpty: emptySum, totalScopedRooms: totalSum };
+    return stats;
   }, [evaluatedRooms, minFree, excludeSpecial, excludeRestricted]);
 
   const availableFloors = useMemo(() => {
@@ -547,25 +544,27 @@ export default function App() {
       })
     : null;
 
+  const timeSelectorProps = {
+    isLive,
+    selectedDate: activeDateYmd,
+    selectedDay: activeDay,
+    queryMin: activeMin,
+    onSelectDate: handleSelectDate,
+    onSelectDay: handleSelectDay,
+    onChangeMinutes: handleChangeMinutes,
+    onShiftMinutes: handleShiftMinutes,
+    onResetLive: handleResetLive,
+  };
+
   return (
     <div className="min-h-screen bg-white lg:flex lg:h-screen lg:overflow-hidden">
       {/* Left / Center Stage: 3D Isometric Campus Miniature Map */}
       <div className="relative flex flex-col lg:h-full lg:min-w-0 lg:flex-1">
         <HeaderTimeBar
-          emptyCount={totalEmpty}
-          totalCount={totalScopedRooms}
-          isLive={isLive}
-          selectedDate={activeDateYmd}
-          selectedDay={activeDay}
-          queryMin={activeMin}
           irregularCount={totalIrregularCount}
-          onSelectDate={handleSelectDate}
-          onSelectDay={handleSelectDay}
-          onChangeMinutes={handleChangeMinutes}
-          onShiftMinutes={handleShiftMinutes}
-          onResetLive={handleResetLive}
           onOpenEventsDrawer={() => setShowEventsDrawer(true)}
           onOpenRegisterModal={() => setRegisterModalRoom(null)}
+          mobileTimeSelector={<TimeSelector variant="mobile" {...timeSelectorProps} />}
         />
 
         <div className="relative h-[36vh] min-h-[250px] max-h-[340px] w-full lg:h-full lg:max-h-none lg:min-h-0 lg:flex-1">
@@ -575,44 +574,19 @@ export default function App() {
             onSelectBuilding={handleSelectBuilding}
           />
 
-          {/* Desktop Bottom-Center Floating Filter Dock */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-30 hidden justify-center px-4 lg:flex">
-            <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-full bg-white/92 p-1 shadow-[0_6px_24px_rgba(25,31,40,0.1)] ring-1 ring-black/6 backdrop-blur-md">
-              {DESKTOP_DOCK_CHIPS.map(([val, label]) => {
-                const active = minFree === val;
-                return (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => setMinFree(active ? 'all' : val)}
-                    className={`h-7 rounded-full px-2.5 text-[12.5px] font-medium ${
-                      active ? 'bg-grey-900 text-white' : 'text-grey-700 hover:bg-grey-100'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-              <span className="mx-1 h-3.5 w-px bg-grey-200" aria-hidden="true" />
-              <button
-                type="button"
-                onClick={() => setExcludeSpecial((v) => !v)}
-                className={`h-7 rounded-full px-2.5 text-[12.5px] font-medium ${
-                  excludeSpecial ? 'bg-grey-900 text-white' : 'text-grey-700 hover:bg-grey-100'
-                }`}
-              >
-                실습실 제외
-              </button>
-              <button
-                type="button"
-                onClick={() => setExcludeRestricted((v) => !v)}
-                className={`h-7 rounded-full px-2.5 text-[12.5px] font-medium ${
-                  excludeRestricted ? 'bg-grey-900 text-white' : 'text-grey-700 hover:bg-grey-100'
-                }`}
-              >
-                제한 공간 제외
-              </button>
-            </div>
+          {/* Desktop Map Legend (Bottom-Left) */}
+          <div className="pointer-events-none absolute bottom-4 left-5 z-30 hidden items-center gap-3.5 rounded-[12px] bg-white/95 px-3.5 py-2 text-[12.5px] text-grey-600 shadow-[0_4px_18px_rgba(25,31,40,0.08)] ring-1 ring-black/6 backdrop-blur-md lg:flex">
+            <span className="inline-flex items-center gap-1.5">
+              <i className="h-2 w-2 rounded-full bg-sage" aria-hidden="true" />
+              절반 이상 빔
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <i className="h-2 w-2 rounded-full bg-ochre-dot" aria-hidden="true" />
+              일부만 빔
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <i className="h-2 w-2 rounded-full bg-vermilion" aria-hidden="true" />꽉 참
+            </span>
           </div>
         </div>
       </div>
@@ -627,8 +601,54 @@ export default function App() {
 
         {/* Top Sticky Search & Contextual Header */}
         <div className="sticky top-0 z-20 bg-white pt-1 shadow-[0_1px_0_var(--color-grey-100)] lg:static lg:pt-4">
+          <div className="hidden px-5 pb-3.5 lg:block">
+            <TimeSelector variant="desktop" {...timeSelectorProps} />
+          </div>
           <div className="px-5 lg:pb-3">
             <SearchBar value={searchQuery} onChange={setSearchQuery} />
+          </div>
+
+          {/* Desktop Filter Chips */}
+          <div className="hidden gap-1.5 overflow-x-auto px-5 pb-4 no-scrollbar lg:flex">
+            {DESKTOP_DOCK_CHIPS.map(([val, label]) => {
+              const active = minFree === val;
+              return (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setMinFree(active ? 'all' : val)}
+                  className={`h-8 shrink-0 rounded-[10px] px-3 text-[13.5px] font-semibold ${
+                    active
+                      ? 'bg-grey-900 text-white'
+                      : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setExcludeSpecial((v) => !v)}
+              className={`h-8 shrink-0 rounded-[10px] px-3 text-[13.5px] font-semibold ${
+                excludeSpecial
+                  ? 'bg-grey-900 text-white'
+                  : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
+              }`}
+            >
+              실습실 제외
+            </button>
+            <button
+              type="button"
+              onClick={() => setExcludeRestricted((v) => !v)}
+              className={`h-8 shrink-0 rounded-[10px] px-3 text-[13.5px] font-semibold ${
+                excludeRestricted
+                  ? 'bg-grey-900 text-white'
+                  : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
+              }`}
+            >
+              제한 공간 제외
+            </button>
           </div>
 
           {/* Mobile Horizontal Filter Chips */}
@@ -660,14 +680,23 @@ export default function App() {
                 <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
                 전체 캠퍼스
               </button>
-              <div className="mt-1 flex items-baseline justify-between">
-                <h2 className="text-[22px] font-bold tracking-tight text-grey-900">
-                  {activeBuildingMeta.name}
-                </h2>
-                <span className="text-[14px] text-grey-600">
-                  빈 곳 <b className="font-semibold text-sage">{activeBuildingStats.empty}</b> /{' '}
-                  {activeBuildingStats.total}
-                </span>
+              <div className="mt-1.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="text-[22px] font-extrabold tracking-tight text-grey-900">
+                    {activeBuildingMeta.name}
+                  </h2>
+                  <BuildingRatioSummary
+                    empty={activeBuildingStats.empty}
+                    total={activeBuildingStats.total}
+                  />
+                </div>
+                <RatioRing
+                  empty={activeBuildingStats.empty}
+                  total={activeBuildingStats.total}
+                  size={56}
+                  thickness={6}
+                  showPercent
+                />
               </div>
 
               {availableFloors.length > 1 && (
@@ -777,13 +806,26 @@ export default function App() {
             /* Single Selected Building Room List */
             <div>
               {/* Mobile Selected Building Subheader */}
-              <div className="flex items-baseline justify-between px-5 pt-4 pb-2 lg:hidden">
-                <h2 className="text-[19px] font-bold text-grey-900">{activeBuildingMeta.name}</h2>
+              <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2 lg:hidden">
+                <div className="min-w-0">
+                  <h2 className="text-[19px] font-extrabold text-grey-900">
+                    {activeBuildingMeta.name}
+                  </h2>
+                  {activeBuildingStats && (
+                    <BuildingRatioSummary
+                      empty={activeBuildingStats.empty}
+                      total={activeBuildingStats.total}
+                    />
+                  )}
+                </div>
                 {activeBuildingStats && (
-                  <span className="text-[14px] text-grey-600">
-                    빈 곳 <b className="font-semibold text-sage">{activeBuildingStats.empty}</b> /{' '}
-                    {activeBuildingStats.total}
-                  </span>
+                  <RatioRing
+                    empty={activeBuildingStats.empty}
+                    total={activeBuildingStats.total}
+                    size={52}
+                    thickness={6}
+                    showPercent
+                  />
                 )}
               </div>
               {selectedBuildingPolicies.length > 0 && (
@@ -832,19 +874,25 @@ export default function App() {
             roomGroups.map((g, idx) => (
               <section key={g.building.code}>
                 {idx > 0 && <div className="h-2 bg-grey-100" />}
-                <div className="flex items-baseline justify-between px-5 pt-5 pb-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectBuilding(g.building.code)}
-                    className="inline-flex items-center gap-1 text-left text-[18px] font-bold text-grey-900 hover:text-brand"
-                  >
-                    <span>{g.building.name}</span>
-                    <ChevronRight className="h-4 w-4 text-grey-400" strokeWidth={2} />
-                  </button>
-                  <span className="text-[13px] text-grey-600">
-                    빈 곳 <b className="font-semibold text-sage">{g.stats.empty}</b> /{' '}
-                    {g.stats.total}
-                  </span>
+                <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-2">
+                  <div className="min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectBuilding(g.building.code)}
+                      className="inline-flex items-center gap-1 text-left text-[19px] font-extrabold text-grey-900 hover:text-brand"
+                    >
+                      <span>{g.building.name}</span>
+                      <ChevronRight className="h-4 w-4 text-grey-400" strokeWidth={2} />
+                    </button>
+                    <BuildingRatioSummary empty={g.stats.empty} total={g.stats.total} />
+                  </div>
+                  <RatioRing
+                    empty={g.stats.empty}
+                    total={g.stats.total}
+                    size={48}
+                    thickness={5}
+                    showPercent
+                  />
                 </div>
                 <TimelineAxis timeline={g.timeline} />
                 <div>

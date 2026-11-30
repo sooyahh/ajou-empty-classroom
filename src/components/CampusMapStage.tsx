@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { CAMPUS_LANDMARKS, CAMPUS_MAP_NODES } from '../data/campusMapNodes';
+import { RatioRing, TONE_TEXT, getEmptyTone, type EmptyTone } from './RatioRing';
 
 interface BuildingStats {
   empty: number;
@@ -12,26 +13,6 @@ interface CampusMapStageProps {
   selectedBuilding: string;
   onSelectBuilding: (code: string) => void;
 }
-
-type EmptyTone = 'many' | 'few' | 'none';
-
-/** 건물 빈 강의실 비율 → 마커 색 단계. 절반 이상 초록, 일부 주황, 0곳 빨강. */
-function getEmptyTone({ empty, total }: BuildingStats): EmptyTone {
-  if (empty <= 0 || total <= 0) return 'none';
-  return empty / total >= 0.5 ? 'many' : 'few';
-}
-
-const TONE_TEXT: Record<EmptyTone, string> = {
-  many: 'text-sage',
-  few: 'text-ochre',
-  none: 'text-vermilion',
-};
-
-const TONE_DOT: Record<EmptyTone, string> = {
-  many: 'bg-sage',
-  few: 'bg-ochre-dot',
-  none: 'bg-vermilion',
-};
 
 const TONE_RING: Record<EmptyTone, string> = {
   many: 'ring-sage-border',
@@ -187,7 +168,7 @@ export function CampusMapStage({
           const showDesktopCapsule = node.tier === 'major' || forceExpanded;
           const showMobileCapsule = (node.tier === 'major' && !node.mobileCompact) || forceExpanded;
           const dimmed = hasSelection && !isSelected && !isHovered;
-          const tone = getEmptyTone(stats);
+          const tone = getEmptyTone(stats.empty, stats.total);
 
           const dotPin = (
             <span
@@ -207,12 +188,14 @@ export function CampusMapStage({
                     : 'bg-white/96 text-grey-900 shadow-[0_3px_10px_rgba(25,31,40,0.18)] ring-1 ring-black/10 group-hover:bg-white'
                 }`}
               >
-                {!isSelected && (
-                  <span
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full sm:h-2 sm:w-2 ${TONE_DOT[tone]}`}
-                  />
-                )}
+                <RatioRing
+                  empty={stats.empty}
+                  total={stats.total}
+                  size={15}
+                  thickness={3.5}
+                  inverted={isSelected}
+                  className="-ml-0.5 sm:-ml-1"
+                />
                 <span className="sm:hidden">{isSelected ? node.shortLabel : node.mobileLabel}</span>
                 <span className="hidden sm:inline">{node.shortLabel}</span>
                 <span className={`font-bold ${isSelected ? 'text-on-color' : TONE_TEXT[tone]}`}>
