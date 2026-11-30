@@ -767,7 +767,16 @@ export default function App() {
           )}
 
           {roomGroups.length === 0 ? (
-            <div className="px-5 py-20 text-center">
+            <div className="px-5 pt-10 pb-20 text-center">
+              <img
+                src={`${import.meta.env.BASE_URL}illustrations/empty-result.webp`}
+                alt=""
+                width={480}
+                height={480}
+                loading="lazy"
+                className="mx-auto mb-4 h-44 w-44 select-none"
+                draggable={false}
+              />
               <p className="text-[16px] font-semibold text-grey-900">조건에 맞는 강의실이 없어요</p>
               <p className="mt-1 text-[14px] text-grey-500">
                 필터를 줄이거나 다른 건물·시간을 골라 보세요.
