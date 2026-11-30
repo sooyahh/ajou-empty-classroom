@@ -1,9 +1,10 @@
-import type { Classroom, RoomAvailability } from '../types/timetable';
+import type { Classroom, RoomAvailability, RoomPolicySummary } from '../types/timetable';
 import { RoomRow } from './RoomRow';
 
 interface FavoriteItem {
   room: Classroom;
   availability: RoomAvailability;
+  policySummary?: RoomPolicySummary;
 }
 
 interface FavoritesSectionProps {
@@ -20,11 +21,12 @@ export function FavoritesSection({ items, onSelectRoom }: FavoritesSectionProps)
         <h2 className="text-[19px] font-bold text-grey-900">즐겨찾기</h2>
       </div>
       <div>
-        {items.map(({ room, availability }) => (
+        {items.map(({ room, availability, policySummary }) => (
           <RoomRow
             key={room.id}
             room={room}
             availability={availability}
+            policySummary={policySummary}
             showBuildingName
             onSelect={onSelectRoom}
           />

@@ -1,9 +1,15 @@
-import type { Classroom, RoomAvailability, SessionSource } from '../types/timetable';
+import type {
+  Classroom,
+  RoomAvailability,
+  RoomPolicySummary,
+  SessionSource,
+} from '../types/timetable';
 import { formatDurationKo, formatMinutes } from '../lib/availability';
 
 interface RoomRowProps {
   room: Classroom;
   availability: RoomAvailability;
+  policySummary?: RoomPolicySummary;
   showBuildingName?: boolean;
   onSelect: (room: Classroom) => void;
 }
@@ -20,6 +26,7 @@ function sourceLabel(source?: SessionSource): string | null {
 export function RoomRow({
   room,
   availability,
+  policySummary,
   showBuildingName = false,
   onSelect,
 }: RoomRowProps) {
@@ -75,6 +82,18 @@ export function RoomRow({
           {showBuildingName ? room.displayName : `${room.roomNumber}호`}
           {room.isSpecialRoom && (
             <span className="ml-1.5 text-[13px] font-normal text-grey-500">실습실</span>
+          )}
+          {policySummary?.primaryBadge && (
+            <span
+              className={`ml-1.5 inline-flex items-center rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold ${
+                policySummary.hasRestricted
+                  ? 'bg-vermilion-soft text-vermilion'
+                  : 'bg-ochre-soft text-ochre'
+              }`}
+            >
+              {policySummary.primaryBadge}
+              {policySummary.extraBadgeCount > 0 ? ` +${policySummary.extraBadgeCount}` : ''}
+            </span>
           )}
         </div>
         <div className="mt-0.5 truncate text-[14px] text-grey-600">

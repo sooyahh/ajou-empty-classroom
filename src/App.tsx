@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, ArrowLeft, ChevronRight, Loader2 } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
+  ChevronRight,
+  Loader2,
+  Moon,
+  ShieldAlert,
+} from 'lucide-react';
 import type {
   Classroom,
   CommunitySchedule,
@@ -10,6 +18,7 @@ import type {
   NoticeEvent,
   NoticeEventsDataset,
   RoomAvailability,
+  RoomPolicySummary,
   TimetableDataset,
 } from './types/timetable';
 import {
@@ -23,6 +32,12 @@ import {
   matchesRoomSearch,
   mergeRoomsWithExternalEvents,
 } from './lib/availability';
+import {
+  evaluateRoomPolicies,
+  getBuildingScopePolicies,
+  getCampusWideInfoPolicies,
+  type PolicyEvalContext,
+} from './lib/roomPolicy';
 import {
   deleteCommunitySchedule,
   deleteLiveReport,
@@ -70,10 +85,13 @@ function loadFavorites(): string[] {
 function isRoomAvailableForFilter(
   room: Classroom,
   availability: RoomAvailability,
+  policySummary: RoomPolicySummary,
   minFree: MinFreeFilter,
   excludeSpecial: boolean,
+  excludeRestricted: boolean,
 ): boolean {
   if (excludeSpecial && room.isSpecialRoom) return false;
+  if (excludeRestricted && policySummary.hasRestricted) return false;
   if (minFree === '60') return availability.status === 'EMPTY' && availability.freeMinutes >= 60;
   if (minFree === '120') return availability.status === 'EMPTY' && availability.freeMinutes >= 120;
   if (minFree === '180') return availability.status === 'EMPTY' && availability.freeMinutes >= 180;
@@ -105,6 +123,7 @@ export default function App() {
   const [selectedFloor, setSelectedFloor] = useState<number | 'all'>('all');
   const [minFree, setMinFree] = useState<MinFreeFilter>('all');
   const [excludeSpecial, setExcludeSpecial] = useState(false);
+  const [excludeRestricted, setExcludeRestricted] = useState(false);
 
   // Favorites & Modals
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavorites());
@@ -255,6 +274,16 @@ export default function App() {
     return map;
   }, [mergedCampus]);
 
+  const policyEvalCtx = useMemo<PolicyEvalContext>(
+    () => ({
+      dateYmd: activeDateYmd,
+      day: activeDay,
+      queryMin: activeMin,
+      activeExamPeriod,
+    }),
+    [activeDateYmd, activeDay, activeMin, activeExamPeriod],
+  );
+
   const evaluatedRooms = useMemo(() => {
     if (!mergedCampus) return [];
     return mergedCampus.rooms.map((room) => {
@@ -262,14 +291,26 @@ export default function App() {
       return {
         room,
         availability: evaluateRoomAvailability(room, activeDay, activeMin, undefined, reps),
+        policySummary: evaluateRoomPolicies(room, policyEvalCtx),
       };
     });
-  }, [mergedCampus, activeDay, activeMin]);
+  }, [mergedCampus, activeDay, activeMin, policyEvalCtx]);
 
-  const selectedRoom = useMemo(() => {
-    if (!selectedRoomId || !mergedCampus) return null;
-    return mergedCampus.rooms.find((r) => r.id === selectedRoomId) ?? null;
-  }, [selectedRoomId, mergedCampus]);
+  const campusInfoPolicies = useMemo(
+    () => getCampusWideInfoPolicies(policyEvalCtx),
+    [policyEvalCtx],
+  );
+
+  const selectedBuildingPolicies = useMemo(() => {
+    if (selectedBuilding === 'all') return [];
+    return getBuildingScopePolicies(selectedBuilding, selectedFloor, policyEvalCtx);
+  }, [selectedBuilding, selectedFloor, policyEvalCtx]);
+
+  const selectedRoomItem = useMemo(() => {
+    if (!selectedRoomId) return null;
+    return evaluatedRooms.find((item) => item.room.id === selectedRoomId) ?? null;
+  }, [selectedRoomId, evaluatedRooms]);
+  const selectedRoom = selectedRoomItem?.room ?? null;
 
   // Community mutation handlers
   const handleCreateReport = async (
@@ -327,7 +368,7 @@ export default function App() {
     setSelectedRoomId(roomId);
   };
 
-  // Building stats dynamically reflect active duration & special-room filters on the 3D map
+  // Building stats dynamically reflect active duration & special/restricted-room filters on the 3D map
   const { buildingStats, totalEmpty, totalScopedRooms } = useMemo(() => {
     const stats: Record<string, { empty: number; total: number }> = {};
     let emptySum = 0;
@@ -336,29 +377,40 @@ export default function App() {
       const code = item.room.buildingCode;
       if (!stats[code]) stats[code] = { empty: 0, total: 0 };
       if (excludeSpecial && item.room.isSpecialRoom) continue;
+      if (excludeRestricted && item.policySummary.hasRestricted) continue;
       stats[code].total += 1;
       totalSum += 1;
-      if (isRoomAvailableForFilter(item.room, item.availability, minFree, excludeSpecial)) {
+      if (
+        isRoomAvailableForFilter(
+          item.room,
+          item.availability,
+          item.policySummary,
+          minFree,
+          excludeSpecial,
+          excludeRestricted,
+        )
+      ) {
         stats[code].empty += 1;
         emptySum += 1;
       }
     }
     return { buildingStats: stats, totalEmpty: emptySum, totalScopedRooms: totalSum };
-  }, [evaluatedRooms, minFree, excludeSpecial]);
+  }, [evaluatedRooms, minFree, excludeSpecial, excludeRestricted]);
 
   const availableFloors = useMemo(() => {
-    if (!mergedCampus || selectedBuilding === 'all') return [];
+    if (selectedBuilding === 'all') return [];
     const map = new Map<number, string>();
-    for (const r of mergedCampus.rooms) {
+    for (const { room: r, policySummary } of evaluatedRooms) {
       if (r.buildingCode === selectedBuilding) {
         if (excludeSpecial && r.isSpecialRoom) continue;
+        if (excludeRestricted && policySummary.hasRestricted) continue;
         map.set(r.floor, r.floorLabel);
       }
     }
     return Array.from(map.entries())
       .sort((a, b) => a[0] - b[0])
       .map(([floor, label]) => ({ floor, label }));
-  }, [mergedCampus, selectedBuilding, excludeSpecial]);
+  }, [evaluatedRooms, selectedBuilding, excludeSpecial, excludeRestricted]);
 
   const favoriteItems = useMemo(() => {
     const favSet = new Set(favoriteIds);
@@ -367,11 +419,12 @@ export default function App() {
 
   const filteredRooms = useMemo(() => {
     const q = searchQuery.trim();
-    const list = evaluatedRooms.filter(({ room, availability }) => {
+    const list = evaluatedRooms.filter(({ room, availability, policySummary }) => {
       if (q && !matchesRoomSearch(room, q)) return false;
       if (selectedBuilding !== 'all' && room.buildingCode !== selectedBuilding) return false;
       if (selectedFloor !== 'all' && room.floor !== selectedFloor) return false;
       if (excludeSpecial && room.isSpecialRoom) return false;
+      if (excludeRestricted && policySummary.hasRestricted) return false;
 
       if (
         minFree === 'now' &&
@@ -400,6 +453,13 @@ export default function App() {
       const ra = rank(a.availability.status);
       const rb = rank(b.availability.status);
       if (ra !== rb) return ra - rb;
+
+      const policyRank = (p: RoomPolicySummary) =>
+        p.hasRestricted ? 2 : p.hasCaution ? 1 : 0;
+      const pa = policyRank(a.policySummary);
+      const pb = policyRank(b.policySummary);
+      if (pa !== pb) return pa - pb;
+
       if (ra === 0) {
         if (a.availability.isFreeRestOfDay !== b.availability.isFreeRestOfDay) {
           return a.availability.isFreeRestOfDay ? -1 : 1;
@@ -414,7 +474,15 @@ export default function App() {
       }
       return b.availability.freeMinutes - a.availability.freeMinutes;
     });
-  }, [evaluatedRooms, searchQuery, selectedBuilding, selectedFloor, excludeSpecial, minFree]);
+  }, [
+    evaluatedRooms,
+    searchQuery,
+    selectedBuilding,
+    selectedFloor,
+    excludeSpecial,
+    excludeRestricted,
+    minFree,
+  ]);
 
   const hasSearchQuery = searchQuery.trim() !== '';
   const isFocusedView = selectedBuilding !== 'all' || hasSearchQuery;
@@ -548,6 +616,17 @@ export default function App() {
               >
                 실습실 제외
               </button>
+              <button
+                type="button"
+                onClick={() => setExcludeRestricted((v) => !v)}
+                className={`h-7 rounded-full px-2.5 text-[12.5px] font-medium ${
+                  excludeRestricted
+                    ? 'bg-grey-900 text-white'
+                    : 'text-grey-700 hover:bg-grey-100'
+                }`}
+              >
+                제한 공간 제외
+              </button>
             </div>
           </div>
         </div>
@@ -580,6 +659,8 @@ export default function App() {
               onChangeMinFree={setMinFree}
               excludeSpecial={excludeSpecial}
               onToggleExcludeSpecial={setExcludeSpecial}
+              excludeRestricted={excludeRestricted}
+              onToggleExcludeRestricted={setExcludeRestricted}
             />
           </div>
 
@@ -645,6 +726,35 @@ export default function App() {
             </div>
           )}
 
+          {campusInfoPolicies.length > 0 && !activeBuildingMeta && (
+            <div className="px-5 pt-3">
+              <div className="flex items-start gap-2.5 rounded-[14px] bg-grey-50 px-4 py-3 text-[13px] leading-relaxed text-grey-700">
+                <Moon className="mt-0.5 h-4 w-4 shrink-0 text-grey-500" strokeWidth={1.75} />
+                <div className="min-w-0 space-y-1">
+                  {campusInfoPolicies.map((pol) => (
+                    <p key={pol.id}>
+                      <b className="font-semibold text-grey-900">{pol.title}</b> ·{' '}
+                      {pol.description}
+                      {pol.sourceUrl && (
+                        <>
+                          {' '}
+                          <a
+                            href={pol.sourceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium text-brand hover:underline"
+                          >
+                            {pol.sourceLabel ?? '안내 원문'}
+                          </a>
+                        </>
+                      )}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
           {!activeBuildingMeta && !hasSearchQuery && (
             <>
               <FavoritesSection
@@ -671,6 +781,7 @@ export default function App() {
                   setSelectedFloor('all');
                   setMinFree('all');
                   setExcludeSpecial(false);
+                  setExcludeRestricted(false);
                 }}
                 className="mt-5 h-10 rounded-full bg-grey-100 px-4 text-[14px] font-medium text-grey-800 hover:bg-grey-200"
               >
@@ -690,12 +801,40 @@ export default function App() {
                   </span>
                 )}
               </div>
+              {selectedBuildingPolicies.length > 0 && (
+                <div className="space-y-2 px-5 pt-2 pb-1">
+                  {selectedBuildingPolicies.map((pol) => {
+                    const isRestricted = pol.level === 'RESTRICTED';
+                    return (
+                      <div
+                        key={pol.id}
+                        className={`flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px] ${
+                          isRestricted
+                            ? 'bg-vermilion-soft text-vermilion'
+                            : 'bg-ochre-soft text-ochre'
+                        }`}
+                      >
+                        {isRestricted ? (
+                          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                        ) : (
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                        )}
+                        <div className="min-w-0 leading-snug">
+                          <div className="font-semibold">{pol.title}</div>
+                          <p className="mt-0.5 text-[12.5px] opacity-90">{pol.description}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               <div className="lg:pt-1">
-                {filteredRooms.map(({ room, availability }) => (
+                {filteredRooms.map(({ room, availability, policySummary }) => (
                   <RoomRow
                     key={room.id}
                     room={room}
                     availability={availability}
+                    policySummary={policySummary}
                     onSelect={(r) => setSelectedRoomId(r.id)}
                   />
                 ))}
@@ -721,11 +860,12 @@ export default function App() {
                   </span>
                 </div>
                 <div>
-                  {g.visible.map(({ room, availability }) => (
+                  {g.visible.map(({ room, availability, policySummary }) => (
                     <RoomRow
                       key={room.id}
                       room={room}
                       availability={availability}
+                      policySummary={policySummary}
                       onSelect={(r) => setSelectedRoomId(r.id)}
                     />
                   ))}
@@ -761,6 +901,7 @@ export default function App() {
           initialDay={activeDay}
           queryMin={activeMin}
           activeExamPeriod={activeExamPeriod}
+          policySummary={selectedRoomItem?.policySummary}
           activeReports={mergedCampus.reportsByRoomOnDate[selectedRoom.id] ?? []}
           clientToken={clientToken}
           isFavorite={favoriteIds.includes(selectedRoom.id)}

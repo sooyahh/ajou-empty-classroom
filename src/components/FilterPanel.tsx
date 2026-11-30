@@ -14,6 +14,8 @@ interface FilterPanelProps {
   onChangeMinFree: (f: MinFreeFilter) => void;
   excludeSpecial: boolean;
   onToggleExcludeSpecial: (v: boolean) => void;
+  excludeRestricted: boolean;
+  onToggleExcludeRestricted: (v: boolean) => void;
 }
 
 const FREE_CHIPS: readonly (readonly [MinFreeFilter, string])[] = [
@@ -39,6 +41,8 @@ export function FilterPanel({
   onChangeMinFree,
   excludeSpecial,
   onToggleExcludeSpecial,
+  excludeRestricted,
+  onToggleExcludeRestricted,
 }: FilterPanelProps) {
   const buildingActive = selectedBuilding !== 'all';
   const floorActive = selectedFloor !== 'all';
@@ -136,6 +140,15 @@ export function FilterPanel({
         className={`${CHIP_BASE} ${excludeSpecial ? CHIP_ON : CHIP_OFF}`}
       >
         실습실 제외
+      </button>
+
+      {/* 제한 공간 제외 토글 칩 */}
+      <button
+        type="button"
+        onClick={() => onToggleExcludeRestricted(!excludeRestricted)}
+        className={`${CHIP_BASE} ${excludeRestricted ? CHIP_ON : CHIP_OFF}`}
+      >
+        제한 공간 제외
       </button>
     </div>
   );

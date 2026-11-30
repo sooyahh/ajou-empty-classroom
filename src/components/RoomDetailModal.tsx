@@ -5,6 +5,8 @@ import {
   ExternalLink,
   Hand,
   Lock,
+  Moon,
+  ShieldAlert,
   Star,
   ThumbsUp,
   Trash2,
@@ -19,6 +21,7 @@ import {
   type LectureSession,
   type LiveReport,
   type LiveReportType,
+  type RoomPolicySummary,
 } from '../types/timetable';
 import { ExamPeriodBanner } from './ExamPeriodBanner';
 import {
@@ -34,6 +37,7 @@ interface RoomDetailModalProps {
   initialDay: DayKey;
   queryMin: number;
   activeExamPeriod: ExamPeriod | null;
+  policySummary?: RoomPolicySummary;
   activeReports: LiveReport[];
   clientToken: string;
   isFavorite: boolean;
@@ -71,6 +75,7 @@ export function RoomDetailModal({
   initialDay,
   queryMin,
   activeExamPeriod,
+  policySummary,
   activeReports,
   clientToken,
   isFavorite,
@@ -170,9 +175,14 @@ export function RoomDetailModal({
     }
   };
 
+  const isRestrictedEmpty =
+    availability.status === 'EMPTY' && Boolean(policySummary?.hasRestricted);
+
   const statusTone =
     availability.status === 'EMPTY'
-      ? 'bg-sage-soft'
+      ? isRestrictedEmpty
+        ? 'bg-grey-50'
+        : 'bg-sage-soft'
       : availability.status === 'SOON_OCCUPIED'
         ? 'bg-ochre-soft'
         : 'bg-grey-50';
@@ -249,6 +259,64 @@ export function RoomDetailModal({
             </div>
           )}
 
+          {policySummary?.activePolicies.map((pol) => {
+            if (pol.level === 'RESTRICTED') {
+              return (
+                <div
+                  key={pol.id}
+                  className="mb-3 flex items-start gap-2 rounded-[12px] bg-vermilion-soft px-3.5 py-2.5 text-[13px] text-vermilion"
+                >
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  <div className="min-w-0 leading-snug">
+                    <div className="font-semibold">{pol.title}</div>
+                    <p className="mt-0.5 text-[12.5px] opacity-90">{pol.description}</p>
+                  </div>
+                </div>
+              );
+            }
+            if (pol.level === 'CAUTION') {
+              return (
+                <div
+                  key={pol.id}
+                  className="mb-3 flex items-start gap-2 rounded-[12px] bg-ochre-soft px-3.5 py-2.5 text-[13px] text-ochre"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                  <div className="min-w-0 leading-snug">
+                    <div className="font-semibold">{pol.title}</div>
+                    <p className="mt-0.5 text-[12.5px] opacity-90">{pol.description}</p>
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <div
+                key={pol.id}
+                className="mb-3 flex items-start gap-2 rounded-[12px] border border-grey-200 bg-grey-50 px-3.5 py-2.5 text-[13px] text-grey-700"
+              >
+                <Moon className="mt-0.5 h-4 w-4 shrink-0 text-grey-500" strokeWidth={1.75} />
+                <div className="min-w-0 leading-snug">
+                  <div className="font-semibold text-grey-900">{pol.title}</div>
+                  <p className="mt-0.5 text-[12.5px] text-grey-600">
+                    {pol.description}
+                    {pol.sourceUrl && (
+                      <>
+                        {' '}
+                        <a
+                          href={pol.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-medium text-brand hover:underline"
+                        >
+                          {pol.sourceLabel ?? '안내 원문'}
+                        </a>
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+
           {/* Status Summary Card */}
           <div className={`mb-4 rounded-[16px] px-4 py-4 ${statusTone}`}>
             <p className="text-[12px] font-medium text-grey-500">
@@ -307,7 +375,15 @@ export function RoomDetailModal({
               </div>
             ) : (
               <div className="mt-1.5">
-                <p className="text-[17px] font-bold text-sage">지금 바로 쓸 수 있어요</p>
+                <p
+                  className={`text-[17px] font-bold ${
+                    isRestrictedEmpty ? 'text-grey-900' : 'text-sage'
+                  }`}
+                >
+                  {isRestrictedEmpty
+                    ? '예정 수업은 없지만 이용이 제한된 공간이에요'
+                    : '지금 바로 쓸 수 있어요'}
+                </p>
                 <p className="mt-1 text-[13px] text-grey-700">
                   {availability.isFreeRestOfDay ? (
                     <>오늘 남은 예정 일정이 없어요.</>

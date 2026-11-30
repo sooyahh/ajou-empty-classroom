@@ -171,3 +171,40 @@ export interface TimelineSegment {
   endMin: number;
   session?: LectureSession;
 }
+
+export type RoomPolicyLevel = 'RESTRICTED' | 'CAUTION' | 'INFO';
+
+export interface RoomPolicyScope {
+  buildingCode?: string;
+  buildingCodes?: string[];
+  floors?: number[];
+  roomIds?: string[];
+}
+
+export type RoomPolicyCondition =
+  | { type: 'ALWAYS' }
+  | { type: 'EXAM_PERIOD' }
+  | { type: 'TIME_WINDOW'; startMin: number; endMin?: number; days?: DayKey[] }
+  | { type: 'DATE_RANGE'; startDate: string; endDate: string };
+
+export interface RoomAccessPolicy {
+  id: string;
+  level: RoomPolicyLevel;
+  scope: RoomPolicyScope;
+  condition: RoomPolicyCondition;
+  shortBadge?: string;
+  title: string;
+  description: string;
+  targetGroup?: string;
+  sourceLabel?: string;
+  sourceUrl?: string;
+}
+
+export interface RoomPolicySummary {
+  activePolicies: RoomAccessPolicy[];
+  effectiveLevel: RoomPolicyLevel | 'NONE';
+  hasRestricted: boolean;
+  hasCaution: boolean;
+  primaryBadge: string | null;
+  extraBadgeCount: number;
+}
