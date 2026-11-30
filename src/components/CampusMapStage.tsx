@@ -109,7 +109,7 @@ export function CampusMapStage({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onClick={handleStageBackgroundClick}
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-linear-to-b from-[#F3F0E3] via-[#EEEBE0] to-[#E8E5D9] select-none ${
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-[#EDE6D8] select-none ${
         zoom > 1.02 ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
       }`}
     >
@@ -121,15 +121,15 @@ export function CampusMapStage({
         className="relative aspect-[1800/1005] w-full max-w-[1180px] shrink-0 transition-transform duration-150 ease-out"
       >
         <img
-          src={`${import.meta.env.BASE_URL}campus-map-3d.webp`}
+          src={`${import.meta.env.BASE_URL}campus-map-official-3d.webp`}
           alt="아주대학교 3D 캠퍼스 미니어처 지도"
           draggable={false}
           style={{
             WebkitMaskImage:
-              'linear-gradient(to bottom, transparent 0%, black 8%, black 93%, transparent 100%), linear-gradient(to right, transparent 0%, black 2.5%, black 97.5%, transparent 100%)',
+              'linear-gradient(to bottom, transparent 0%, black 2.5%, black 97.5%, transparent 100%), linear-gradient(to right, transparent 0%, black 2.5%, black 97.5%, transparent 100%)',
             WebkitMaskComposite: 'source-in',
             maskImage:
-              'linear-gradient(to bottom, transparent 0%, black 8%, black 93%, transparent 100%), linear-gradient(to right, transparent 0%, black 2.5%, black 97.5%, transparent 100%)',
+              'linear-gradient(to bottom, transparent 0%, black 2.5%, black 97.5%, transparent 100%), linear-gradient(to right, transparent 0%, black 2.5%, black 97.5%, transparent 100%)',
             maskComposite: 'intersect',
           }}
           className="pointer-events-none block h-full w-full object-contain select-none"
