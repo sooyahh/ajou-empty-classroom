@@ -78,11 +78,39 @@ function supabaseHeaders(): HeadersInit {
     'Content-Type': 'application/json',
     apikey: SUPABASE_ANON_KEY || '',
     Authorization: `Bearer ${SUPABASE_ANON_KEY || ''}`,
-    Prefer: 'return=representation',
+    // anon has no SELECT on the base tables, so inserts must not ask for the row back.
+    Prefer: 'return=minimal',
   };
 }
 
-function mapSupabaseReport(row: Record<string, unknown>): LiveReport {
+async function callSupabaseRpc(fn: string, args: Record<string, unknown>): Promise<Response> {
+  return fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: supabaseHeaders(),
+    body: JSON.stringify(args),
+  });
+}
+
+/** Hex SHA-256 of the UTF-8 token; must match `encode(sha256(convert_to(token,'UTF8')),'hex')` in schema.sql. */
+export async function hashClientToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Supabase never returns raw owner tokens, only their hash. Rows owned by this browser
+ * get the local token back so UI ownership checks (`x.reporterToken === clientToken`)
+ * keep working; everyone else's rows get an empty token.
+ */
+function resolveOwnerToken(rowHash: unknown, myHash: string | null, myToken: string): string {
+  return myHash !== null && rowHash === myHash ? myToken : '';
+}
+
+function mapSupabaseReport(
+  row: Record<string, unknown>,
+  myHash: string | null,
+  myToken: string,
+): LiveReport {
   return {
     id: String(row.id),
     roomId: String(row.room_id),
@@ -94,11 +122,15 @@ function mapSupabaseReport(row: Record<string, unknown>): LiveReport {
     createdAt: String(row.created_at),
     expiresAt: String(row.expires_at),
     upvotes: Number(row.upvotes ?? 1),
-    reporterToken: String(row.reporter_token ?? ''),
+    reporterToken: resolveOwnerToken(row.reporter_token_hash, myHash, myToken),
   };
 }
 
-function mapSupabaseSchedule(row: Record<string, unknown>): CommunitySchedule {
+function mapSupabaseSchedule(
+  row: Record<string, unknown>,
+  myHash: string | null,
+  myToken: string,
+): CommunitySchedule {
   return {
     id: String(row.id),
     roomId: String(row.room_id),
@@ -112,29 +144,31 @@ function mapSupabaseSchedule(row: Record<string, unknown>): CommunitySchedule {
     startMin: Number(row.start_min),
     endMin: Number(row.end_min),
     createdAt: String(row.created_at),
-    creatorToken: String(row.creator_token ?? ''),
+    creatorToken: resolveOwnerToken(row.creator_token_hash, myHash, myToken),
   };
 }
 
 export async function fetchCommunityState(): Promise<CommunityState> {
-  // 1. Supabase mode
+  // 1. Supabase mode (reads go through the token-hiding *_public views)
   if (isSupabaseConfigured()) {
     const nowIso = encodeURIComponent(new Date().toISOString());
-    const [repRes, schRes] = await Promise.all([
+    const myToken = getClientToken();
+    const [repRes, schRes, myHash] = await Promise.all([
       fetch(
-        `${SUPABASE_URL}/rest/v1/live_reports?expires_at=gt.${nowIso}&order=created_at.desc`,
+        `${SUPABASE_URL}/rest/v1/live_reports_public?expires_at=gt.${nowIso}&order=created_at.desc`,
         { headers: supabaseHeaders() },
       ),
-      fetch(`${SUPABASE_URL}/rest/v1/community_schedules?order=created_at.desc`, {
+      fetch(`${SUPABASE_URL}/rest/v1/community_schedules_public?order=created_at.desc`, {
         headers: supabaseHeaders(),
       }),
+      hashClientToken(myToken).catch(() => null),
     ]);
     if (repRes.ok && schRes.ok) {
       const repRows = (await repRes.json()) as Record<string, unknown>[];
       const schRows = (await schRes.json()) as Record<string, unknown>[];
       return {
-        reports: repRows.map(mapSupabaseReport),
-        schedules: schRows.map(mapSupabaseSchedule),
+        reports: repRows.map((row) => mapSupabaseReport(row, myHash, myToken)),
+        schedules: schRows.map((row) => mapSupabaseSchedule(row, myHash, myToken)),
         mode: 'supabase',
       };
     }
@@ -179,9 +213,8 @@ export async function submitLiveReport(
         date: report.date,
         start_min: report.startMin,
         end_min: report.endMin,
-        created_at: report.createdAt,
+        // created_at and upvotes are server-controlled (defaults: now(), 1).
         expires_at: report.expiresAt,
-        upvotes: report.upvotes,
         reporter_token: report.reporterToken,
       }),
     });
@@ -212,11 +245,10 @@ export async function upvoteLiveReport(
   mode: CommunityStorageMode,
 ): Promise<void> {
   if (mode === 'supabase' && isSupabaseConfigured()) {
-    await fetch(`${SUPABASE_URL}/rest/v1/live_reports?id=eq.${encodeURIComponent(reportId)}`, {
-      method: 'PATCH',
-      headers: supabaseHeaders(),
-      body: JSON.stringify({ upvotes: currentUpvotes + 1 }),
-    });
+    // Server increments by exactly 1; the client-side count is only a hint.
+    void currentUpvotes;
+    const res = await callSupabaseRpc('upvote_live_report', { p_id: reportId });
+    if (!res.ok) throw new Error('공감 반영에 실패했습니다.');
     return;
   }
 
@@ -232,9 +264,7 @@ export async function upvoteLiveReport(
   const state = readLocalStorageState();
   writeLocalStorageState({
     ...state,
-    reports: state.reports.map((r) =>
-      r.id === reportId ? { ...r, upvotes: r.upvotes + 1 } : r,
-    ),
+    reports: state.reports.map((r) => (r.id === reportId ? { ...r, upvotes: r.upvotes + 1 } : r)),
   });
 }
 
@@ -244,10 +274,11 @@ export async function deleteLiveReport(
   mode: CommunityStorageMode,
 ): Promise<void> {
   if (mode === 'supabase' && isSupabaseConfigured()) {
-    await fetch(
-      `${SUPABASE_URL}/rest/v1/live_reports?id=eq.${encodeURIComponent(reportId)}&reporter_token=eq.${encodeURIComponent(reporterToken)}`,
-      { method: 'DELETE', headers: supabaseHeaders() },
-    );
+    const res = await callSupabaseRpc('delete_live_report', {
+      p_id: reportId,
+      p_token: reporterToken,
+    });
+    if (!res.ok) throw new Error('제보 삭제에 실패했습니다.');
     return;
   }
 
@@ -262,7 +293,7 @@ export async function deleteLiveReport(
   const state = readLocalStorageState();
   writeLocalStorageState({
     ...state,
-    reports: state.reports.filter((r) => r.id !== reportId),
+    reports: state.reports.filter((r) => !(r.id === reportId && r.reporterToken === reporterToken)),
   });
 }
 
@@ -286,7 +317,7 @@ export async function submitCommunitySchedule(
         day: schedule.day ?? null,
         start_min: schedule.startMin,
         end_min: schedule.endMin,
-        created_at: schedule.createdAt,
+        // created_at is server-controlled (default now()).
         creator_token: schedule.creatorToken,
       }),
     });
@@ -314,10 +345,11 @@ export async function deleteCommunitySchedule(
   mode: CommunityStorageMode,
 ): Promise<void> {
   if (mode === 'supabase' && isSupabaseConfigured()) {
-    await fetch(
-      `${SUPABASE_URL}/rest/v1/community_schedules?id=eq.${encodeURIComponent(scheduleId)}&creator_token=eq.${encodeURIComponent(creatorToken)}`,
-      { method: 'DELETE', headers: supabaseHeaders() },
-    );
+    const res = await callSupabaseRpc('delete_community_schedule', {
+      p_id: scheduleId,
+      p_token: creatorToken,
+    });
+    if (!res.ok) throw new Error('일정 삭제에 실패했습니다.');
     return;
   }
 
@@ -332,6 +364,8 @@ export async function deleteCommunitySchedule(
   const state = readLocalStorageState();
   writeLocalStorageState({
     ...state,
-    schedules: state.schedules.filter((s) => s.id !== scheduleId),
+    schedules: state.schedules.filter(
+      (s) => !(s.id === scheduleId && s.creatorToken === creatorToken),
+    ),
   });
 }

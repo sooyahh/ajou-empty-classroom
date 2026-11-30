@@ -22,6 +22,11 @@ interface LocalCommunityDb {
   }>;
 }
 
+/** Same rule as the `char_length(token) between 16 and 128` check in supabase/schema.sql. */
+function isValidOwnerToken(token: unknown): token is string {
+  return typeof token === 'string' && token.length >= 16 && token.length <= 128;
+}
+
 function localCommunityApiPlugin(): Plugin {
   const dbPath = path.resolve(__dirname, 'data', 'community-local.json');
 
@@ -88,13 +93,25 @@ function localCommunityApiPlugin(): Plugin {
           }
 
           if (pathname === '/api/community/reports' && method === 'POST') {
-            const payload = (await readJsonBody(req)) as LocalCommunityDb['reports'][number];
+            const body = (await readJsonBody(req)) as LocalCommunityDb['reports'][number];
+            // Mirror supabase/schema.sql: server controls upvotes/createdAt,
+            // expiry must be within 3 hours, owner token is required.
+            const nowMs = Date.now();
+            const expMs = Date.parse(String(body.expiresAt));
+            if (
+              !isValidOwnerToken(body.reporterToken) ||
+              Number.isNaN(expMs) ||
+              expMs <= nowMs ||
+              expMs > nowMs + 3 * 60 * 60_000
+            ) {
+              return sendJson(res, 400, { error: 'Invalid report' });
+            }
+            const payload = { ...body, upvotes: 1, createdAt: new Date(nowMs).toISOString() };
             const db = readDb();
             db.reports = [
               payload,
               ...db.reports.filter(
-                (r) =>
-                  !(r.roomId === payload.roomId && r.reporterToken === payload.reporterToken),
+                (r) => !(r.roomId === payload.roomId && r.reporterToken === payload.reporterToken),
               ),
             ];
             writeDb(db);
@@ -115,16 +132,21 @@ function localCommunityApiPlugin(): Plugin {
           if (pathname.startsWith('/api/community/reports/') && method === 'DELETE') {
             const id = decodeURIComponent(pathname.replace('/api/community/reports/', ''));
             const token = parsedUrl.searchParams.get('token') ?? '';
+            if (!isValidOwnerToken(token)) {
+              return sendJson(res, 403, { error: 'Owner token required' });
+            }
             const db = readDb();
-            db.reports = db.reports.filter(
-              (r) => !(r.id === id && (!token || r.reporterToken === token)),
-            );
+            db.reports = db.reports.filter((r) => !(r.id === id && r.reporterToken === token));
             writeDb(db);
             return sendJson(res, 200, { ok: true });
           }
 
           if (pathname === '/api/community/schedules' && method === 'POST') {
-            const payload = (await readJsonBody(req)) as LocalCommunityDb['schedules'][number];
+            const body = (await readJsonBody(req)) as LocalCommunityDb['schedules'][number];
+            if (!isValidOwnerToken(body.creatorToken)) {
+              return sendJson(res, 400, { error: 'Invalid schedule' });
+            }
+            const payload = { ...body, createdAt: new Date().toISOString() };
             const db = readDb();
             db.schedules = [payload, ...db.schedules.filter((s) => s.id !== payload.id)];
             writeDb(db);
@@ -134,10 +156,11 @@ function localCommunityApiPlugin(): Plugin {
           if (pathname.startsWith('/api/community/schedules/') && method === 'DELETE') {
             const id = decodeURIComponent(pathname.replace('/api/community/schedules/', ''));
             const token = parsedUrl.searchParams.get('token') ?? '';
+            if (!isValidOwnerToken(token)) {
+              return sendJson(res, 403, { error: 'Owner token required' });
+            }
             const db = readDb();
-            db.schedules = db.schedules.filter(
-              (s) => !(s.id === id && (!token || s.creatorToken === token)),
-            );
+            db.schedules = db.schedules.filter((s) => !(s.id === id && s.creatorToken === token));
             writeDb(db);
             return sendJson(res, 200, { ok: true });
           }
