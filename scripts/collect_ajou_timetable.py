@@ -19,7 +19,7 @@ PROJECT_ROOT = SCRIPT_DIR.parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
-from parser import build_timetable_dataset
+from parser import build_courses_dataset, build_timetable_dataset
 
 BASE_URL = "https://mhaksa.ajou.ac.kr:30443"
 PUBLIC_URL = f"{BASE_URL}/public.html"
@@ -240,6 +240,12 @@ def main() -> int:
         default=PROJECT_ROOT / "public" / "data" / "ajou-timetable.json",
         help="Output path for normalized JSON",
     )
+    ap.add_argument(
+        "--courses-out",
+        type=Path,
+        default=PROJECT_ROOT / "public" / "data" / "ajou-courses.json",
+        help="Output path for section-indexed courses catalog JSON",
+    )
     args = ap.parse_args()
 
     shtm_cd, shtm_name = SEMESTER_MAP[args.semester]
@@ -261,9 +267,22 @@ def main() -> int:
         semester_code=shtm_cd,
         semester_label=semester_label,
     )
+    courses_dataset = build_courses_dataset(
+        courses,
+        year=args.year,
+        semester_code=shtm_cd,
+        semester_label=semester_label,
+        updated_at=dataset["updatedAt"],
+    )
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(dataset, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+    args.courses_out.parent.mkdir(parents=True, exist_ok=True)
+    args.courses_out.write_text(
+        json.dumps(courses_dataset, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
 
     ug_cnt = sum(1 for c in courses if c.get("_source") != "grad")
     grad_cnt = sum(1 for c in courses if c.get("_source") == "grad")
@@ -287,6 +306,8 @@ def main() -> int:
     )
     print(f"Total rooms     : {len(dataset['rooms'])}")
     print(f"Output written  : {args.out} ({args.out.stat().st_size:,} bytes)")
+    print(f"Course sections : {courses_dataset['totalSections']}")
+    print(f"Courses written : {args.courses_out} ({args.courses_out.stat().st_size:,} bytes)")
     return 0
 
 

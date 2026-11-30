@@ -11,6 +11,7 @@ interface HeaderTimeBarProps {
   selectedDay: DayKey;
   queryMin: number;
   irregularCount: number;
+  myTimetableCount: number;
   onSelectDate: (ymd: string) => void;
   onSelectDay: (day: DayKey) => void;
   onChangeMinutes: (minutes: number) => void;
@@ -18,6 +19,7 @@ interface HeaderTimeBarProps {
   onResetLive: () => void;
   onOpenEventsDrawer: () => void;
   onOpenRegisterModal: () => void;
+  onOpenMyTimetable: () => void;
 }
 
 function formatKoreanDate(ymd: string, day: DayKey): string {
@@ -40,6 +42,7 @@ export function HeaderTimeBar({
   selectedDay,
   queryMin,
   irregularCount,
+  myTimetableCount,
   onSelectDate,
   onSelectDay,
   onChangeMinutes,
@@ -47,6 +50,7 @@ export function HeaderTimeBar({
   onResetLive,
   onOpenEventsDrawer,
   onOpenRegisterModal,
+  onOpenMyTimetable,
 }: HeaderTimeBarProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLElement | null>(null);
@@ -176,6 +180,16 @@ export function HeaderTimeBar({
             <div className="flex items-center gap-1">
               <button
                 type="button"
+                onClick={onOpenMyTimetable}
+                className="rounded-full px-2.5 py-1 text-[13px] font-medium text-grey-700 hover:bg-grey-100"
+              >
+                내 시간표
+                {myTimetableCount > 0 && (
+                  <span className="ml-1 font-semibold text-brand">{myTimetableCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
                 onClick={onOpenEventsDrawer}
                 className="rounded-full px-2.5 py-1 text-[13px] font-medium text-grey-700 hover:bg-grey-100"
               >
@@ -270,6 +284,16 @@ export function HeaderTimeBar({
 
         {/* Desktop Top-Right Floating Actions */}
         <div className="hidden lg:pointer-events-auto lg:inline-flex lg:items-center lg:gap-1 lg:rounded-full lg:bg-white/92 lg:p-1 lg:shadow-[0_4px_18px_rgba(25,31,40,0.08)] lg:ring-1 lg:ring-black/6 lg:backdrop-blur-md">
+          <button
+            type="button"
+            onClick={onOpenMyTimetable}
+            className="rounded-full px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-grey-700 transition-colors hover:bg-grey-100"
+          >
+            내 시간표
+            {myTimetableCount > 0 && (
+              <span className="ml-1 font-semibold text-brand">{myTimetableCount}</span>
+            )}
+          </button>
           <button
             type="button"
             onClick={onOpenEventsDrawer}

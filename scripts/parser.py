@@ -439,3 +439,199 @@ def build_timetable_dataset(
         "buildings": buildings,
         "rooms": final_rooms,
     }
+
+
+def parse_course_schedule_slots(course: dict[str, Any]) -> list[dict[str, Any]]:
+    """Parse a single raw course dict into merged schedule slots for student timetables.
+
+    Unlike `parse_course_slots` (which expands per-room occupancy), this preserves
+    online/unassigned-room timed slots and collapses multi-room tokens into a single slot.
+    """
+    lt_tm_nm = (course.get("ltTmNm") or "").strip()
+    if not lt_tm_nm:
+        return []
+
+    lt_room_nm = (course.get("ltRoomNm") or "").strip()
+    matches = list(TOKEN_PATTERN.finditer(lt_tm_nm))
+    if not matches:
+        return []
+
+    explicit_rooms: set[str] = set()
+    for m in matches:
+        r_str = (m.group(3) or "").strip()
+        if r_str:
+            for r in _split_room_list(r_str):
+                explicit_rooms.add(r)
+
+    fallback_room = ""
+    if len(explicit_rooms) == 1:
+        fallback_room = next(iter(explicit_rooms))
+    elif lt_room_nm and "," not in lt_room_nm:
+        fallback_room = lt_room_nm
+
+    raw_slots: list[dict[str, Any]] = []
+    for m in matches:
+        day_kor = m.group(1)
+        period_tok = m.group(2)
+        room_group = m.group(3)
+
+        day_key = DAY_MAP.get(day_kor)
+        interval = parse_period_to_minutes(period_tok)
+        if not day_key or not interval:
+            continue
+
+        start_min, end_min = interval
+
+        if room_group is None:
+            room_candidates = [fallback_room] if fallback_room else []
+        else:
+            room_group_stripped = room_group.strip()
+            if room_group_stripped:
+                room_candidates = _split_room_list(room_group_stripped)
+            elif lt_room_nm and "," not in lt_room_nm:
+                room_candidates = [lt_room_nm]
+            else:
+                room_candidates = []
+
+        valid_rooms: list[dict[str, Any]] = []
+        seen_room_ids: set[str] = set()
+        for raw_room in room_candidates:
+            info = parse_room_info(raw_room)
+            if info and info["id"] not in seen_room_ids:
+                seen_room_ids.add(info["id"])
+                valid_rooms.append(info)
+
+        slot_obj: dict[str, Any] = {
+            "day": day_key,
+            "startMin": start_min,
+            "endMin": end_min,
+            "rawTime": f"{day_kor}{period_tok}",
+        }
+        if valid_rooms:
+            primary = valid_rooms[0]
+            slot_obj["roomId"] = primary["id"]
+            slot_obj["buildingCode"] = primary["buildingCode"]
+            slot_obj["buildingName"] = primary["buildingName"]
+            slot_obj["roomShortCode"] = "·".join(r["shortCode"] for r in valid_rooms)
+            slot_obj["roomDisplayName"] = ", ".join(r["displayName"] for r in valid_rooms)
+
+        raw_slots.append(slot_obj)
+
+    if not raw_slots:
+        return []
+
+    # Group by (day, roomId) and merge consecutive blocks within <= 15 min gap
+    by_day_room: dict[tuple[str, str | None], list[dict[str, Any]]] = defaultdict(list)
+    for s in raw_slots:
+        by_day_room[(s["day"], s.get("roomId"))].append(s)
+
+    merged_slots: list[dict[str, Any]] = []
+    for group_slots in by_day_room.values():
+        group_slots.sort(key=lambda x: (x["startMin"], x["endMin"]))
+        current = dict(group_slots[0])
+        raw_times = [current["rawTime"]]
+        for nxt in group_slots[1:]:
+            if nxt["startMin"] - current["endMin"] <= 15:
+                current["endMin"] = max(current["endMin"], nxt["endMin"])
+                raw_times.append(nxt["rawTime"])
+            else:
+                current["rawTime"] = " ".join(raw_times)
+                merged_slots.append(current)
+                current = dict(nxt)
+                raw_times = [current["rawTime"]]
+        current["rawTime"] = " ".join(raw_times)
+        merged_slots.append(current)
+
+    day_order = {d: idx for idx, d in enumerate(DAY_KEYS)}
+    merged_slots.sort(key=lambda x: (day_order.get(x["day"], 99), x["startMin"], x["endMin"]))
+    return merged_slots
+
+
+def _parse_credits(raw_pnt: Any) -> float | int | None:
+    if raw_pnt is None or raw_pnt == "":
+        return None
+    try:
+        val = float(raw_pnt)
+    except (TypeError, ValueError):
+        return None
+    return int(val) if val.is_integer() else val
+
+
+def build_courses_dataset(
+    courses: list[dict[str, Any]],
+    *,
+    year: str,
+    semester_code: str,
+    semester_label: str,
+    updated_at: str | None = None,
+) -> dict[str, Any]:
+    """Build section-indexed course catalog (distinguishing sections via tlsnNo)."""
+    sections_by_id: dict[str, dict[str, Any]] = {}
+    departments_by_id: dict[str, list[str]] = defaultdict(list)
+
+    for course in courses:
+        slots = parse_course_schedule_slots(course)
+        if not slots:
+            continue
+
+        title = (course.get("sbjtKorNm") or course.get("sbjtEngNm") or "").strip()
+        if not title:
+            continue
+
+        professor = (
+            course.get("maLecturerEmplNm") or course.get("maLecturerEmplEngNm") or ""
+        ).strip()
+        department = (course.get("sustCdNm") or course.get("colgNm") or "").strip()
+        course_code = (
+            course.get("sbjtCd") or course.get("tlsnNo") or course.get("openLtNo") or ""
+        ).strip()
+        tlsn_no = str(course.get("tlsnNo") or "").strip()
+        class_no = str(course.get("clssNo") or "").strip()
+        lt_tm_nm = (course.get("ltTmNm") or "").strip()
+        level = "grad" if course.get("_source") == "grad" else "undergrad"
+
+        section_id = tlsn_no or f"{course_code}-{class_no}-{title}-{professor}-{lt_tm_nm}"
+
+        if department and department not in departments_by_id[section_id]:
+            departments_by_id[section_id].append(department)
+
+        if section_id in sections_by_id:
+            continue
+
+        section_obj: dict[str, Any] = {
+            "id": section_id,
+            "tlsnNo": tlsn_no,
+            "courseCode": course_code,
+            "classNo": class_no,
+            "title": title,
+            "professor": professor,
+            "department": department,
+            "level": level,
+            "rawSchedule": lt_tm_nm,
+            "slots": slots,
+        }
+        credits = _parse_credits(course.get("pnt"))
+        if credits is not None:
+            section_obj["credits"] = credits
+
+        sections_by_id[section_id] = section_obj
+
+    final_courses: list[dict[str, Any]] = []
+    for section_id, section_obj in sections_by_id.items():
+        depts = departments_by_id.get(section_id, [])
+        if depts:
+            section_obj["department"] = depts[0]
+            if len(depts) > 1:
+                section_obj["departments"] = depts
+        final_courses.append(section_obj)
+
+    final_courses.sort(key=lambda c: (c["title"], c["classNo"], c["id"]))
+
+    return {
+        "semesterLabel": semester_label,
+        "year": year,
+        "semesterCode": semester_code,
+        "updatedAt": updated_at or datetime.now(timezone.utc).isoformat(),
+        "totalSections": len(final_courses),
+        "courses": final_courses,
+    }

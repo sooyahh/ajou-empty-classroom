@@ -11,7 +11,9 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from parser import (
+    build_courses_dataset,
     build_timetable_dataset,
+    parse_course_schedule_slots,
     parse_course_slots,
     parse_period_to_minutes,
     parse_room_info,
@@ -210,6 +212,129 @@ class TestAjouTimetableParser(unittest.TestCase):
             self.assertEqual(info["roomNumber"], expected_num)
             self.assertEqual(info["shortCode"], expected_short)
             self.assertEqual(info["displayName"], expected_display)
+
+    def test_course_schedule_slots_preserves_online_and_splits_rooms(self) -> None:
+        # 1. Online timed slots are preserved without room fields
+        online_slots = parse_course_schedule_slots(
+            {
+                "sbjtKorNm": "건강문제와 간호",
+                "ltTmNm": "월6() 월7()",
+                "ltRoomNm": "",
+            }
+        )
+        self.assertEqual(len(online_slots), 1)
+        self.assertEqual(online_slots[0]["day"], "mon")
+        self.assertEqual((online_slots[0]["startMin"], online_slots[0]["endMin"]), (840, 950))
+        self.assertNotIn("roomId", online_slots[0])
+
+        # 2. Multi-room token collapses into single slot
+        multi_slots = parse_course_schedule_slots(
+            {
+                "sbjtKorNm": "약학특강",
+                "ltTmNm": "월A(약105,약106)",
+                "ltRoomNm": "약105,약106",
+            }
+        )
+        self.assertEqual(len(multi_slots), 1)
+        self.assertEqual(multi_slots[0]["roomShortCode"], "약105·약106")
+        self.assertEqual(multi_slots[0]["buildingCode"], "pharmacy")
+
+        # 3. Same-day room change keeps separate slots while merging consecutive same-room slots
+        split_slots = parse_course_schedule_slots(
+            {
+                "sbjtKorNm": "AI캡스톤디자인",
+                "ltTmNm": "수E(팔409) 수F(팔317) 수G(팔317) 수H(팔317)",
+                "ltRoomNm": "팔409,팔317",
+            }
+        )
+        self.assertEqual(len(split_slots), 2)
+        self.assertEqual(split_slots[0]["roomShortCode"], "팔409")
+        self.assertEqual((split_slots[0]["startMin"], split_slots[0]["endMin"]), (900, 975))
+        self.assertEqual(split_slots[1]["roomShortCode"], "팔317")
+        self.assertEqual((split_slots[1]["startMin"], split_slots[1]["endMin"]), (990, 1245))
+
+    def test_build_courses_dataset_sections_and_cross_listing(self) -> None:
+        raw_courses = [
+            # Same (sbjtCd, title, professor) but different sections via tlsnNo
+            {
+                "sbjtCd": "CCMP113",
+                "clssNo": "1",
+                "tlsnNo": "I009",
+                "sbjtKorNm": "AI리터러시",
+                "maLecturerEmplNm": "배상현",
+                "sustCdNm": "경영학과",
+                "ltTmNm": "월C(연암104) 수C(연암104)",
+                "ltRoomNm": "연암104",
+                "pnt": 3.0,
+                "_source": "undergrad",
+            },
+            {
+                "sbjtCd": "CCMP113",
+                "clssNo": "2",
+                "tlsnNo": "I010",
+                "sbjtKorNm": "AI리터러시",
+                "maLecturerEmplNm": "배상현",
+                "sustCdNm": "경영학과",
+                "ltTmNm": "월E(연암104) 수E(연암104)",
+                "ltRoomNm": "연암104",
+                "pnt": 3.0,
+                "_source": "undergrad",
+            },
+            # Cross-listed identical tlsnNo across departments -> should collapse to 1 section
+            {
+                "sbjtCd": "PBA111",
+                "clssNo": "1",
+                "tlsnNo": "K012",
+                "sbjtKorNm": "행정학개론",
+                "maLecturerEmplNm": "김소희",
+                "sustCdNm": "심리학과",
+                "ltTmNm": "화C(율358-1) 금C(율358-1)",
+                "ltRoomNm": "율358-1",
+                "pnt": 3.0,
+                "_source": "undergrad",
+            },
+            {
+                "sbjtCd": "PBA111",
+                "clssNo": "1",
+                "tlsnNo": "K012",
+                "sbjtKorNm": "행정학개론",
+                "maLecturerEmplNm": "김소희",
+                "sustCdNm": "행정학과",
+                "ltTmNm": "화C(율358-1) 금C(율358-1)",
+                "ltRoomNm": "율358-1",
+                "pnt": 3.0,
+                "_source": "undergrad",
+            },
+            # Course without time should be excluded
+            {
+                "sbjtCd": "NSC4218",
+                "clssNo": "1",
+                "tlsnNo": "G064",
+                "sbjtKorNm": "현장인턴십4",
+                "maLecturerEmplNm": "박상규",
+                "sustCdNm": "화학과",
+                "ltTmNm": "",
+                "ltRoomNm": "",
+                "_source": "undergrad",
+            },
+        ]
+        ds = build_courses_dataset(
+            raw_courses,
+            year="2026",
+            semester_code="U0002003",
+            semester_label="2026학년도 2학기",
+        )
+        self.assertEqual(ds["totalSections"], 3)
+        by_id = {c["id"]: c for c in ds["courses"]}
+        self.assertIn("I009", by_id)
+        self.assertIn("I010", by_id)
+        self.assertNotEqual(by_id["I009"]["slots"], by_id["I010"]["slots"])
+        self.assertEqual(by_id["I009"]["credits"], 3)
+
+        k012 = by_id["K012"]
+        self.assertEqual(k012["department"], "심리학과")
+        self.assertEqual(k012["departments"], ["심리학과", "행정학과"])
+        self.assertNotIn("G064", by_id)
 
 
 if __name__ == "__main__":
