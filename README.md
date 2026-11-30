@@ -8,7 +8,7 @@
 ![Python](https://img.shields.io/badge/Python-stdlib%20only-3776AB?logo=python&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-RLS-3FCF8E?logo=supabase&logoColor=white)
 
-**🔗 서비스 바로가기**: _배포 후 링크 추가_
+**🔗 서비스 바로가기**: https://ajou-empty-classroom.vercel.app
 
 <!-- 스크린샷: docs/screenshot.png 를 추가한 뒤 아래 줄의 주석을 풀어 주세요.
 ![서비스 화면](docs/screenshot.png)
