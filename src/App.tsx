@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  AlertCircle,
-  AlertTriangle,
-  ArrowLeft,
-  ChevronRight,
-  Loader2,
-  ShieldAlert,
-} from 'lucide-react';
+import { AlertCircle, AlertTriangle, ArrowLeft, ChevronRight, ShieldAlert } from 'lucide-react';
 import type {
   Classroom,
   CommunitySchedule,
@@ -514,9 +507,19 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-white text-grey-600">
-        <Loader2 className="h-6 w-6 animate-spin text-brand" strokeWidth={1.75} />
-        <p className="text-xs font-medium">아주대학교 시간표와 공지 일정을 불러오는 중...</p>
+      <div
+        role="status"
+        className="flex min-h-screen flex-col items-center justify-center gap-4 bg-white text-grey-600"
+      >
+        <img
+          src={`${import.meta.env.BASE_URL}illustrations/loading.webp`}
+          alt=""
+          width={360}
+          height={360}
+          className="animate-float h-40 w-40 select-none"
+          draggable={false}
+        />
+        <p className="text-[14px] font-medium">아주대학교 시간표와 공지 일정을 불러오는 중...</p>
       </div>
     );
   }

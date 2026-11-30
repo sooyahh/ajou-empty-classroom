@@ -149,7 +149,21 @@
   }
 }
 
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .animate-float {
+    animation: float-soft 2.4s ease-in-out infinite;
+  }
+
   .animate-overlay {
     animation: overlay-fade-in 150ms ease-out both;
   }
