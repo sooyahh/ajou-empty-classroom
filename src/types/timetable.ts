@@ -12,13 +12,7 @@ export const DAY_LABELS: Record<DayKey, string> = {
   sun: '일',
 };
 
-export type SessionSource =
-  | 'REGULAR'
-  | 'NOTICE'
-  | 'CLUB'
-  | 'MAKEUP'
-  | 'SEMINAR'
-  | 'LIVE_REPORT';
+export type SessionSource = 'REGULAR' | 'NOTICE' | 'CLUB' | 'MAKEUP' | 'SEMINAR' | 'LIVE_REPORT';
 
 export interface LectureSession {
   startMin: number;

@@ -77,10 +77,7 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
 
     const at2130 = { ...BASE_CTX, queryMin: 21 * 60 + 30 };
     const info2130 = getCampusWideInfoPolicies(at2130);
-    expect(info2130.map((p) => p.id)).toEqual([
-      'info-night-entry-19',
-      'info-night-patrol-22',
-    ]);
+    expect(info2130.map((p) => p.id)).toEqual(['info-night-entry-19', 'info-night-patrol-22']);
 
     const at0030 = { ...BASE_CTX, queryMin: 30 };
     expect(getCampusWideInfoPolicies(at0030).map((p) => p.id)).toEqual([
