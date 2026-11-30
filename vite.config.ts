@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig } from 'vitest/config';
-import type { Plugin } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import parseTimetableImageHandler from './api/parse-timetable-image';
 
 interface LocalCommunityDb {
   reports: Array<{
@@ -77,14 +78,28 @@ function localCommunityApiPlugin(): Plugin {
   return {
     name: 'ajou-local-community-api',
     configureServer(server) {
+      const env = loadEnv(server.config.mode, process.cwd(), '');
+      if (!process.env.GEMINI_API_KEY && env.GEMINI_API_KEY) {
+        process.env.GEMINI_API_KEY = env.GEMINI_API_KEY;
+      }
+      if (!process.env.GEMINI_VISION_MODEL && env.GEMINI_VISION_MODEL) {
+        process.env.GEMINI_VISION_MODEL = env.GEMINI_VISION_MODEL;
+      }
+
       server.middlewares.use(async (req, res, next) => {
         const urlStr = req.url ?? '';
+        const parsedUrl = new URL(urlStr, 'http://localhost');
+        const pathname = parsedUrl.pathname;
+
+        if (pathname === '/api/parse-timetable-image') {
+          await parseTimetableImageHandler(req, res);
+          return;
+        }
+
         if (!urlStr.startsWith('/api/community')) {
           return next();
         }
 
-        const parsedUrl = new URL(urlStr, 'http://localhost');
-        const pathname = parsedUrl.pathname;
         const method = req.method ?? 'GET';
 
         try {

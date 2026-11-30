@@ -29,7 +29,7 @@ export function MyTimetableStrip({
               <span className="truncate">내 공강에 맞는 빈 강의실 찾기</span>
             </div>
             <p className="mt-0.5 truncate text-[12.5px] text-grey-500">
-              수강 과목을 고르면 공강마다 가까운 빈 곳을 찾아드려요
+              과목 검색이나 에브리타임 캡처 한 장으로 공강 빈 곳을 찾아드려요
             </p>
           </div>
           <button

@@ -10,9 +10,9 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:py": "python -m unittest discover -s scripts -p \"test_*.py\"",
-    "lint": "eslint src vite.config.ts",
-    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" vite.config.ts",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" vite.config.ts",
+    "lint": "eslint src api vite.config.ts",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"api/**/*.ts\" vite.config.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"api/**/*.ts\" vite.config.ts",
     "check": "tsc -b && npm run lint && vitest run && npm run test:py && vite build",
     "collect": "python scripts/collect_ajou_timetable.py",
     "collect:notices": "python scripts/collect_ajou_notices.py"

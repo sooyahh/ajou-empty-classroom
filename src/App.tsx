@@ -435,6 +435,36 @@ export default function App() {
     setActiveGap(null);
   }, [dataset?.semesterCode]);
 
+  const handleApplyImportedTimetable = useCallback(
+    (courses: CourseSection[], customBlocks: CustomTimeBlock[], mode: 'replace' | 'merge') => {
+      setMyTimetable((prev) => {
+        const semesterCode = dataset?.semesterCode ?? prev.semesterCode;
+        if (mode === 'replace') {
+          return { semesterCode, courses, customBlocks };
+        }
+        const existingCourseIds = new Set(prev.courses.map((c) => c.id));
+        const nextCourses = [
+          ...prev.courses,
+          ...courses.filter((c) => !existingCourseIds.has(c.id)),
+        ];
+        const existingCustomKeys = new Set(
+          prev.customBlocks.map((b) => `${b.day}-${b.startMin}-${b.endMin}-${b.title}`),
+        );
+        const nextCustom = [
+          ...prev.customBlocks,
+          ...customBlocks.filter(
+            (b) => !existingCustomKeys.has(`${b.day}-${b.startMin}-${b.endMin}-${b.title}`),
+          ),
+        ];
+        return { semesterCode, courses: nextCourses, customBlocks: nextCustom };
+      });
+      if (mode === 'replace') {
+        setActiveGap(null);
+      }
+    },
+    [dataset?.semesterCode],
+  );
+
   const handleSyncCatalog = useCallback((catalog: CoursesDataset) => {
     setMyTimetable((prev) => syncMyTimetableWithCatalog(prev, catalog));
   }, []);
@@ -1289,6 +1319,7 @@ export default function App() {
           onAddCustomBlock={handleAddCustomBlock}
           onRemoveCustomBlock={handleRemoveCustomBlock}
           onClearAll={handleClearMyTimetable}
+          onApplyImported={handleApplyImportedTimetable}
           onSyncCatalog={handleSyncCatalog}
           onSelectGap={handleSelectGap}
           onClose={() => setShowMyTimetableModal(false)}
