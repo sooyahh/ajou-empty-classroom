@@ -44,20 +44,28 @@ export function TimelineBar({
     () => buildTimelineBar(sessions, range, queryMin, soonStartMin),
     [sessions, range, queryMin, soonStartMin],
   );
+  const ticks = useMemo(() => getTimelineTicks(range), [range]);
   const showNow = queryMin >= range.startMin && queryMin <= range.endMin;
 
   return (
-    <div className="relative mt-2 h-1.5 rounded-full bg-grey-100" aria-hidden="true">
+    <div className="relative mt-2 h-2 rounded-full bg-grey-100" aria-hidden="true">
+      {ticks.slice(1, -1).map((t) => (
+        <div
+          key={t}
+          className="pointer-events-none absolute -top-0.5 -bottom-0.5 z-0 w-px -translate-x-1/2 bg-grey-200"
+          style={{ left: pct(t, range) }}
+        />
+      ))}
       {blocks.map((b) => (
         <div
-          key={`${b.kind}-${b.startMin}`}
-          className={`absolute inset-y-0 rounded-[2px] ${BLOCK_CLASS[b.kind]}`}
+          key={`block-${b.kind}-${b.startMin}`}
+          className={`absolute inset-y-0 z-[1] rounded-[2px] ${BLOCK_CLASS[b.kind]}`}
           style={{ left: pct(b.startMin, range), width: span(b.startMin, b.endMin, range) }}
         />
       ))}
       {showNow && (
         <div
-          className="absolute -top-1 h-3.5 w-0.5 -translate-x-1/2 rounded-full bg-grey-900"
+          className="absolute -top-1 z-[2] h-4 w-0.5 -translate-x-1/2 rounded-full bg-grey-900"
           style={{ left: pct(queryMin, range) }}
         />
       )}
@@ -66,24 +74,35 @@ export function TimelineBar({
 }
 
 export function TimelineAxis({ timeline }: { timeline: ListTimeline }) {
-  const { range } = timeline;
+  const { range, queryMin } = timeline;
   const ticks = getTimelineTicks(range);
+  const showNow = queryMin >= range.startMin && queryMin <= range.endMin;
+
   return (
     <div
-      className="relative mx-5 h-4 text-[11px] text-grey-400"
+      className="sticky top-0 z-10 border-b border-grey-100 bg-white/95 px-5 py-1.5 backdrop-blur-xs"
       aria-label={`시간 축 ${formatMinutes(range.startMin)}~${formatMinutes(range.endMin)}`}
     >
-      {ticks.map((t, i) => (
-        <span
-          key={t}
-          className={`absolute top-0 whitespace-nowrap ${
-            i === 0 ? '' : i === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'
-          }`}
-          style={{ left: pct(t, range) }}
-        >
-          {Math.round(t / 60)}시
-        </span>
-      ))}
+      <div className="relative h-4 text-[11px] font-medium text-grey-500">
+        {ticks.map((t, i) => (
+          <span
+            key={t}
+            className={`absolute top-0 whitespace-nowrap ${
+              i === 0 ? '' : i === ticks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'
+            }`}
+            style={{ left: pct(t, range) }}
+          >
+            {Math.round(t / 60)}시
+          </span>
+        ))}
+        {showNow && (
+          <span
+            className="absolute bottom-0 h-1 w-1 -translate-x-1/2 rounded-full bg-grey-900"
+            style={{ left: pct(queryMin, range) }}
+            aria-hidden="true"
+          />
+        )}
+      </div>
     </div>
   );
 }

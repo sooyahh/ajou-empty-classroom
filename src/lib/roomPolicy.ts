@@ -122,6 +122,20 @@ export function getBuildingScopePolicies(
     .sort((a, b) => LEVEL_SEVERITY[a.level] - LEVEL_SEVERITY[b.level]);
 }
 
+/** 건물 이름 옆에 대표로 표시할 건물 전체 단위 정책 배지를 반환합니다. */
+export function getBuildingBadgePolicy(
+  buildingCode: string,
+  ctx: PolicyEvalContext,
+  policies: RoomAccessPolicy[] = ROOM_ACCESS_POLICIES,
+): RoomAccessPolicy | null {
+  const buildingPolicies = getBuildingScopePolicies(buildingCode, 'all', ctx, policies);
+  return (
+    buildingPolicies.find(
+      (p) => typeof p.shortBadge === 'string' && p.shortBadge.trim().length > 0,
+    ) ?? null
+  );
+}
+
 export function getCampusWideInfoPolicies(
   ctx: PolicyEvalContext,
   policies: RoomAccessPolicy[] = ROOM_ACCESS_POLICIES,

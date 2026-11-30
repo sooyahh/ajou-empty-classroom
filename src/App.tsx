@@ -35,6 +35,7 @@ import {
 } from './lib/availability';
 import {
   evaluateRoomPolicies,
+  getBuildingBadgePolicy,
   getBuildingScopePolicies,
   getCampusWideInfoPolicies,
   type PolicyEvalContext,
@@ -94,6 +95,12 @@ function matchesMinFreeFilter(availability: RoomAvailability, minFree: MinFreeFi
   return availability.freeMinutes >= Number(minFree);
 }
 
+function pickDefaultFloor(floors: readonly { floor: number }[]): number | 'all' {
+  if (floors.length === 0) return 'all';
+  if (floors.some((f) => f.floor === 1)) return 1;
+  return floors[0].floor;
+}
+
 export default function App() {
   const [dataset, setDataset] = useState<TimetableDataset | null>(null);
   const [noticeEvents, setNoticeEvents] = useState<NoticeEvent[]>([]);
@@ -116,6 +123,7 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBuilding, setSelectedBuilding] = useState<string>('all');
   const [selectedFloor, setSelectedFloor] = useState<number | 'all'>('all');
+  const [buildingFloors, setBuildingFloors] = useState<Record<string, number | 'all'>>({});
   const [minFree, setMinFree] = useState<MinFreeFilter>('all');
   const [excludeSpecial, setExcludeSpecial] = useState(false);
   const [excludeRestricted, setExcludeRestricted] = useState(false);
@@ -234,11 +242,6 @@ export default function App() {
     setCustomDateYmd(formatDateYmd(fresh));
     setCustomMin(getMinutesFromDate(fresh));
     setIsLive(true);
-  };
-
-  const handleSelectBuilding = (code: string) => {
-    setSelectedBuilding(code);
-    setSelectedFloor('all');
   };
 
   const toggleFavorite = (roomId: string) => {
@@ -401,6 +404,34 @@ export default function App() {
       .map(([floor, label]) => ({ floor, label }));
   }, [evaluatedRooms, selectedBuilding, excludeSpecial, excludeRestricted]);
 
+  const handleSelectBuilding = useCallback(
+    (code: string) => {
+      setSelectedBuilding(code);
+      if (code === 'all') {
+        setSelectedFloor('all');
+        return;
+      }
+      const floorMap = new Map<number, string>();
+      for (const { room: r, policySummary } of evaluatedRooms) {
+        if (r.buildingCode === code) {
+          if (excludeSpecial && r.isSpecialRoom) continue;
+          if (excludeRestricted && policySummary.hasRestricted) continue;
+          floorMap.set(r.floor, r.floorLabel);
+        }
+      }
+      const floors = Array.from(floorMap.keys())
+        .sort((a, b) => a - b)
+        .map((floor) => ({ floor }));
+      const remembered = buildingFloors[code];
+      if (remembered === 'all' || (typeof remembered === 'number' && floorMap.has(remembered))) {
+        setSelectedFloor(remembered);
+      } else {
+        setSelectedFloor(floors.length > 1 ? pickDefaultFloor(floors) : 'all');
+      }
+    },
+    [evaluatedRooms, excludeSpecial, excludeRestricted, buildingFloors],
+  );
+
   const favoriteIdSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
 
   const favoriteItems = useMemo(
@@ -491,22 +522,57 @@ export default function App() {
       .filter((b) => byCode.has(b.code))
       .map((b) => {
         const items = byCode.get(b.code)!;
-        const available = items.filter(
+        const floorMap = new Map<number, string>();
+        for (const item of items) {
+          floorMap.set(item.room.floor, item.room.floorLabel);
+        }
+        const floors = Array.from(floorMap.entries())
+          .sort((a, b) => a[0] - b[0])
+          .map(([floor, label]) => ({ floor, label }));
+
+        const rawFloor = buildingFloors[b.code];
+        const activeFloor: number | 'all' =
+          rawFloor === 'all' || (typeof rawFloor === 'number' && floorMap.has(rawFloor))
+            ? rawFloor
+            : pickDefaultFloor(floors);
+
+        const scopedItems =
+          isFocusedView || activeFloor === 'all'
+            ? items
+            : items.filter((i) => i.room.floor === activeFloor);
+
+        const available = scopedItems.filter(
           (i) => i.availability.status === 'EMPTY' || i.availability.status === 'SOON_OCCUPIED',
         );
-        const visible = isFocusedView ? items : available.slice(0, GROUP_PREVIEW_COUNT);
+        const visible = isFocusedView
+          ? scopedItems
+          : activeFloor !== 'all'
+            ? scopedItems
+            : available.slice(0, GROUP_PREVIEW_COUNT);
+
         return {
           building: b,
+          floors,
+          activeFloor,
           visible,
           timeline: makeListTimeline(visible.map((i) => i.room)),
-          hiddenCount: isFocusedView ? 0 : items.length - visible.length,
+          hiddenCount: isFocusedView || activeFloor !== 'all' ? 0 : items.length - visible.length,
           stats: buildingStats[b.code] ?? { empty: 0, total: b.roomCount },
+          buildingBadge: getBuildingBadgePolicy(b.code, policyEvalCtx),
         };
       })
       .filter((g) => g.visible.length > 0);
     if (!isFocusedView) groups.sort((a, b) => b.stats.empty - a.stats.empty);
     return groups;
-  }, [mergedCampus, filteredRooms, isFocusedView, buildingStats, makeListTimeline]);
+  }, [
+    mergedCampus,
+    filteredRooms,
+    isFocusedView,
+    buildingFloors,
+    buildingStats,
+    makeListTimeline,
+    policyEvalCtx,
+  ]);
 
   if (loading) {
     return (
@@ -545,6 +611,9 @@ export default function App() {
         empty: 0,
         total: activeBuildingMeta.roomCount,
       })
+    : null;
+  const activeBuildingBadge = activeBuildingMeta
+    ? getBuildingBadgePolicy(activeBuildingMeta.code, policyEvalCtx)
     : null;
 
   return (
@@ -660,11 +729,24 @@ export default function App() {
                 <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
                 전체 캠퍼스
               </button>
-              <div className="mt-1 flex items-baseline justify-between">
-                <h2 className="text-[22px] font-bold tracking-tight text-grey-900">
-                  {activeBuildingMeta.name}
-                </h2>
-                <span className="text-[14px] text-grey-600">
+              <div className="mt-1 flex items-baseline justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 className="truncate text-[22px] font-bold tracking-tight text-grey-900">
+                    {activeBuildingMeta.name}
+                  </h2>
+                  {activeBuildingBadge?.shortBadge && (
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        activeBuildingBadge.level === 'RESTRICTED'
+                          ? 'bg-vermilion-soft text-vermilion'
+                          : 'bg-ochre-soft text-ochre'
+                      }`}
+                    >
+                      {activeBuildingBadge.shortBadge}
+                    </span>
+                  )}
+                </div>
+                <span className="shrink-0 text-[14px] text-grey-600">
                   빈 곳 <b className="font-semibold text-sage">{activeBuildingStats.empty}</b> /{' '}
                   {activeBuildingStats.total}
                 </span>
@@ -777,10 +859,25 @@ export default function App() {
             /* Single Selected Building Room List */
             <div>
               {/* Mobile Selected Building Subheader */}
-              <div className="flex items-baseline justify-between px-5 pt-4 pb-2 lg:hidden">
-                <h2 className="text-[19px] font-bold text-grey-900">{activeBuildingMeta.name}</h2>
+              <div className="flex items-baseline justify-between gap-2 px-5 pt-4 pb-2 lg:hidden">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 className="truncate text-[19px] font-bold text-grey-900">
+                    {activeBuildingMeta.name}
+                  </h2>
+                  {activeBuildingBadge?.shortBadge && (
+                    <span
+                      className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        activeBuildingBadge.level === 'RESTRICTED'
+                          ? 'bg-vermilion-soft text-vermilion'
+                          : 'bg-ochre-soft text-ochre'
+                      }`}
+                    >
+                      {activeBuildingBadge.shortBadge}
+                    </span>
+                  )}
+                </div>
                 {activeBuildingStats && (
-                  <span className="text-[14px] text-grey-600">
+                  <span className="shrink-0 text-[14px] text-grey-600">
                     빈 곳 <b className="font-semibold text-sage">{activeBuildingStats.empty}</b> /{' '}
                     {activeBuildingStats.total}
                   </span>
@@ -821,6 +918,7 @@ export default function App() {
                     room={room}
                     availability={availability}
                     policySummary={policySummary}
+                    hideBuildingBadges
                     timeline={filteredRoomsTimeline ?? undefined}
                     onSelect={(r) => setSelectedRoomId(r.id)}
                   />
@@ -832,20 +930,66 @@ export default function App() {
             roomGroups.map((g, idx) => (
               <section key={g.building.code}>
                 {idx > 0 && <div className="h-2 bg-grey-100" />}
-                <div className="flex items-baseline justify-between px-5 pt-5 pb-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectBuilding(g.building.code)}
-                    className="inline-flex items-center gap-1 text-left text-[18px] font-bold text-grey-900 hover:text-brand"
-                  >
-                    <span>{g.building.name}</span>
-                    <ChevronRight className="h-4 w-4 text-grey-400" strokeWidth={2} />
-                  </button>
-                  <span className="text-[13px] text-grey-600">
+                <div className="flex items-baseline justify-between gap-2 px-5 pt-5 pb-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectBuilding(g.building.code)}
+                      className="inline-flex min-w-0 items-center gap-1 text-left text-[18px] font-bold text-grey-900 hover:text-brand"
+                    >
+                      <span className="truncate">{g.building.name}</span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-grey-400" strokeWidth={2} />
+                    </button>
+                    {g.buildingBadge?.shortBadge && (
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          g.buildingBadge.level === 'RESTRICTED'
+                            ? 'bg-vermilion-soft text-vermilion'
+                            : 'bg-ochre-soft text-ochre'
+                        }`}
+                      >
+                        {g.buildingBadge.shortBadge}
+                      </span>
+                    )}
+                  </div>
+                  <span className="shrink-0 text-[13px] text-grey-600">
                     빈 곳 <b className="font-semibold text-sage">{g.stats.empty}</b> /{' '}
                     {g.stats.total}
                   </span>
                 </div>
+                {!hasSearchQuery && g.floors.length > 1 && (
+                  <div className="flex gap-1.5 overflow-x-auto px-5 pb-2.5 no-scrollbar">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setBuildingFloors((prev) => ({ ...prev, [g.building.code]: 'all' }))
+                      }
+                      className={`h-7 shrink-0 rounded-full px-3 text-[12.5px] font-medium ${
+                        g.activeFloor === 'all'
+                          ? 'bg-grey-900 text-white'
+                          : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
+                      }`}
+                    >
+                      전체
+                    </button>
+                    {g.floors.map((f) => (
+                      <button
+                        key={f.floor}
+                        type="button"
+                        onClick={() =>
+                          setBuildingFloors((prev) => ({ ...prev, [g.building.code]: f.floor }))
+                        }
+                        className={`h-7 shrink-0 rounded-full px-3 text-[12.5px] font-medium ${
+                          g.activeFloor === f.floor
+                            ? 'bg-grey-900 text-white'
+                            : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <TimelineAxis timeline={g.timeline} />
                 <div>
                   {g.visible.map(({ room, availability, policySummary }) => (
@@ -854,6 +998,7 @@ export default function App() {
                       room={room}
                       availability={availability}
                       policySummary={policySummary}
+                      hideBuildingBadges
                       timeline={g.timeline}
                       onSelect={(r) => setSelectedRoomId(r.id)}
                     />

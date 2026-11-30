@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   evaluateRoomPolicies,
+  getBuildingBadgePolicy,
   getBuildingScopePolicies,
   getCampusWideInfoPolicies,
   type PolicyEvalContext,
@@ -99,8 +100,10 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
     expect(getBuildingScopePolicies('songjae', 'all', BASE_CTX).map((p) => p.id)).toEqual([
       'restricted-songjae',
     ]);
-    // seongho-135 is room-specific so it should not appear as a building-wide banner
+    expect(getBuildingBadgePolicy('songjae', BASE_CTX)?.shortBadge).toBe('의대 전용');
+    // seongho-135 is room-specific so it should not appear as a building-wide banner or badge
     expect(getBuildingScopePolicies('seongho', 'all', BASE_CTX)).toHaveLength(0);
+    expect(getBuildingBadgePolicy('seongho', BASE_CTX)).toBeNull();
   });
 });
 
