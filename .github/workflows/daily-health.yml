@@ -1,0 +1,86 @@
+name: Daily Health Check
+
+on:
+  schedule:
+    # 매일 08:30 KST (23:30 UTC 전날) — 08:00 공지 수집이 끝난 뒤 점검
+    - cron: '30 23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Site, data freshness, collector canary
+        id: health
+        continue-on-error: true
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: python scripts/health_check.py --report health-report.md
+
+      - name: Dependency audit (배포 의존성 high 이상만 실패 처리)
+        id: audit
+        continue-on-error: true
+        run: |
+          # 개발 도구(vitest 등) 취약점은 배포물에 포함되지 않으므로 참고용으로만 기록한다.
+          npm audit --audit-level=high > audit-full.txt 2>&1 || true
+          set -o pipefail
+          npm audit --omit=dev --audit-level=high 2>&1 | tee audit-report.txt
+
+      - name: Publish summary and manage issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEALTH_OUTCOME: ${{ steps.health.outcome }}
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+        run: |
+          TITLE="[자동 점검] 일일 서비스 점검 실패"
+          {
+            cat health-report.md 2>/dev/null || echo "점검 스크립트가 결과를 남기지 못했습니다."
+            echo
+            echo "### 의존성 보안 점검: ${AUDIT_OUTCOME}"
+            if [ "$AUDIT_OUTCOME" = "failure" ]; then
+              echo '```'
+              tail -n 30 audit-report.txt
+              echo '```'
+            fi
+            echo "- 참고(개발 의존성 포함): $(grep -E 'vulnerabilities|No known' audit-full.txt | head -1)"
+            echo
+            echo "[워크플로 실행 보기](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID})"
+          } > issue-body.md
+          cat issue-body.md >> "$GITHUB_STEP_SUMMARY"
+
+          OPEN_ISSUE=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+
+          if [ "$HEALTH_OUTCOME" = "failure" ] || [ "$AUDIT_OUTCOME" = "failure" ]; then
+            if [ -n "$OPEN_ISSUE" ]; then
+              gh issue comment "$OPEN_ISSUE" --body-file issue-body.md
+            else
+              gh issue create --title "$TITLE" --body-file issue-body.md
+            fi
+          elif [ -n "$OPEN_ISSUE" ]; then
+            gh issue comment "$OPEN_ISSUE" --body "점검이 다시 정상으로 돌아와 이슈를 닫습니다."
+            gh issue close "$OPEN_ISSUE"
+          fi
+
+      - name: Fail job if any check failed
+        if: steps.health.outcome == 'failure' || steps.audit.outcome == 'failure'
+        run: exit 1
