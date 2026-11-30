@@ -31,6 +31,9 @@
 - **비정기 일정 반영**: 공지에서 찾은 행사와 시험기간을 강의실 상태에 반영하고, 시험기간에는 배너로 알려 줍니다.
 - **커뮤니티 제보·일정**: 로그인 없이 제보하고 동아리·보강·대관 일정을 등록합니다. 본인이 올린 것만 지울 수 있습니다.
 - **즐겨찾기·검색·필터**: `팔409`처럼 학생들이 실제로 쓰는 약칭으로도 검색됩니다.
+- **내 시간표 & 공강 추천**: 내 수업을 등록하면 공강 시간과 앞뒤 수업 위치를 고려해 가까운 빈 강의실을 추천합니다.
+- **에브리타임 캡처로 시간표 등록**: 시간표 스크린샷을 올리면 Gemini가 수업 블록을 읽고, 학교 시간표의 실제 강의와 자동 매칭한 뒤 검수 화면에서 확인해 등록합니다.
+- **공간 이용 정책 안내**: 의대 전용·출입 제한 건물, 연습실·설계실처럼 이용 조건이 있는 공간, 야간 개방 여부를 배지와 안내로 보여 줍니다.
 
 현재 데이터: 2026학년도 2학기 기준 **19개 건물, 283개 강의실, 2,986개 수업 세션**을 다루며, 시간이 있는 강의 중 파싱에 실패한 강의는 0건입니다.
 
@@ -46,13 +49,14 @@ flowchart LR
   NP --> J2[("ajou-events.json")]
   J1 & J2 -->|커밋 → 자동 재배포| V["Vercel<br/>React 19 SPA"]
   V <-->|제보·일정| S{"저장소 선택"}
+  V -->|시간표 캡처| G["/api/parse-timetable-image<br/>Vercel 함수 → Gemini"]
   S --> S1["① Supabase (RLS)"]
   S --> S2["② 개발 서버 로컬 API"]
   S --> S3["③ localStorage"]
 ```
 
 - **서버 없이 동작**합니다. 시간표 계산은 전부 브라우저에서 하고, 데이터는 정적 JSON으로 배포합니다. 데이터 갱신은 GitHub Actions가 수집 → 검증 → 커밋을 맡고, 커밋이 올라가면 Vercel이 재배포합니다.
-- 서버가 필요한 건 커뮤니티 기능뿐이라 그 부분만 Supabase를 씁니다.
+- 서버가 필요한 건 커뮤니티 기능과 시간표 캡처 인식뿐입니다. 커뮤니티는 Supabase를, 캡처 인식은 API 키를 숨기기 위해 Vercel 서버리스 함수 하나(`api/parse-timetable-image.ts`)를 씁니다.
 
 ## 기술 스택
 
@@ -60,9 +64,9 @@ flowchart LR
 |---|---|
 | 프론트엔드 | React 19, TypeScript (strict), Tailwind CSS v4, Vite 6, Lucide Icons |
 | 데이터 수집 | Python 3 표준 라이브러리만 사용 (`urllib`, `http.cookiejar`, `re`), Gemini API (선택) |
-| 백엔드 | Supabase (Postgres, Row Level Security, RPC 함수) |
+| 백엔드 | Supabase (Postgres, Row Level Security, RPC 함수), Vercel Functions (시간표 캡처 인식) |
 | 테스트·품질 | Vitest, Python `unittest`, ESLint, Prettier |
-| 인프라 | Vercel, GitHub Actions (CI + 데이터 동기화 2종) |
+| 인프라 | Vercel, GitHub Actions (CI, 데이터 동기화 2종, 일일 상태 점검) |
 
 ## 기술적으로 고민한 부분
 
@@ -86,11 +90,14 @@ flowchart LR
 학교 공지는 형식이 자유로워 "○월 ○일 ○○관 ○○호" 같은 정보를 규칙 기반으로 먼저 뽑고, 포스터형처럼 규칙으로 안 되는 공지만 선택적으로 Gemini에 맡깁니다. API 키가 없어도 규칙 기반만으로 동작합니다.
 
 ### 6. 데이터 수집을 안전하게 자동화
-학교 사이트가 점검 중이면 빈 데이터를 받아 서비스가 "모든 강의실이 비었음"으로 보일 수 있습니다. 그래서 자동 수집 워크플로는 **파서 테스트 → 수집 → 무결성 검사**(강의실 수가 0이 되거나 30% 넘게 줄면 실패)를 통과해야만 커밋합니다.
+학교 사이트가 점검 중이면 빈 데이터를 받아 서비스가 "모든 강의실이 비었음"으로 보일 수 있습니다. 그래서 자동 수집 워크플로는 **파서 테스트 → 수집 → 무결성 검사**(강의실 수가 0이 되거나 30% 넘게 줄면 실패)를 통과해야만 커밋합니다. 여기에 더해 매일 [`health_check.py`](scripts/health_check.py)가 사이트 응답, 데이터 신선도, 공지 페이지 구조 변경, Supabase 응답을 점검해 수집이 조용히 멈추는 상황을 잡아냅니다.
+
+### 7. 시간표 캡처 인식은 "AI가 읽고, 코드가 맞춘다"
+Gemini에게는 캡처에서 요일·시각·과목명·강의실 글자만 읽게 하고(구조화 JSON 스키마 강제), 실제 강의와의 매칭은 [`timetableImageImport.ts`](src/lib/timetableImageImport.ts)가 학교 시간표 데이터와 비교해 결정합니다. 그래서 모델이 글자를 조금 틀려도 실제 존재하는 강의로만 등록되고, 애매한 항목은 사용자가 검수 화면에서 고릅니다. 서버 함수에는 이미지 크기·형식 제한과 IP별 요청 횟수 제한, 기본 모델 실패 시 대체 모델 폴백을 넣었습니다.
 
 ## 품질 관리
 
-- **테스트**: Vitest 146개(빈 강의실 계산, 커뮤니티 저장소, 지도 좌표)와 Python 파서 테스트 12개
+- **테스트**: Vitest(빈 강의실 계산, 커뮤니티 저장소, 지도 좌표, 내 시간표, 공간 정책, 캡처 매칭)와 Python 테스트(시간표·공지 파서, 상태 점검)
 - **지도 좌표 회귀 테스트**: 지도 위 건물 위치를 공식 캠퍼스맵 좌표와 비교해, 좌표를 고치다 다른 건물이 어긋나는 일을 막습니다.
 - **`npm run check` 한 번으로** 타입체크, 린트, 두 언어의 테스트, 프로덕션 빌드를 모두 돌리고, CI에서도 같은 명령을 씁니다.
 
@@ -137,16 +144,21 @@ Supabase를 설정하지 않으면 커뮤니티 제보는 개발 서버의 로�
 │  ├─ components/             지도(CampusMapStage), 강의실 목록·상세, 필터, 검색, 제보·일정 등록 모달 등
 │  ├─ data/campusMapNodes.ts  지도 위 건물·랜드마크 좌표 (+ 공식 캠퍼스맵 기준 회귀 테스트)
 │  ├─ lib/availability.ts     빈 강의실 계산 (시각은 자정 기준 분 단위 정수)
+│  ├─ data/roomPolicies.ts    건물·공간별 이용 제한·주의·야간 안내 정책
 │  ├─ lib/communityStore.ts   커뮤니티 제보·일정 저장소 (Supabase / 로컬 API / localStorage)
+│  ├─ lib/myTimetable.ts      내 시간표 저장과 공강 계산
+│  ├─ lib/roomPolicy.ts       공간 이용 정책 평가
+│  ├─ lib/timetableImageImport.ts  캡처 인식 결과 ↔ 학교 강의 매칭
 │  └─ types/timetable.ts      데이터 타입 계약
-├─ scripts/                   Python 수집기·파서와 테스트 (표준 라이브러리만 사용)
+├─ api/parse-timetable-image.ts  Vercel 서버리스 함수: 시간표 캡처 → Gemini → 수업 블록 JSON
+├─ scripts/                   Python 수집기·파서·상태 점검과 테스트 (표준 라이브러리만 사용)
 ├─ public/
 │  ├─ data/ajou-timetable.json  정규 시간표 산출물
 │  ├─ data/ajou-events.json     공지·시험기간 산출물
 │  └─ campus-map-official-3d.webp  3D 캠퍼스 지도 이미지
 ├─ supabase/schema.sql        운영용 테이블, 권한(RLS), RPC 함수
 ├─ vite.config.ts             Vite 설정 + 개발용 로컬 커뮤니티 API
-└─ .github/workflows/         CI, 공지 자동 동기화
+└─ .github/workflows/         CI, 시간표·공지 자동 동기화, 일일 상태 점검
 ```
 
 ## 데이터 파이프라인
@@ -213,7 +225,7 @@ Copy-Item .env.example .env.local
 |---|---|---|
 | `VITE_SUPABASE_URL` | 선택 | Supabase 프로젝트 URL |
 | `VITE_SUPABASE_ANON_KEY` | 선택 | Supabase anon 키 (브라우저에 공개되는 키) |
-| `GEMINI_API_KEY` | 선택 | 공지 수집 시 `--use-gemini`를 쓸 때만 필요 |
+| `GEMINI_API_KEY` | 선택 | 공지 수집의 `--use-gemini`, 시간표 캡처 인식(`/api/parse-timetable-image`)에 필요 |
 
 `.env`, `.env.local`은 절대 커밋하지 마세요. 새 환경 변수를 추가하면 `.env.example`에도 설명과 함께 적어 주세요.
 
@@ -234,7 +246,7 @@ Copy-Item .env.example .env.local
 정적 사이트라 Vercel에 그대로 올릴 수 있습니다. 설정은 [`vercel.json`](vercel.json)에 들어 있습니다.
 
 1. [vercel.com](https://vercel.com)에서 GitHub 저장소를 Import 합니다. 프레임워크(Vite)와 빌드 명령은 자동으로 잡힙니다.
-2. **Settings → Environment Variables**에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 넣습니다. 넣지 않으면 커뮤니티 제보는 각 사용자 브라우저(localStorage)에만 저장됩니다.
+2. **Settings → Environment Variables**에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 넣습니다. 넣지 않으면 커뮤니티 제보는 각 사용자 브라우저(localStorage)에만 저장됩니다. 시간표 캡처 인식을 쓰려면 `GEMINI_API_KEY`도 넣습니다(서버 함수에서만 쓰이며 브라우저에 노출되지 않습니다).
 3. 이후 `main`에 push될 때마다 자동으로 재배포됩니다.
 
 `public/data/*.json`은 캐시하지 않도록 설정해 두어, 데이터가 갱신되면 바로 반영됩니다.
@@ -245,6 +257,7 @@ Copy-Item .env.example .env.local
 |---|---|---|
 | `sync-notices.yml` | 매일 08:00 KST | 공지·시험기간 수집 → `ajou-events.json` 커밋 |
 | `sync-timetable.yml` | 매주 월 07:00 KST | 정규 시간표 수집 → `ajou-timetable.json` 커밋 |
+| `daily-health.yml` | 매일 08:30 KST | 사이트·데이터 신선도·공지 구조·Supabase 점검, 실패 시 이슈 생성 |
 
 두 워크플로 모두 파서 테스트와 데이터셋 무결성 검사를 통과해야 커밋하며, 커밋이 push되면 Vercel이 자동으로 재배포합니다. 새 학기가 시작되면 Actions 탭에서 `Sync Ajou Timetable`을 수동 실행(`year`, `semester` 입력)하면 됩니다.
 
