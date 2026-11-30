@@ -196,6 +196,21 @@ class TestAjouTimetableParser(unittest.TestCase):
         self.assertEqual((pal_wed[0]["startMin"], pal_wed[0]["endMin"]), (990, 1155))
         self.assertEqual((pal_wed[1]["startMin"], pal_wed[1]["endMin"]), (1170, 1245))
 
+    def test_strips_trailing_ho_suffix_from_room_number(self) -> None:
+        cases = [
+            ("송101호", "songjae-101", "101", "송101", "송재관 101호"),
+            ("송102호", "songjae-102", "102", "송102", "송재관 102호"),
+            ("101호", "hongjae-101", "101", "홍101", "홍재관 101호"),
+            ("국제205호", "etc_국제-205", "205", "국제205", "국제 205호"),
+        ]
+        for raw, expected_id, expected_num, expected_short, expected_display in cases:
+            info = parse_room_info(raw)
+            assert info is not None
+            self.assertEqual(info["id"], expected_id)
+            self.assertEqual(info["roomNumber"], expected_num)
+            self.assertEqual(info["shortCode"], expected_short)
+            self.assertEqual(info["displayName"], expected_display)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -75,6 +75,12 @@ export function RoomRow({
     rightColor = 'text-grey-900';
   }
 
+  const roomLabel = showBuildingName
+    ? room.displayName.replace(/호{2,}$/, '호')
+    : /\d/.test(room.roomNumber) && !room.roomNumber.endsWith('호')
+      ? `${room.roomNumber}호`
+      : room.roomNumber;
+
   return (
     <button
       type="button"
@@ -84,7 +90,7 @@ export function RoomRow({
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[16px] font-semibold text-grey-900">
-            {showBuildingName ? room.displayName : `${room.roomNumber}호`}
+            {roomLabel}
             {room.isSpecialRoom && (
               <span className="ml-1.5 text-[13px] font-normal text-grey-500">실습실</span>
             )}

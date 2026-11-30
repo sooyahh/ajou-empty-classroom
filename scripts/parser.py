@@ -165,6 +165,9 @@ def parse_room_info(raw_room: str) -> dict[str, Any] | None:
                 short_name = cleaned
                 room_number = cleaned
 
+    if re.search(r"\d", room_number):
+        room_number = re.sub(r"호+$", "", room_number)
+
     floor, floor_label = extract_floor(room_number)
     room_id = f"{building_code}-{room_number}"
     short_code = f"{short_name}{room_number}" if short_name != room_number else room_number
