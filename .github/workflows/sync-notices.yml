@@ -14,6 +14,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: data-sync
+  cancel-in-progress: false
+
 jobs:
   sync-notices:
     runs-on: ubuntu-latest
@@ -54,4 +58,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/data/ajou-events.json
           git commit -m "chore(data): sync Ajou notice events"
+          git pull --rebase
           git push

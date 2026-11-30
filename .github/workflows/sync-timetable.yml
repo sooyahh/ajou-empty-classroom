@@ -1,0 +1,61 @@
+name: Sync Ajou Timetable
+
+on:
+  schedule:
+    # 매주 월요일 07:00 KST (일요일 22:00 UTC) — 수강 정정·강의실 변경 반영
+    - cron: '0 22 * * 0'
+  workflow_dispatch:
+    inputs:
+      year:
+        description: '학년도 (비우면 현재 학기 자동 판단)'
+        required: false
+        default: ''
+      semester:
+        description: '학기 키: 1, summer, 2, winter (비우면 자동 판단)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-timetable:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Python parser unit tests
+        run: python -m unittest discover -s scripts -p "test_*.py"
+
+      - name: Collect Ajou timetable
+        run: |
+          ARGS=""
+          if [ -n "${{ github.event.inputs.year }}" ]; then ARGS="$ARGS --year ${{ github.event.inputs.year }}"; fi
+          if [ -n "${{ github.event.inputs.semester }}" ]; then ARGS="$ARGS --semester ${{ github.event.inputs.semester }}"; fi
+          python scripts/collect_ajou_timetable.py $ARGS
+
+      - name: Verify updated dataset integrity
+        run: python .agents/skills/update-ajou-data/scripts/verify_datasets.py
+
+      - name: Commit and push if timetable changed
+        run: |
+          if git diff --quiet public/data/ajou-timetable.json; then
+            echo "No changes in ajou-timetable.json"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data/ajou-timetable.json
+          git commit -m "chore(data): sync Ajou timetable"
+          git pull --rebase
+          git push

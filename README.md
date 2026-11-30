@@ -139,6 +139,28 @@ Copy-Item .env.example .env.local
 - **사용자에게 보이는 문구**는 자연스러운 한국어로 씁니다.
 - **커밋 메시지**는 Conventional Commits 형식(`feat:`, `fix:`, `chore:` …)을 따르고, 커밋 전에 `npm run check`를 통과시킵니다.
 
+## 배포 (Vercel)
+
+정적 사이트라 Vercel에 그대로 올릴 수 있습니다. 설정은 [`vercel.json`](vercel.json)에 들어 있습니다.
+
+1. [vercel.com](https://vercel.com)에서 GitHub 저장소를 Import 합니다. 프레임워크(Vite)와 빌드 명령은 자동으로 잡힙니다.
+2. **Settings → Environment Variables**에 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`를 넣습니다. 넣지 않으면 커뮤니티 제보는 각 사용자 브라우저(localStorage)에만 저장됩니다.
+3. 이후 `main`에 push될 때마다 자동으로 재배포됩니다.
+
+`public/data/*.json`은 캐시하지 않도록 설정해 두어, 데이터가 갱신되면 바로 반영됩니다.
+
+### 데이터 자동 갱신 (GitHub Actions)
+
+| 워크플로 | 주기 | 하는 일 |
+|---|---|---|
+| `sync-notices.yml` | 매일 08:00 KST | 공지·시험기간 수집 → `ajou-events.json` 커밋 |
+| `sync-timetable.yml` | 매주 월 07:00 KST | 정규 시간표 수집 → `ajou-timetable.json` 커밋 |
+
+두 워크플로 모두 파서 테스트와 데이터셋 무결성 검사를 통과해야 커밋하며, 커밋이 push되면 Vercel이 자동으로 재배포합니다. 새 학기가 시작되면 Actions 탭에서 `Sync Ajou Timetable`을 수동 실행(`year`, `semester` 입력)하면 됩니다.
+
+- 저장소 **Settings → Actions → General → Workflow permissions**를 *Read and write*로 설정해야 봇이 커밋할 수 있습니다.
+- 공지 수집에 Gemini를 쓰려면 저장소 Secrets에 `GEMINI_API_KEY`를 추가합니다(선택).
+
 ## CI
 
 `main`에 push하거나 PR을 열면 GitHub Actions(`ci.yml`)가 `npm ci` → `npm run check` → 데이터셋 무결성 검사를 실행합니다.
