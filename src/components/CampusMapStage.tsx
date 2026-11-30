@@ -13,6 +13,32 @@ interface CampusMapStageProps {
   onSelectBuilding: (code: string) => void;
 }
 
+type EmptyTone = 'many' | 'few' | 'none';
+
+/** 건물 빈 강의실 비율 → 마커 색 단계. 절반 이상 초록, 일부 주황, 0곳 빨강. */
+function getEmptyTone({ empty, total }: BuildingStats): EmptyTone {
+  if (empty <= 0 || total <= 0) return 'none';
+  return empty / total >= 0.5 ? 'many' : 'few';
+}
+
+const TONE_TEXT: Record<EmptyTone, string> = {
+  many: 'text-sage',
+  few: 'text-ochre',
+  none: 'text-vermilion',
+};
+
+const TONE_DOT: Record<EmptyTone, string> = {
+  many: 'bg-sage',
+  few: 'bg-ochre-dot',
+  none: 'bg-vermilion',
+};
+
+const TONE_RING: Record<EmptyTone, string> = {
+  many: 'ring-sage-border',
+  few: 'ring-ochre-border',
+  none: 'ring-vermilion-border',
+};
+
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.1;
 
@@ -159,16 +185,14 @@ export function CampusMapStage({
           const isHovered = hoveredCode === node.code;
           const forceExpanded = isSelected || isHovered || zoom >= 1.3;
           const showDesktopCapsule = node.tier === 'major' || forceExpanded;
-          const showMobileCapsule =
-            (node.tier === 'major' && !node.mobileCompact) || forceExpanded;
+          const showMobileCapsule = (node.tier === 'major' && !node.mobileCompact) || forceExpanded;
           const dimmed = hasSelection && !isSelected && !isHovered;
+          const tone = getEmptyTone(stats);
 
           const dotPin = (
             <span
               title={`${node.shortLabel} (${stats.empty}/${stats.total})`}
-              className={`inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-white/94 px-1 text-[9.5px] font-bold shadow-[0_2px_8px_rgba(25,31,40,0.18)] ring-1 ring-black/10 sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-[10px] ${
-                stats.empty > 0 ? 'text-sage' : 'text-grey-400'
-              }`}
+              className={`inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-white/94 px-1 text-[9.5px] font-bold shadow-[0_2px_8px_rgba(25,31,40,0.18)] ring-[1.5px] sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-[10px] ${TONE_TEXT[tone]} ${TONE_RING[tone]}`}
             >
               {stats.empty}
             </span>
@@ -183,19 +207,15 @@ export function CampusMapStage({
                     : 'bg-white/96 text-grey-900 shadow-[0_3px_10px_rgba(25,31,40,0.18)] ring-1 ring-black/10 group-hover:bg-white'
                 }`}
               >
-                <span className="sm:hidden">
-                  {isSelected ? node.shortLabel : node.mobileLabel}
-                </span>
+                {!isSelected && (
+                  <span
+                    aria-hidden="true"
+                    className={`h-1.5 w-1.5 shrink-0 rounded-full sm:h-2 sm:w-2 ${TONE_DOT[tone]}`}
+                  />
+                )}
+                <span className="sm:hidden">{isSelected ? node.shortLabel : node.mobileLabel}</span>
                 <span className="hidden sm:inline">{node.shortLabel}</span>
-                <span
-                  className={`font-bold ${
-                    isSelected
-                      ? 'text-white'
-                      : stats.empty > 0
-                        ? 'text-sage'
-                        : 'text-grey-400'
-                  }`}
-                >
+                <span className={`font-bold ${isSelected ? 'text-white' : TONE_TEXT[tone]}`}>
                   {stats.empty}
                 </span>
               </span>

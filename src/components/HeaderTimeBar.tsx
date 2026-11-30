@@ -31,6 +31,13 @@ function formatKoreanDate(ymd: string): string {
   return `${m}월 ${d}일 ${weekday}요일`;
 }
 
+function formatShortDate(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  if (!y || !m || !d) return ymd;
+  const weekday = WEEKDAY_KO[new Date(y, m - 1, d).getDay()];
+  return `${m}/${d}(${weekday})`;
+}
+
 export function HeaderTimeBar({
   emptyCount,
   totalCount,
@@ -226,9 +233,11 @@ export function HeaderTimeBar({
 
           {/* Desktop Floating Pill */}
           <div className="hidden lg:inline-flex lg:items-center lg:gap-3 lg:rounded-full lg:bg-white/92 lg:px-4 lg:py-2 lg:shadow-[0_4px_18px_rgba(25,31,40,0.08)] lg:ring-1 lg:ring-black/6 lg:backdrop-blur-md">
-            <h1 className="text-[15px] font-bold tracking-tight text-grey-900">아주 빈강의실</h1>
+            <h1 className="text-[15px] font-bold tracking-tight whitespace-nowrap text-grey-900">
+              아주 빈강의실
+            </h1>
             <span className="h-3.5 w-px bg-grey-200" aria-hidden="true" />
-            <span className="text-[14px] text-grey-700">
+            <span className="text-[14px] whitespace-nowrap text-grey-700">
               빈 곳 <b className="font-bold text-sage">{emptyCount}</b>
               <span className="text-grey-400"> / {totalCount}</span>
             </span>
@@ -236,11 +245,14 @@ export function HeaderTimeBar({
             <button
               type="button"
               onClick={() => setOpen((v) => !v)}
-              className={`inline-flex items-center gap-1 text-[13px] font-medium ${
+              className={`inline-flex items-center gap-1 text-[13px] font-medium whitespace-nowrap ${
                 isLive ? 'text-grey-600 hover:text-grey-900' : 'font-semibold text-brand'
               }`}
             >
-              <span>
+              <span className="xl:hidden">
+                {formatShortDate(selectedDate)} {timeStr} 기준
+              </span>
+              <span className="hidden xl:inline">
                 {formatKoreanDate(selectedDate)} {timeStr} 기준
               </span>
               <ChevronDown
@@ -252,7 +264,7 @@ export function HeaderTimeBar({
               <button
                 type="button"
                 onClick={onResetLive}
-                className="text-[12px] font-medium text-grey-500 underline-offset-2 hover:text-grey-900 hover:underline"
+                className="text-[12px] font-medium whitespace-nowrap text-grey-500 underline-offset-2 hover:text-grey-900 hover:underline"
               >
                 지금으로
               </button>
@@ -267,14 +279,14 @@ export function HeaderTimeBar({
           <button
             type="button"
             onClick={onOpenEventsDrawer}
-            className="rounded-full px-3 py-1.5 text-[13px] font-medium text-grey-700 transition-colors hover:bg-grey-100"
+            className="rounded-full px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-grey-700 transition-colors hover:bg-grey-100"
           >
             공지·제보 <span className="ml-0.5 text-grey-500">{irregularCount}</span>
           </button>
           <button
             type="button"
             onClick={onOpenRegisterModal}
-            className="rounded-full bg-brand px-3.5 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-brand-hover"
+            className="rounded-full bg-brand px-3.5 py-1.5 text-[13px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-brand-hover"
           >
             일정 등록
           </button>
