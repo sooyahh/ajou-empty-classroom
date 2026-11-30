@@ -5,12 +5,15 @@ import type {
   SessionSource,
 } from '../types/timetable';
 import { formatDurationKo, formatMinutes } from '../lib/availability';
+import { TimelineBar, type ListTimeline } from './RoomTimeline';
 
 interface RoomRowProps {
   room: Classroom;
   availability: RoomAvailability;
   policySummary?: RoomPolicySummary;
   showBuildingName?: boolean;
+  /** 목록 공통 축. 주어지면 줄 아래에 오늘 시간표 막대를 그립니다. */
+  timeline?: ListTimeline;
   onSelect: (room: Classroom) => void;
 }
 
@@ -28,6 +31,7 @@ export function RoomRow({
   availability,
   policySummary,
   showBuildingName = false,
+  timeline,
   onSelect,
 }: RoomRowProps) {
   const { status, currentSession, activeLockReport, emptyUntilMin, freeMinutes, isFreeRestOfDay } =
@@ -75,37 +79,47 @@ export function RoomRow({
     <button
       type="button"
       onClick={() => onSelect(room)}
-      className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-grey-50 active:bg-grey-100"
+      className="block w-full px-5 py-3.5 text-left transition-colors hover:bg-grey-50 active:bg-grey-100"
     >
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[16px] font-semibold text-grey-900">
-          {showBuildingName ? room.displayName : `${room.roomNumber}호`}
-          {room.isSpecialRoom && (
-            <span className="ml-1.5 text-[13px] font-normal text-grey-500">실습실</span>
-          )}
-          {policySummary?.primaryBadge && (
-            <span
-              className={`ml-1.5 inline-flex items-center rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold ${
-                policySummary.hasRestricted
-                  ? 'bg-vermilion-soft text-vermilion'
-                  : 'bg-ochre-soft text-ochre'
-              }`}
-            >
-              {policySummary.primaryBadge}
-              {policySummary.extraBadgeCount > 0 ? ` +${policySummary.extraBadgeCount}` : ''}
-            </span>
-          )}
+      <div className="flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[16px] font-semibold text-grey-900">
+            {showBuildingName ? room.displayName : `${room.roomNumber}호`}
+            {room.isSpecialRoom && (
+              <span className="ml-1.5 text-[13px] font-normal text-grey-500">실습실</span>
+            )}
+            {policySummary?.primaryBadge && (
+              <span
+                className={`ml-1.5 inline-flex items-center rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold ${
+                  policySummary.hasRestricted
+                    ? 'bg-vermilion-soft text-vermilion'
+                    : 'bg-ochre-soft text-ochre'
+                }`}
+              >
+                {policySummary.primaryBadge}
+                {policySummary.extraBadgeCount > 0 ? ` +${policySummary.extraBadgeCount}` : ''}
+              </span>
+            )}
+          </div>
+          <div className="mt-0.5 truncate text-[14px] text-grey-600">
+            <span className={`font-semibold ${statusColor}`}>{statusText}</span>
+            {detailText && <span> · {detailText}</span>}
+          </div>
         </div>
-        <div className="mt-0.5 truncate text-[14px] text-grey-600">
-          <span className={`font-semibold ${statusColor}`}>{statusText}</span>
-          {detailText && <span> · {detailText}</span>}
-        </div>
+
+        {rightText && (
+          <div className={`shrink-0 text-right text-[15px] font-semibold ${rightColor}`}>
+            {rightText}
+          </div>
+        )}
       </div>
 
-      {rightText && (
-        <div className={`shrink-0 text-right text-[15px] font-semibold ${rightColor}`}>
-          {rightText}
-        </div>
+      {timeline && (
+        <TimelineBar
+          sessions={room.schedules[timeline.day] ?? []}
+          timeline={timeline}
+          soonStartMin={status === 'SOON_OCCUPIED' ? emptyUntilMin : null}
+        />
       )}
     </button>
   );

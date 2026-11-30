@@ -30,6 +30,7 @@ import {
   getDayKeyFromYmd,
   getMinutesFromDate,
   matchesRoomSearch,
+  computeTimelineRange,
   mergeRoomsWithExternalEvents,
 } from './lib/availability';
 import {
@@ -55,6 +56,7 @@ import { FavoritesSection } from './components/FavoritesSection';
 import { FilterPanel, type MinFreeFilter } from './components/FilterPanel';
 import { CampusMapStage } from './components/CampusMapStage';
 import { RoomRow } from './components/RoomRow';
+import { TimelineAxis, type ListTimeline } from './components/RoomTimeline';
 import { RoomDetailModal } from './components/RoomDetailModal';
 import { IrregularEventsDrawer } from './components/IrregularEventsDrawer';
 import { ScheduleRegisterModal } from './components/ScheduleRegisterModal';
@@ -417,6 +419,20 @@ export default function App() {
     return evaluatedRooms.filter((item) => favSet.has(item.room.id));
   }, [evaluatedRooms, favoriteIds]);
 
+  const makeListTimeline = useCallback(
+    (rooms: readonly Classroom[]): ListTimeline => ({
+      range: computeTimelineRange(rooms, activeDay, activeMin),
+      day: activeDay,
+      queryMin: activeMin,
+    }),
+    [activeDay, activeMin],
+  );
+
+  const favoritesTimeline = useMemo(
+    () => makeListTimeline(favoriteItems.map((i) => i.room)),
+    [favoriteItems, makeListTimeline],
+  );
+
   const filteredRooms = useMemo(() => {
     const q = searchQuery.trim();
     const list = evaluatedRooms.filter(({ room, availability, policySummary }) => {
@@ -435,13 +451,22 @@ export default function App() {
       if (minFree === '60' && (availability.status !== 'EMPTY' || availability.freeMinutes < 60)) {
         return false;
       }
-      if (minFree === '120' && (availability.status !== 'EMPTY' || availability.freeMinutes < 120)) {
+      if (
+        minFree === '120' &&
+        (availability.status !== 'EMPTY' || availability.freeMinutes < 120)
+      ) {
         return false;
       }
-      if (minFree === '180' && (availability.status !== 'EMPTY' || availability.freeMinutes < 180)) {
+      if (
+        minFree === '180' &&
+        (availability.status !== 'EMPTY' || availability.freeMinutes < 180)
+      ) {
         return false;
       }
-      if (minFree === 'rest' && (availability.status !== 'EMPTY' || !availability.isFreeRestOfDay)) {
+      if (
+        minFree === 'rest' &&
+        (availability.status !== 'EMPTY' || !availability.isFreeRestOfDay)
+      ) {
         return false;
       }
       return true;
@@ -454,8 +479,7 @@ export default function App() {
       const rb = rank(b.availability.status);
       if (ra !== rb) return ra - rb;
 
-      const policyRank = (p: RoomPolicySummary) =>
-        p.hasRestricted ? 2 : p.hasCaution ? 1 : 0;
+      const policyRank = (p: RoomPolicySummary) => (p.hasRestricted ? 2 : p.hasCaution ? 1 : 0);
       const pa = policyRank(a.policySummary);
       const pb = policyRank(b.policySummary);
       if (pa !== pb) return pa - pb;
@@ -484,6 +508,11 @@ export default function App() {
     minFree,
   ]);
 
+  const filteredRoomsTimeline = useMemo(
+    () => makeListTimeline(filteredRooms.map((i) => i.room)),
+    [filteredRooms, makeListTimeline],
+  );
+
   const hasSearchQuery = searchQuery.trim() !== '';
   const isFocusedView = selectedBuilding !== 'all' || hasSearchQuery;
 
@@ -506,6 +535,7 @@ export default function App() {
         return {
           building: b,
           visible,
+          timeline: makeListTimeline(visible.map((i) => i.room)),
           hiddenCount: isFocusedView ? 0 : items.length - visible.length,
           stats: buildingStats[b.code] ?? { empty: 0, total: b.roomCount },
         };
@@ -513,7 +543,7 @@ export default function App() {
       .filter((g) => g.visible.length > 0);
     if (!isFocusedView) groups.sort((a, b) => b.stats.empty - a.stats.empty);
     return groups;
-  }, [mergedCampus, filteredRooms, isFocusedView, buildingStats]);
+  }, [mergedCampus, filteredRooms, isFocusedView, buildingStats, makeListTimeline]);
 
   if (loading) {
     return (
@@ -541,8 +571,7 @@ export default function App() {
     month: 'long',
     day: 'numeric',
   });
-  const totalIrregularCount =
-    noticeEvents.length + communitySchedules.length + liveReports.length;
+  const totalIrregularCount = noticeEvents.length + communitySchedules.length + liveReports.length;
 
   const activeBuildingMeta =
     selectedBuilding !== 'all'
@@ -595,9 +624,7 @@ export default function App() {
                     type="button"
                     onClick={() => setMinFree(active ? 'all' : val)}
                     className={`h-7 rounded-full px-2.5 text-[12.5px] font-medium ${
-                      active
-                        ? 'bg-grey-900 text-white'
-                        : 'text-grey-700 hover:bg-grey-100'
+                      active ? 'bg-grey-900 text-white' : 'text-grey-700 hover:bg-grey-100'
                     }`}
                   >
                     {label}
@@ -609,9 +636,7 @@ export default function App() {
                 type="button"
                 onClick={() => setExcludeSpecial((v) => !v)}
                 className={`h-7 rounded-full px-2.5 text-[12.5px] font-medium ${
-                  excludeSpecial
-                    ? 'bg-grey-900 text-white'
-                    : 'text-grey-700 hover:bg-grey-100'
+                  excludeSpecial ? 'bg-grey-900 text-white' : 'text-grey-700 hover:bg-grey-100'
                 }`}
               >
                 실습실 제외
@@ -620,9 +645,7 @@ export default function App() {
                 type="button"
                 onClick={() => setExcludeRestricted((v) => !v)}
                 className={`h-7 rounded-full px-2.5 text-[12.5px] font-medium ${
-                  excludeRestricted
-                    ? 'bg-grey-900 text-white'
-                    : 'text-grey-700 hover:bg-grey-100'
+                  excludeRestricted ? 'bg-grey-900 text-white' : 'text-grey-700 hover:bg-grey-100'
                 }`}
               >
                 제한 공간 제외
@@ -733,8 +756,7 @@ export default function App() {
                 <div className="min-w-0 space-y-1">
                   {campusInfoPolicies.map((pol) => (
                     <p key={pol.id}>
-                      <b className="font-semibold text-grey-900">{pol.title}</b> ·{' '}
-                      {pol.description}
+                      <b className="font-semibold text-grey-900">{pol.title}</b> · {pol.description}
                       {pol.sourceUrl && (
                         <>
                           {' '}
@@ -760,6 +782,7 @@ export default function App() {
               <FavoritesSection
                 items={favoriteItems}
                 onSelectRoom={(r) => setSelectedRoomId(r.id)}
+                timeline={favoritesTimeline}
               />
               <div className="hidden px-5 pt-4 pb-0.5 text-[13px] text-grey-500 lg:block">
                 지도에서 건물을 눌러 선택하거나 아래에서 바로 확인하세요
@@ -828,13 +851,15 @@ export default function App() {
                   })}
                 </div>
               )}
-              <div className="lg:pt-1">
+              <div className="lg:pt-3">
+                <TimelineAxis timeline={filteredRoomsTimeline} />
                 {filteredRooms.map(({ room, availability, policySummary }) => (
                   <RoomRow
                     key={room.id}
                     room={room}
                     availability={availability}
                     policySummary={policySummary}
+                    timeline={filteredRoomsTimeline}
                     onSelect={(r) => setSelectedRoomId(r.id)}
                   />
                 ))}
@@ -859,6 +884,7 @@ export default function App() {
                     {g.stats.total}
                   </span>
                 </div>
+                <TimelineAxis timeline={g.timeline} />
                 <div>
                   {g.visible.map(({ room, availability, policySummary }) => (
                     <RoomRow
@@ -866,6 +892,7 @@ export default function App() {
                       room={room}
                       availability={availability}
                       policySummary={policySummary}
+                      timeline={g.timeline}
                       onSelect={(r) => setSelectedRoomId(r.id)}
                     />
                   ))}
@@ -886,8 +913,8 @@ export default function App() {
 
           <footer className="mt-8 border-t border-grey-100 px-5 pt-5 pb-8 text-[12px] leading-relaxed text-grey-500">
             <p>
-              {dataset.semesterLabel} 개설과목 {dataset.totalCourses.toLocaleString()}건과 학교
-              공지 {noticeEvents.length}건을 바탕으로 보여 드려요.
+              {dataset.semesterLabel} 개설과목 {dataset.totalCourses.toLocaleString()}건과 학교 공지{' '}
+              {noticeEvents.length}건을 바탕으로 보여 드려요.
             </p>
             <p className="mt-0.5">시간표 기준일 {updatedDateStr}</p>
           </footer>

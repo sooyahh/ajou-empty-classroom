@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildDayTimeline,
+  buildTimelineBar,
+  computeTimelineRange,
+  getTimelineTicks,
   evaluateRoomAvailability,
   findActiveExamPeriod,
   formatDurationKo,
@@ -9,12 +12,7 @@ import {
   matchesRoomSearch,
   mergeRoomsWithExternalEvents,
 } from './availability';
-import type {
-  Classroom,
-  CommunitySchedule,
-  LiveReport,
-  NoticeEvent,
-} from '../types/timetable';
+import type { Classroom, CommunitySchedule, LiveReport, NoticeEvent } from '../types/timetable';
 
 function makeRoom(overrides: Partial<Classroom> = {}): Classroom {
   return {
@@ -293,5 +291,75 @@ describe('buildDayTimeline & search & date helpers', () => {
     expect(matchesRoomSearch(makeRoom(), '팔409')).toBe(true);
     expect(formatMinutes(885)).toBe('14:45');
     expect(formatDurationKo(185)).toBe('3시간 5분');
+  });
+});
+
+describe('timeline bar (목록 공통 범위)', () => {
+  it('computeTimelineRange: 목록 전체의 첫~마지막 수업을 정시로 맞추고 최소 09~18시를 보장한다', () => {
+    const late = makeRoom({
+      id: 'late',
+      schedules: {
+        ...makeRoom().schedules,
+        mon: [{ ...makeRoom().schedules.mon[0], startMin: 1140, endMin: 1290 }],
+      },
+    });
+    expect(computeTimelineRange([makeRoom()], 'mon')).toEqual({ startMin: 540, endMin: 1080 });
+    expect(computeTimelineRange([makeRoom(), late], 'mon')).toEqual({
+      startMin: 540,
+      endMin: 1320,
+    });
+    expect(computeTimelineRange([makeRoom()], 'tue')).toEqual({ startMin: 540, endMin: 1080 });
+  });
+
+  it('computeTimelineRange: 조회 시각이 범위 밖이면 축에 포함한다', () => {
+    expect(computeTimelineRange([makeRoom()], 'mon', 1410)).toEqual({
+      startMin: 540,
+      endMin: 1440,
+    });
+    expect(computeTimelineRange([makeRoom()], 'mon', 430)).toEqual({ startMin: 420, endMin: 1080 });
+  });
+
+  it('buildTimelineBar: 지난 수업·다가오는 수업·곧 수업·빈 시간을 구분한다', () => {
+    const range = { startMin: 540, endMin: 1080 };
+    const sessions = makeRoom().schedules.mon;
+    expect(buildTimelineBar(sessions, range, 660)).toEqual([
+      { kind: 'LECTURE_PAST', startMin: 540, endMin: 615 },
+      { kind: 'LECTURE', startMin: 625, endMin: 705 },
+      { kind: 'LECTURE', startMin: 900, endMin: 975 },
+      { kind: 'FREE', startMin: 705, endMin: 900 },
+      { kind: 'FREE', startMin: 975, endMin: 1080 },
+    ]);
+    const soon = buildTimelineBar(sessions, range, 890, 900);
+    expect(soon.find((b) => b.startMin === 900)?.kind).toBe('LECTURE_SOON');
+    expect(soon.filter((b) => b.kind === 'FREE')).toEqual([
+      { kind: 'FREE', startMin: 890, endMin: 900 },
+      { kind: 'FREE', startMin: 975, endMin: 1080 },
+    ]);
+  });
+
+  it('buildTimelineBar: 수업 사이 짧은 쉬는 시간은 생략하되 지금 이어지는 틈은 남긴다', () => {
+    const base = makeRoom().schedules.mon[0];
+    const sessions = [
+      { ...base, startMin: 900, endMin: 975 },
+      { ...base, startMin: 990, endMin: 1065 },
+    ];
+    const range = { startMin: 540, endMin: 1080 };
+    expect(buildTimelineBar(sessions, range, 600).filter((b) => b.kind === 'FREE')).toEqual([
+      { kind: 'FREE', startMin: 600, endMin: 900 },
+    ]);
+    expect(buildTimelineBar(sessions, range, 980).filter((b) => b.kind === 'FREE')).toEqual([
+      { kind: 'FREE', startMin: 980, endMin: 990 },
+    ]);
+  });
+
+  it('buildTimelineBar: 수업이 없으면 조회 시각부터 끝까지 FREE 하나', () => {
+    expect(buildTimelineBar([], { startMin: 540, endMin: 1080 }, 600)).toEqual([
+      { kind: 'FREE', startMin: 600, endMin: 1080 },
+    ]);
+  });
+
+  it('getTimelineTicks: 양 끝과 3시간 간격 눈금', () => {
+    expect(getTimelineTicks({ startMin: 540, endMin: 1080 })).toEqual([540, 720, 900, 1080]);
+    expect(getTimelineTicks({ startMin: 540, endMin: 1320 })).toEqual([540, 720, 900, 1080, 1320]);
   });
 });

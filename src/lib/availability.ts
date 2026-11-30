@@ -197,7 +197,7 @@ export function mergeRoomsWithExternalEvents(
             : '세미나/학생회',
       courseCode: sch.id,
       level: 'undergrad',
-      rawTime: sch.scope === 'WEEKLY' ? '매주 정기' : sch.date ?? '',
+      rawTime: sch.scope === 'WEEKLY' ? '매주 정기' : (sch.date ?? ''),
       source: sch.category,
       organization: sch.organization,
       scheduleId: sch.id,
@@ -237,9 +237,7 @@ export function mergeRoomsWithExternalEvents(
 
   // Sort targetDay schedules for every room
   for (const room of roomMap.values()) {
-    room.schedules[targetDay].sort(
-      (a, b) => a.startMin - b.startMin || a.endMin - b.endMin,
-    );
+    room.schedules[targetDay].sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
   }
 
   const buildings = Array.from(buildingMap.values()).sort(
@@ -267,8 +265,7 @@ export function evaluateRoomAvailability(
   // Check if room is reported LOCKED at queryMin
   const activeLockReport =
     activeReports.find(
-      (r) =>
-        r.reportType === 'LOCKED' && r.startMin <= queryMin && queryMin < r.endMin,
+      (r) => r.reportType === 'LOCKED' && r.startMin <= queryMin && queryMin < r.endMin,
     ) ?? null;
 
   // Check if currently occupied
@@ -450,10 +447,7 @@ export function matchesRoomSearch(room: Classroom, rawQuery: string): boolean {
     room.floor < 0 ? `${room.shortName}지하` : '',
   ].map(normalizeSearchText);
 
-  const tokens = trimmed
-    .split(/\s+/)
-    .map(normalizeSearchText)
-    .filter(Boolean);
+  const tokens = trimmed.split(/\s+/).map(normalizeSearchText).filter(Boolean);
 
   if (tokens.length > 1) {
     const combined = candidates.join(' ');
@@ -461,4 +455,111 @@ export function matchesRoomSearch(room: Classroom, rawQuery: string): boolean {
   }
 
   return candidates.some((c) => c.includes(q));
+}
+
+export interface TimelineRange {
+  startMin: number;
+  endMin: number;
+}
+
+export type TimelineBarKind = 'LECTURE_PAST' | 'LECTURE' | 'LECTURE_SOON' | 'FREE';
+
+export interface TimelineBarBlock {
+  kind: TimelineBarKind;
+  startMin: number;
+  endMin: number;
+}
+
+export const TIMELINE_MIN_START = 9 * 60; // 09:00
+export const TIMELINE_MIN_END = 18 * 60; // 18:00
+/** 이보다 짧은 수업 사이 빈 틈은 막대에서 생략합니다. */
+export const TIMELINE_MIN_FREE_GAP = 20;
+
+/**
+ * 목록 하나(건물 그룹·즐겨찾기 등)에 속한 강의실들이 함께 쓸 타임라인 축 범위.
+ * 그날 가장 이른 시작 ~ 가장 늦은 종료를 정시로 맞추고, 최소 09~18시를 보장하며
+ * 조회 시각이 축 밖으로 나가지 않도록 포함합니다.
+ */
+export function computeTimelineRange(
+  rooms: readonly Classroom[],
+  day: DayKey,
+  queryMin?: number,
+): TimelineRange {
+  let start = TIMELINE_MIN_START;
+  let end = TIMELINE_MIN_END;
+  for (const room of rooms) {
+    for (const s of room.schedules[day] ?? []) {
+      if (s.startMin < start) start = s.startMin;
+      if (s.endMin > end) end = s.endMin;
+    }
+  }
+  if (queryMin !== undefined) {
+    if (queryMin < start) start = queryMin;
+    if (queryMin > end) end = queryMin;
+  }
+  start = Math.max(0, Math.floor(start / 60) * 60);
+  end = Math.min(1440, Math.ceil(end / 60) * 60);
+  return { startMin: start, endMin: end };
+}
+
+/**
+ * 강의실 한 줄의 타임라인 막대 블록. 지난 수업은 흐리게, 다가오는 수업은 회색,
+ * `soonStartMin`에 시작하는 수업은 '곧 수업'으로, 조회 시각 이후 빈 시간은 FREE로 표시합니다.
+ */
+export function buildTimelineBar(
+  sessions: readonly LectureSession[],
+  range: TimelineRange,
+  queryMin: number,
+  soonStartMin: number | null = null,
+): TimelineBarBlock[] {
+  const clip = (a: number, b: number): [number, number] | null => {
+    const s = Math.max(a, range.startMin);
+    const e = Math.min(b, range.endMin);
+    return e > s ? [s, e] : null;
+  };
+  const sorted = [...sessions].sort((a, b) => a.startMin - b.startMin || a.endMin - b.endMin);
+  const blocks: TimelineBarBlock[] = [];
+
+  for (const s of sorted) {
+    const c = clip(s.startMin, s.endMin);
+    if (!c) continue;
+    const kind: TimelineBarKind =
+      s.endMin <= queryMin
+        ? 'LECTURE_PAST'
+        : soonStartMin !== null && s.startMin === soonStartMin
+          ? 'LECTURE_SOON'
+          : 'LECTURE';
+    blocks.push({ kind, startMin: c[0], endMin: c[1] });
+  }
+
+  const firstFreeStart = Math.max(queryMin, range.startMin);
+  let cursor = firstFreeStart;
+  for (const s of sorted) {
+    if (s.endMin <= cursor) continue;
+    if (s.startMin > cursor) {
+      const c = clip(cursor, s.startMin);
+      // 수업 사이 쉬는 시간처럼 짧은 틈은 실제로 쓸 수 없으니 표시하지 않는다(지금 이어지는 틈은 예외).
+      if (c && (c[0] === firstFreeStart || c[1] - c[0] >= TIMELINE_MIN_FREE_GAP)) {
+        blocks.push({ kind: 'FREE', startMin: c[0], endMin: c[1] });
+      }
+    }
+    cursor = Math.max(cursor, s.endMin);
+  }
+  const tail = clip(cursor, range.endMin);
+  if (tail && (tail[0] === firstFreeStart || tail[1] - tail[0] >= TIMELINE_MIN_FREE_GAP)) {
+    blocks.push({ kind: 'FREE', startMin: tail[0], endMin: tail[1] });
+  }
+
+  return blocks;
+}
+
+/** 축 눈금: 양 끝 정시와 그 사이 3시간 간격(양 끝과 2시간 미만으로 붙는 눈금은 생략). */
+export function getTimelineTicks(range: TimelineRange): number[] {
+  const ticks = [range.startMin];
+  const firstMultiple = Math.ceil(range.startMin / 180) * 180;
+  for (let t = firstMultiple; t < range.endMin; t += 180) {
+    if (t - range.startMin >= 120 && range.endMin - t >= 120) ticks.push(t);
+  }
+  ticks.push(range.endMin);
+  return ticks;
 }
