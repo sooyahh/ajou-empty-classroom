@@ -81,6 +81,21 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
       'info-night-entry-19',
       'info-night-patrol-22',
     ]);
+
+    const at0030 = { ...BASE_CTX, queryMin: 30 };
+    expect(getCampusWideInfoPolicies(at0030).map((p) => p.id)).toEqual([
+      'info-night-entry-19',
+      'info-night-patrol-22',
+    ]);
+
+    const at0659 = { ...BASE_CTX, queryMin: 6 * 60 + 59 };
+    expect(getCampusWideInfoPolicies(at0659).map((p) => p.id)).toEqual([
+      'info-night-entry-19',
+      'info-night-patrol-22',
+    ]);
+
+    const at0700 = { ...BASE_CTX, queryMin: 7 * 60 };
+    expect(getCampusWideInfoPolicies(at0700)).toHaveLength(0);
   });
 
   it('returns building-level policies for building header without room-specific policies', () => {

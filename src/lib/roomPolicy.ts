@@ -56,6 +56,9 @@ export function isPolicyConditionActive(
         return false;
       }
       const endMin = condition.endMin ?? 1440;
+      if (endMin < condition.startMin) {
+        return ctx.queryMin >= condition.startMin || ctx.queryMin < endMin;
+      }
       return ctx.queryMin >= condition.startMin && ctx.queryMin < endMin;
     }
     case 'DATE_RANGE':
