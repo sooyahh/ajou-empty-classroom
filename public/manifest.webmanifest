@@ -1,9 +1,16 @@
 {
   "name": "아주 빈강의실 - 아주대학교 실시간 빈 강의실 찾기",
   "short_name": "아주 빈강의실",
+  "description": "아주대학교 빈 강의실을 지도와 시간표로 한눈에",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#003876",
-  "lang": "ko"
+  "background_color": "#FFFFFF",
+  "theme_color": "#0072CE",
+  "lang": "ko",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
 }

@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+    />
+    <style>
+      * { box-sizing: border-box; margin: 0; }
+      html, body { width: 1200px; height: 630px; overflow: hidden; }
+      body {
+        font-family: 'Pretendard Variable', Pretendard, 'Malgun Gothic', sans-serif;
+        background: #f2f4f6;
+        color: #191f28;
+        letter-spacing: -0.02em;
+        display: flex;
+        align-items: center;
+        padding: 0 72px;
+        gap: 56px;
+      }
+      .left { flex: 1; }
+      .logo { display: flex; align-items: center; gap: 20px; }
+      .logo img { width: 84px; height: 84px; }
+      .logo h1 { font-size: 64px; font-weight: 800; }
+      .tagline { margin-top: 28px; font-size: 34px; font-weight: 600; line-height: 1.4; color: #333d4b; }
+      .tagline b { color: #0a8f55; font-weight: 700; }
+      .url { margin-top: 40px; font-size: 22px; color: #8b95a1; font-weight: 500; }
+      .card {
+        width: 440px;
+        background: #fff;
+        border-radius: 28px;
+        padding: 26px 30px 10px;
+        box-shadow: 0 18px 48px rgba(25, 31, 40, 0.12);
+      }
+      .card-head { display: flex; justify-content: space-between; align-items: baseline; }
+      .card-head h2 { font-size: 26px; font-weight: 700; }
+      .card-head span { font-size: 18px; color: #6b7684; }
+      .card-head span b { color: #0a8f55; }
+      .row { padding: 18px 0 20px; border-top: 1px solid #f2f4f6; }
+      .row:first-of-type { margin-top: 14px; }
+      .top { display: flex; justify-content: space-between; align-items: center; }
+      .name { font-size: 22px; font-weight: 700; }
+      .status { margin-top: 3px; font-size: 17px; color: #6b7684; }
+      .right { font-size: 20px; font-weight: 700; }
+      .bar { position: relative; height: 8px; border-radius: 4px; background: #f2f4f6; margin-top: 12px; }
+      .seg { position: absolute; top: 0; height: 8px; border-radius: 3px; }
+      .now { position: absolute; top: -5px; width: 3px; height: 18px; border-radius: 2px; background: #191f28; left: 44%; }
+      .g { background: #0a8f55; } .o { background: #f08a24; } .p { background: #d1d6db; } .l { background: #b0b8c1; }
+    </style>
+  </head>
+  <body>
+    <div class="left">
+      <div class="logo">
+        <img src="../../public/icon.svg" alt="" />
+        <h1>아주 빈강의실</h1>
+      </div>
+      <p class="tagline">지금 <b>비어 있는 강의실</b>을<br />지도와 시간표로 한눈에</p>
+      <p class="url">ajou-empty-classroom.vercel.app</p>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>팔달관</h2><span>빈 곳 <b>17</b> / 31</span></div>
+      <div class="row">
+        <div class="top">
+          <div><div class="name">409호</div><div class="status"><b style="color:#0a8f55">비어 있음</b> · 16:30까지</div></div>
+          <div class="right">2시간 10분</div>
+        </div>
+        <div class="bar">
+          <div class="seg p" style="left:0;width:10%"></div><div class="seg p" style="left:12%;width:10%"></div>
+          <div class="seg g" style="left:44%;width:21%"></div><div class="seg l" style="left:65%;width:10%"></div>
+          <div class="seg g" style="left:77%;width:23%"></div><div class="now"></div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="top">
+          <div><div class="name">310호</div><div class="status"><b style="color:#c2570c">곧 수업</b> · 14:30 시작</div></div>
+          <div class="right" style="color:#c2570c">10분</div>
+        </div>
+        <div class="bar">
+          <div class="seg p" style="left:25%;width:10%"></div>
+          <div class="seg g" style="left:44%;width:2%"></div><div class="seg o" style="left:46%;width:11%"></div>
+          <div class="seg g" style="left:57%;width:43%"></div><div class="now"></div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="top">
+          <div><div class="name">512호</div><div class="status"><b style="color:#0a8f55">비어 있음</b> · 오늘 남은 수업 없음</div></div>
+          <div class="right" style="color:#0a8f55">오늘 계속</div>
+        </div>
+        <div class="bar">
+          <div class="seg p" style="left:12%;width:10%"></div><div class="seg p" style="left:24%;width:10%"></div>
+          <div class="seg g" style="left:44%;width:56%"></div><div class="now"></div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
