@@ -327,7 +327,7 @@ export function ScheduleRegisterModal({
                 type="text"
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
-                placeholder="예: 수학과 소학회 MiC"
+                placeholder="예: 금융공학과 소학회 FEPSI"
                 maxLength={40}
                 className="h-10 w-full rounded-[10px] bg-grey-100 px-3 text-[13px] text-grey-900 placeholder:text-grey-500 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
               />
