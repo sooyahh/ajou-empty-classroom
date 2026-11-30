@@ -86,7 +86,7 @@ export function FilterPanel({
       </div>
 
       {/* 층 선택 칩 */}
-      {availableFloors.length > 1 && (
+      {buildingActive && availableFloors.length > 1 && (
         <div
           className={`relative inline-flex shrink-0 items-center gap-1 ${CHIP_BASE} ${
             floorActive ? CHIP_ON : CHIP_OFF

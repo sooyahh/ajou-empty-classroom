@@ -52,6 +52,7 @@ import {
 } from './lib/communityStore';
 import { HeaderTimeBar, TimeSelector } from './components/HeaderTimeBar';
 import { BuildingRatioSummary, RatioRing } from './components/RatioRing';
+import { FloorChips, collectFloors } from './components/FloorChips';
 import { SearchBar } from './components/SearchBar';
 import { FavoritesSection } from './components/FavoritesSection';
 import { FilterPanel, type MinFreeFilter } from './components/FilterPanel';
@@ -117,6 +118,8 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBuilding, setSelectedBuilding] = useState<string>('all');
   const [selectedFloor, setSelectedFloor] = useState<number | 'all'>('all');
+  // 전체 캠퍼스 목록에서 건물 그룹마다 따로 고르는 층
+  const [groupFloors, setGroupFloors] = useState<Record<string, number | 'all'>>({});
   const [minFree, setMinFree] = useState<MinFreeFilter>('all');
   const [excludeSpecial, setExcludeSpecial] = useState(false);
   const [excludeRestricted, setExcludeRestricted] = useState(false);
@@ -384,9 +387,10 @@ export default function App() {
   }, [evaluatedRooms, minFree, excludeSpecial, excludeRestricted]);
 
   const availableFloors = useMemo(() => {
+    if (selectedBuilding === 'all') return [];
     const map = new Map<number, string>();
     for (const { room: r, policySummary } of evaluatedRooms) {
-      if (selectedBuilding === 'all' || r.buildingCode === selectedBuilding) {
+      if (r.buildingCode === selectedBuilding) {
         if (excludeSpecial && r.isSpecialRoom) continue;
         if (excludeRestricted && policySummary.hasRestricted) continue;
         map.set(r.floor, r.floorLabel);
@@ -486,23 +490,28 @@ export default function App() {
     const groups = mergedCampus.buildings
       .filter((b) => byCode.has(b.code))
       .map((b) => {
-        const items = byCode.get(b.code)!;
+        const allItems = byCode.get(b.code)!;
+        const floors = collectFloors(allItems.map((i) => i.room));
+        const floor = groupFloors[b.code] ?? 'all';
+        const items = floor === 'all' ? allItems : allItems.filter((i) => i.room.floor === floor);
         const available = items.filter(
           (i) => i.availability.status === 'EMPTY' || i.availability.status === 'SOON_OCCUPIED',
         );
         const visible = isFocusedView ? items : available.slice(0, GROUP_PREVIEW_COUNT);
         return {
           building: b,
+          floors,
+          floor,
           visible,
           timeline: makeListTimeline(visible.map((i) => i.room)),
           hiddenCount: isFocusedView ? 0 : items.length - visible.length,
           stats: buildingStats[b.code] ?? { empty: 0, total: b.roomCount },
         };
       })
-      .filter((g) => g.visible.length > 0);
+      .filter((g) => g.visible.length > 0 || g.floor !== 'all');
     if (!isFocusedView) groups.sort((a, b) => b.stats.empty - a.stats.empty);
     return groups;
-  }, [mergedCampus, filteredRooms, isFocusedView, buildingStats, makeListTimeline]);
+  }, [mergedCampus, filteredRooms, isFocusedView, buildingStats, makeListTimeline, groupFloors]);
 
   if (loading) {
     return (
@@ -542,36 +551,6 @@ export default function App() {
         total: activeBuildingMeta.roomCount,
       })
     : null;
-
-  const floorChips = availableFloors.length > 1 && (
-    <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-      <button
-        type="button"
-        onClick={() => setSelectedFloor('all')}
-        className={`h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
-          selectedFloor === 'all'
-            ? 'bg-grey-900 text-white'
-            : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
-        }`}
-      >
-        전체 층
-      </button>
-      {availableFloors.map((f) => (
-        <button
-          key={f.floor}
-          type="button"
-          onClick={() => setSelectedFloor(f.floor)}
-          className={`h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
-            selectedFloor === f.floor
-              ? 'bg-grey-900 text-white'
-              : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
-          }`}
-        >
-          {f.label}
-        </button>
-      ))}
-    </div>
-  );
 
   const timeSelectorProps = {
     isLive,
@@ -698,12 +677,6 @@ export default function App() {
             />
           </div>
 
-          {!activeBuildingMeta && floorChips && (
-            <div className="hidden border-t border-grey-100 px-5 pt-3 pb-3 lg:block">
-              {floorChips}
-            </div>
-          )}
-
           {/* Desktop Selected Building Header + Floor Chips */}
           {activeBuildingMeta && activeBuildingStats && (
             <div className="hidden border-t border-grey-100 px-5 pt-3.5 pb-3 lg:block">
@@ -734,7 +707,12 @@ export default function App() {
                 />
               </div>
 
-              {floorChips && <div className="mt-3">{floorChips}</div>}
+              <FloorChips
+                floors={availableFloors}
+                selected={selectedFloor}
+                onSelect={setSelectedFloor}
+                className="mt-3"
+              />
             </div>
           )}
         </div>
@@ -900,6 +878,17 @@ export default function App() {
                     showPercent
                   />
                 </div>
+                <FloorChips
+                  floors={g.floors}
+                  selected={g.floor}
+                  onSelect={(f) => setGroupFloors((prev) => ({ ...prev, [g.building.code]: f }))}
+                  className="px-5 pb-1"
+                />
+                {g.visible.length === 0 && (
+                  <p className="px-5 py-4 text-[14px] text-grey-500">
+                    이 층에는 지금 빈 강의실이 없어요.
+                  </p>
+                )}
                 <div>
                   {g.visible.map(({ room, availability, policySummary }) => (
                     <RoomRow
