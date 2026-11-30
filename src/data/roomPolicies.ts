@@ -1,8 +1,7 @@
 import type { RoomAccessPolicy } from '../types/timetable';
 
 /**
- * 아주대학교 공간별 이용 제한(RESTRICTED) 및 야간 안내(INFO) 정책 목록.
- * CAUTION(배려·양보 권고) 정책은 추후 정확한 현장 정보 확인 후 추가 예정.
+ * 아주대학교 공간별 이용 제한(RESTRICTED), 주의 안내(CAUTION), 야간 안내(INFO) 정책 목록.
  */
 export const ROOM_ACCESS_POLICIES: RoomAccessPolicy[] = [
   // --- 이용 제한 (RESTRICTED) ---
@@ -57,6 +56,58 @@ export const ROOM_ACCESS_POLICIES: RoomAccessPolicy[] = [
     title: '특수 목적 건물',
     description:
       '학군단·실험동·체육관 등 특수 목적 건물로 일반 자습 목적의 출입이 제한돼요.',
+  },
+  {
+    id: 'restricted-auditoriums',
+    level: 'RESTRICTED',
+    scope: { roomIds: ['yeonam-101', 'yulgok-150', 'dasan-B121'] },
+    condition: { type: 'ALWAYS' },
+    shortBadge: '대강당',
+    title: '대강당 (행사·대규모 강의 전용)',
+    description:
+      '교내 행사와 대규모 강의를 위한 대강당으로 일반 자습 목적의 상시 출입이 제한돼요.',
+  },
+  {
+    id: 'restricted-shinhak-b103',
+    level: 'RESTRICTED',
+    scope: { roomIds: ['shinhak-B103'] },
+    condition: { type: 'ALWAYS' },
+    shortBadge: '연습실',
+    title: '무용·체육 연습 공간',
+    description:
+      '실기 수업과 동아리 연습에 사용되는 특수 공간으로 일반 자습용 강의실이 아니에요.',
+  },
+
+  // --- 주의 안내 (CAUTION: 전공·프로젝트 전용 공간) ---
+  {
+    id: 'caution-arch-studios',
+    level: 'CAUTION',
+    scope: {
+      roomIds: [
+        'sanhak-308',
+        'sanhak-332',
+        'sanhak-333-1',
+        'sanhak-333-2',
+        'sanhak-335',
+        'sanhak-336',
+      ],
+    },
+    condition: { type: 'ALWAYS' },
+    shortBadge: '설계실',
+    title: '건축학과 설계 스튜디오·전용 공간',
+    description:
+      '건축학과 설계·모형 작업이 상시 진행되는 공간으로 일반 강의실과 구분해 이용해 주세요.',
+    targetGroup: '건축학과 소속',
+  },
+  {
+    id: 'caution-project-rooms',
+    level: 'CAUTION',
+    scope: { roomIds: ['sanhak-623', 'paldal-317'] },
+    condition: { type: 'ALWAYS' },
+    shortBadge: '프로젝트실',
+    title: '캡스톤·프로젝트 전용 공간',
+    description:
+      '팀 프로젝트·연구 장비가 배치된 학과 전용 공간일 수 있어 방문 전 이용 가능 여부를 확인해 주세요.',
   },
 
   // --- 야간 참고 안내 (INFO: 방을 잠금 처리하거나 필터에서 제외하지 않음) ---
