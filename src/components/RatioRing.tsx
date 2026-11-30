@@ -80,7 +80,7 @@ export function RatioRing({
       </svg>
       {showPercent && (
         <span
-          className={`absolute text-[13px] font-extrabold tracking-tight ${
+          className={`absolute font-extrabold tracking-tight ${percent >= 100 ? 'text-[11px]' : 'text-[13px]'} ${
             inverted ? 'text-on-color' : TONE_TEXT[tone]
           }`}
         >

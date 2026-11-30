@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import type { DayKey, LectureSession } from '../types/timetable';
 import {
   buildTimelineBar,
-  formatMinutes,
   getTimelineTicks,
   type TimelineBarKind,
   type TimelineRange,
@@ -47,32 +46,32 @@ export function TimelineBar({
   const showNow = queryMin >= range.startMin && queryMin <= range.endMin;
 
   return (
-    <div className="relative mt-2 h-1.5 rounded-full bg-grey-100" aria-hidden="true">
-      {blocks.map((b) => (
-        <div
-          key={`${b.kind}-${b.startMin}`}
-          className={`absolute inset-y-0 rounded-[2px] ${BLOCK_CLASS[b.kind]}`}
-          style={{ left: pct(b.startMin, range), width: span(b.startMin, b.endMin, range) }}
-        />
-      ))}
-      {showNow && (
-        <div
-          className="absolute -top-1 h-3.5 w-0.5 -translate-x-1/2 rounded-full bg-grey-900"
-          style={{ left: pct(queryMin, range) }}
-        />
-      )}
+    <div className="mt-2" aria-hidden="true">
+      <div className="relative h-1.5 rounded-full bg-grey-100">
+        {blocks.map((b) => (
+          <div
+            key={`${b.kind}-${b.startMin}`}
+            className={`absolute inset-y-0 rounded-[2px] ${BLOCK_CLASS[b.kind]}`}
+            style={{ left: pct(b.startMin, range), width: span(b.startMin, b.endMin, range) }}
+          />
+        ))}
+        {showNow && (
+          <div
+            className="absolute -top-1 h-3.5 w-0.5 -translate-x-1/2 rounded-full bg-grey-900"
+            style={{ left: pct(queryMin, range) }}
+          />
+        )}
+      </div>
+      <TimelineTicks range={range} />
     </div>
   );
 }
 
-export function TimelineAxis({ timeline }: { timeline: ListTimeline }) {
-  const { range } = timeline;
+/** 막대 바로 아래 시간 눈금 (양 끝 정시 + 3시간 간격) */
+function TimelineTicks({ range }: { range: TimelineRange }) {
   const ticks = getTimelineTicks(range);
   return (
-    <div
-      className="relative mx-5 h-4 text-[11px] text-grey-400"
-      aria-label={`시간 축 ${formatMinutes(range.startMin)}~${formatMinutes(range.endMin)}`}
-    >
+    <div className="relative mt-1 h-3.5 text-[10.5px] leading-none text-grey-400">
       {ticks.map((t, i) => (
         <span
           key={t}

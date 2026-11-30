@@ -57,7 +57,7 @@ import { FavoritesSection } from './components/FavoritesSection';
 import { FilterPanel, type MinFreeFilter } from './components/FilterPanel';
 import { CampusMapStage } from './components/CampusMapStage';
 import { RoomRow } from './components/RoomRow';
-import { TimelineAxis, type ListTimeline } from './components/RoomTimeline';
+import type { ListTimeline } from './components/RoomTimeline';
 import { RoomDetailModal } from './components/RoomDetailModal';
 import { IrregularEventsDrawer } from './components/IrregularEventsDrawer';
 import { ScheduleRegisterModal } from './components/ScheduleRegisterModal';
@@ -384,10 +384,9 @@ export default function App() {
   }, [evaluatedRooms, minFree, excludeSpecial, excludeRestricted]);
 
   const availableFloors = useMemo(() => {
-    if (selectedBuilding === 'all') return [];
     const map = new Map<number, string>();
     for (const { room: r, policySummary } of evaluatedRooms) {
-      if (r.buildingCode === selectedBuilding) {
+      if (selectedBuilding === 'all' || r.buildingCode === selectedBuilding) {
         if (excludeSpecial && r.isSpecialRoom) continue;
         if (excludeRestricted && policySummary.hasRestricted) continue;
         map.set(r.floor, r.floorLabel);
@@ -544,6 +543,36 @@ export default function App() {
       })
     : null;
 
+  const floorChips = availableFloors.length > 1 && (
+    <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+      <button
+        type="button"
+        onClick={() => setSelectedFloor('all')}
+        className={`h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
+          selectedFloor === 'all'
+            ? 'bg-grey-900 text-white'
+            : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
+        }`}
+      >
+        전체 층
+      </button>
+      {availableFloors.map((f) => (
+        <button
+          key={f.floor}
+          type="button"
+          onClick={() => setSelectedFloor(f.floor)}
+          className={`h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
+            selectedFloor === f.floor
+              ? 'bg-grey-900 text-white'
+              : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
+          }`}
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+
   const timeSelectorProps = {
     isLive,
     selectedDate: activeDateYmd,
@@ -669,6 +698,12 @@ export default function App() {
             />
           </div>
 
+          {!activeBuildingMeta && floorChips && (
+            <div className="hidden border-t border-grey-100 px-5 pt-3 pb-3 lg:block">
+              {floorChips}
+            </div>
+          )}
+
           {/* Desktop Selected Building Header + Floor Chips */}
           {activeBuildingMeta && activeBuildingStats && (
             <div className="hidden border-t border-grey-100 px-5 pt-3.5 pb-3 lg:block">
@@ -699,35 +734,7 @@ export default function App() {
                 />
               </div>
 
-              {availableFloors.length > 1 && (
-                <div className="mt-3 flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedFloor('all')}
-                    className={`h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
-                      selectedFloor === 'all'
-                        ? 'bg-grey-900 text-white'
-                        : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
-                    }`}
-                  >
-                    전체 층
-                  </button>
-                  {availableFloors.map((f) => (
-                    <button
-                      key={f.floor}
-                      type="button"
-                      onClick={() => setSelectedFloor(f.floor)}
-                      className={`h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
-                        selectedFloor === f.floor
-                          ? 'bg-grey-900 text-white'
-                          : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
-                      }`}
-                    >
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {floorChips && <div className="mt-3">{floorChips}</div>}
             </div>
           )}
         </div>
@@ -856,7 +863,6 @@ export default function App() {
                 </div>
               )}
               <div className="lg:pt-3">
-                {filteredRoomsTimeline && <TimelineAxis timeline={filteredRoomsTimeline} />}
                 {filteredRooms.map(({ room, availability, policySummary }) => (
                   <RoomRow
                     key={room.id}
@@ -894,7 +900,6 @@ export default function App() {
                     showPercent
                   />
                 </div>
-                <TimelineAxis timeline={g.timeline} />
                 <div>
                   {g.visible.map(({ room, availability, policySummary }) => (
                     <RoomRow
