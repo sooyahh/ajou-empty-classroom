@@ -1,14 +1,5 @@
 import { useEffect, useState } from 'react';
-import {
-  ArrowUpRight,
-  Calendar,
-  ExternalLink,
-  Hand,
-  Lock,
-  Plus,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { ArrowUpRight, Calendar, ExternalLink, Hand, Lock, Plus, Trash2, X } from 'lucide-react';
 import {
   DAY_LABELS,
   type CommunitySchedule,
@@ -61,7 +52,7 @@ export function IrregularEventsDrawer({
 
   return (
     <div
-      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-grey-900/35 backdrop-blur-[2px] sm:items-stretch sm:justify-end"
+      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-scrim/35 backdrop-blur-[2px] sm:items-stretch sm:justify-end"
       onClick={onClose}
     >
       <div
@@ -237,7 +228,7 @@ export function IrregularEventsDrawer({
                     onClose();
                     onOpenRegisterModal();
                   }}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-brand-hover"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-[12px] font-semibold text-on-color hover:bg-brand-hover"
                 >
                   <Plus className="h-3.5 w-3.5" strokeWidth={1.75} /> 등록
                 </button>

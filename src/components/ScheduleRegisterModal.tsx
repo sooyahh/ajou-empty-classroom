@@ -122,7 +122,7 @@ export function ScheduleRegisterModal({
 
   return (
     <div
-      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-grey-900/35 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-scrim/35 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -356,7 +356,7 @@ export function ScheduleRegisterModal({
           <button
             type="submit"
             disabled={saving}
-            className="w-full rounded-[12px] bg-brand py-3 text-[15px] font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-60"
+            className="w-full rounded-[12px] bg-brand py-3 text-[15px] font-semibold text-on-color transition-colors hover:bg-brand-hover disabled:opacity-60"
           >
             {saving ? '등록 중...' : '일정 등록하기'}
           </button>

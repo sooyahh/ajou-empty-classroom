@@ -135,7 +135,7 @@ export function CampusMapStage({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onClick={handleStageBackgroundClick}
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-[#EDE6D8] select-none ${
+      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-map-bg select-none ${
         zoom > 1.02 ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
       }`}
     >
@@ -158,7 +158,7 @@ export function CampusMapStage({
               'linear-gradient(to bottom, transparent 0%, black 2.5%, black 97.5%, transparent 100%), linear-gradient(to right, transparent 0%, black 2.5%, black 97.5%, transparent 100%)',
             maskComposite: 'intersect',
           }}
-          className="pointer-events-none block h-full w-full object-contain select-none"
+          className="map-image pointer-events-none block h-full w-full object-contain select-none"
         />
 
         {/* Non-interactive Campus Orientation Landmarks (Desktop / Tablet) */}
@@ -170,7 +170,7 @@ export function CampusMapStage({
               top: `${lm.y}%`,
               transform: `translate(-50%, -50%) scale(${pinCounterScale})`,
             }}
-            className="pointer-events-none absolute z-10 hidden rounded-full bg-[#2B302C]/55 px-2 py-0.5 text-[10px] font-medium tracking-tight whitespace-nowrap text-white/95 backdrop-blur-[2px] sm:block"
+            className="pointer-events-none absolute z-10 hidden rounded-full bg-[#2B302C]/55 px-2 py-0.5 text-[10px] font-medium tracking-tight whitespace-nowrap text-on-color/95 backdrop-blur-[2px] sm:block"
           >
             {lm.label}
           </div>
@@ -203,7 +203,7 @@ export function CampusMapStage({
               <span
                 className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap sm:gap-1 sm:px-2.5 sm:py-1 sm:text-[12px] ${
                   isSelected
-                    ? 'bg-brand text-white shadow-[0_8px_22px_rgba(0,114,206,0.42)] ring-2 ring-white'
+                    ? 'bg-brand text-on-color shadow-[0_8px_22px_rgba(0,114,206,0.42)] ring-2 ring-on-color'
                     : 'bg-white/96 text-grey-900 shadow-[0_3px_10px_rgba(25,31,40,0.18)] ring-1 ring-black/10 group-hover:bg-white'
                 }`}
               >
@@ -215,7 +215,7 @@ export function CampusMapStage({
                 )}
                 <span className="sm:hidden">{isSelected ? node.shortLabel : node.mobileLabel}</span>
                 <span className="hidden sm:inline">{node.shortLabel}</span>
-                <span className={`font-bold ${isSelected ? 'text-white' : TONE_TEXT[tone]}`}>
+                <span className={`font-bold ${isSelected ? 'text-on-color' : TONE_TEXT[tone]}`}>
                   {stats.empty}
                 </span>
               </span>
