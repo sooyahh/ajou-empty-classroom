@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ChevronRight,
   Loader2,
-  Moon,
   ShieldAlert,
 } from 'lucide-react';
 import type {
@@ -727,8 +726,15 @@ export default function App() {
 
           {campusInfoPolicies.length > 0 && !activeBuildingMeta && (
             <div className="px-5 pt-3">
-              <div className="flex items-start gap-2.5 rounded-[14px] bg-grey-50 px-4 py-3 text-[13px] leading-relaxed text-grey-700">
-                <Moon className="mt-0.5 h-4 w-4 shrink-0 text-grey-500" strokeWidth={1.75} />
+              <div className="flex items-start gap-3 rounded-[14px] bg-grey-50 py-3 pr-4 pl-3 text-[13px] leading-relaxed text-grey-700">
+                <img
+                  src={`${import.meta.env.BASE_URL}illustrations/night-closed.webp`}
+                  alt=""
+                  width={240}
+                  height={240}
+                  className="h-[72px] w-[72px] shrink-0 select-none"
+                  draggable={false}
+                />
                 <div className="min-w-0 space-y-1">
                   {campusInfoPolicies.map((pol) => (
                     <p key={pol.id}>
