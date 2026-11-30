@@ -8,6 +8,7 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 TIMETABLE_PATH = PROJECT_ROOT / "public" / "data" / "ajou-timetable.json"
+COURSES_PATH = PROJECT_ROOT / "public" / "data" / "ajou-courses.json"
 EVENTS_PATH = PROJECT_ROOT / "public" / "data" / "ajou-events.json"
 
 
@@ -68,8 +69,49 @@ def verify_events(path: Path) -> list[str]:
     return errors
 
 
+def verify_courses(path: Path) -> list[str]:
+    errors: list[str] = []
+    if not path.exists():
+        return [f"Missing courses catalog file: {path}"]
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    courses = data.get("courses", [])
+    if len(courses) < 100:
+        errors.append(f"Suspiciously low course section count: {len(courses)}")
+
+    seen_ids: set[str] = set()
+    slot_count = 0
+    for c in courses:
+        cid = c.get("id", "")
+        if not cid or cid in seen_ids:
+            errors.append(f"Duplicate or empty course section id: {cid!r}")
+        seen_ids.add(cid)
+
+        slots = c.get("slots", [])
+        if not slots:
+            errors.append(f"Course section {cid} has no schedule slots")
+        for s in slots:
+            slot_count += 1
+            start_min = s.get("startMin", -1)
+            end_min = s.get("endMin", -1)
+            if not (0 <= start_min < end_min <= 1440):
+                errors.append(
+                    f"Invalid slot time in section {cid} ({s.get('day')}): {start_min}~{end_min}"
+                )
+
+    print(
+        f"[Courses] semester={data.get('semesterLabel')} | "
+        f"sections={len(courses)} | slots={slot_count}"
+    )
+    return errors
+
+
 def main() -> int:
-    errors = verify_timetable(TIMETABLE_PATH) + verify_events(EVENTS_PATH)
+    errors = (
+        verify_timetable(TIMETABLE_PATH)
+        + verify_courses(COURSES_PATH)
+        + verify_events(EVENTS_PATH)
+    )
     if errors:
         print("\nValidation FAILED:", file=sys.stderr)
         for err in errors[:20]:

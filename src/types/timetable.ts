@@ -202,3 +202,91 @@ export interface RoomPolicySummary {
   primaryBadge: string | null;
   extraBadgeCount: number;
 }
+
+export interface CourseSlot {
+  day: DayKey;
+  startMin: number;
+  endMin: number;
+  rawTime: string;
+  roomId?: string;
+  buildingCode?: string;
+  buildingName?: string;
+  roomShortCode?: string;
+  roomDisplayName?: string;
+}
+
+export interface CourseSection {
+  id: string;
+  tlsnNo: string;
+  courseCode: string;
+  classNo: string;
+  title: string;
+  professor: string;
+  department: string;
+  departments?: string[];
+  credits?: number;
+  level: 'undergrad' | 'grad';
+  rawSchedule: string;
+  slots: CourseSlot[];
+}
+
+export interface CoursesDataset {
+  semesterLabel: string;
+  year: string;
+  semesterCode: string;
+  updatedAt: string;
+  totalSections: number;
+  courses: CourseSection[];
+}
+
+export interface CustomTimeBlock {
+  id: string;
+  title: string;
+  day: DayKey;
+  startMin: number;
+  endMin: number;
+  buildingCode?: string;
+  locationLabel?: string;
+}
+
+export interface MyTimetableState {
+  semesterCode: string;
+  courses: CourseSection[];
+  customBlocks: CustomTimeBlock[];
+}
+
+export interface ScheduleBlockItem {
+  key: string;
+  sourceId: string;
+  kind: 'COURSE' | 'CUSTOM';
+  day: DayKey;
+  startMin: number;
+  endMin: number;
+  title: string;
+  subtitle: string;
+  buildingCode?: string;
+  buildingName?: string;
+  roomShortCode?: string;
+  colorIndex: number;
+}
+
+export type FreeGapKind = 'BETWEEN_CLASSES' | 'BEFORE_FIRST' | 'AFTER_LAST' | 'CUSTOM';
+
+export interface GapAnchorClass {
+  title: string;
+  timeMin: number;
+  buildingCode?: string;
+  buildingName?: string;
+  roomShortCode?: string;
+}
+
+export interface MyFreeGap {
+  id: string;
+  kind: FreeGapKind;
+  day: DayKey;
+  startMin: number;
+  endMin: number;
+  durationMin: number;
+  prevClass: GapAnchorClass | null;
+  nextClass: GapAnchorClass | null;
+}

@@ -49,13 +49,13 @@ jobs:
 
       - name: Commit and push if timetable changed
         run: |
-          if git diff --quiet public/data/ajou-timetable.json; then
-            echo "No changes in ajou-timetable.json"
+          if git diff --quiet public/data/ajou-timetable.json public/data/ajou-courses.json; then
+            echo "No changes in ajou-timetable.json or ajou-courses.json"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/data/ajou-timetable.json
+          git add public/data/ajou-timetable.json public/data/ajou-courses.json
           git commit -m "chore(data): sync Ajou timetable"
           git pull --rebase
           git push

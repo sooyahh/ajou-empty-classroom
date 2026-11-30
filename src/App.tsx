@@ -3,16 +3,29 @@ import { AlertCircle, AlertTriangle, ArrowLeft, ChevronRight, ShieldAlert } from
 import type {
   Classroom,
   CommunitySchedule,
+  CourseSection,
+  CoursesDataset,
+  CustomTimeBlock,
   DayKey,
   ExamPeriod,
   LiveReport,
   LiveReportType,
+  MyFreeGap,
+  MyTimetableState,
   NoticeEvent,
   NoticeEventsDataset,
   RoomAvailability,
   RoomPolicySummary,
   TimetableDataset,
 } from './types/timetable';
+import {
+  computeDayFreeGaps,
+  createEmptyMyTimetable,
+  loadMyTimetable,
+  rankRoomsForGap,
+  saveMyTimetable,
+  syncMyTimetableWithCatalog,
+} from './lib/myTimetable';
 import {
   evaluateRoomAvailability,
   findActiveExamPeriod,
@@ -27,6 +40,7 @@ import {
 } from './lib/availability';
 import {
   evaluateRoomPolicies,
+  getBuildingBadgePolicy,
   getBuildingScopePolicies,
   getCampusWideInfoPolicies,
   type PolicyEvalContext,
@@ -55,6 +69,9 @@ import { RoomDetailModal } from './components/RoomDetailModal';
 import { IrregularEventsDrawer } from './components/IrregularEventsDrawer';
 import { ScheduleRegisterModal } from './components/ScheduleRegisterModal';
 import { ExamPeriodBanner } from './components/ExamPeriodBanner';
+import { MyTimetableStrip } from './components/MyTimetableStrip';
+import { MyTimetableModal } from './components/MyTimetableModal';
+import { GapRecommendationPanel } from './components/GapRecommendationPanel';
 
 const FAVORITES_STORAGE_KEY = 'ajou_empty_favorites_v1';
 const GROUP_PREVIEW_COUNT = 5;
@@ -116,8 +133,12 @@ export default function App() {
   const [excludeSpecial, setExcludeSpecial] = useState(false);
   const [excludeRestricted, setExcludeRestricted] = useState(false);
 
-  // Favorites & Modals
+  // Favorites, My Timetable & Modals
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavorites());
+  const [myTimetable, setMyTimetable] = useState<MyTimetableState>(() => loadMyTimetable());
+  const [showMyTimetableModal, setShowMyTimetableModal] = useState(false);
+  const [activeGap, setActiveGap] = useState<MyFreeGap | null>(null);
+  const [gapUseNowStart, setGapUseNowStart] = useState(true);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [showEventsDrawer, setShowEventsDrawer] = useState(false);
   const [registerModalRoom, setRegisterModalRoom] = useState<Classroom | null | undefined>(
@@ -184,6 +205,11 @@ export default function App() {
     }
   }, [favoriteIds]);
 
+  // Persist my timetable
+  useEffect(() => {
+    saveMyTimetable(myTimetable);
+  }, [myTimetable]);
+
   const activeDateYmd: string = isLive ? formatDateYmd(nowDate) : customDateYmd;
   const activeDay: DayKey = isLive ? getDayKeyFromDate(nowDate) : getDayKeyFromYmd(customDateYmd);
   const activeMin: number = isLive ? getMinutesFromDate(nowDate) : customMin;
@@ -230,11 +256,6 @@ export default function App() {
     setCustomDateYmd(formatDateYmd(fresh));
     setCustomMin(getMinutesFromDate(fresh));
     setIsLive(true);
-  };
-
-  const handleSelectBuilding = (code: string) => {
-    setSelectedBuilding(code);
-    setSelectedFloor('all');
   };
 
   const toggleFavorite = (roomId: string) => {
@@ -359,24 +380,190 @@ export default function App() {
     setSelectedRoomId(roomId);
   };
 
+  const handleAddCourse = useCallback(
+    (course: CourseSection) => {
+      setMyTimetable((prev) => {
+        if (prev.courses.some((c) => c.id === course.id)) return prev;
+        return {
+          ...prev,
+          semesterCode: dataset?.semesterCode ?? prev.semesterCode,
+          courses: [...prev.courses, course],
+        };
+      });
+    },
+    [dataset?.semesterCode],
+  );
+
+  const handleRemoveCourse = useCallback((courseId: string) => {
+    setMyTimetable((prev) => ({
+      ...prev,
+      courses: prev.courses.filter((c) => c.id !== courseId),
+    }));
+  }, []);
+
+  const handleAddCustomBlock = useCallback(
+    (block: CustomTimeBlock) => {
+      setMyTimetable((prev) => ({
+        ...prev,
+        semesterCode: dataset?.semesterCode ?? prev.semesterCode,
+        customBlocks: [...prev.customBlocks, block],
+      }));
+    },
+    [dataset?.semesterCode],
+  );
+
+  const handleRemoveCustomBlock = useCallback((blockId: string) => {
+    setMyTimetable((prev) => ({
+      ...prev,
+      customBlocks: prev.customBlocks.filter((b) => b.id !== blockId),
+    }));
+  }, []);
+
+  const handleClearMyTimetable = useCallback(() => {
+    setMyTimetable(createEmptyMyTimetable(dataset?.semesterCode ?? ''));
+    setActiveGap(null);
+  }, [dataset?.semesterCode]);
+
+  const handleApplyImportedTimetable = useCallback(
+    (courses: CourseSection[], customBlocks: CustomTimeBlock[], mode: 'replace' | 'merge') => {
+      setMyTimetable((prev) => {
+        const semesterCode = dataset?.semesterCode ?? prev.semesterCode;
+        if (mode === 'replace') {
+          return { semesterCode, courses, customBlocks };
+        }
+        const existingCourseIds = new Set(prev.courses.map((c) => c.id));
+        const nextCourses = [
+          ...prev.courses,
+          ...courses.filter((c) => !existingCourseIds.has(c.id)),
+        ];
+        const existingCustomKeys = new Set(
+          prev.customBlocks.map((b) => `${b.day}-${b.startMin}-${b.endMin}-${b.title}`),
+        );
+        const nextCustom = [
+          ...prev.customBlocks,
+          ...customBlocks.filter(
+            (b) => !existingCustomKeys.has(`${b.day}-${b.startMin}-${b.endMin}-${b.title}`),
+          ),
+        ];
+        return { semesterCode, courses: nextCourses, customBlocks: nextCustom };
+      });
+      if (mode === 'replace') {
+        setActiveGap(null);
+      }
+    },
+    [dataset?.semesterCode],
+  );
+
+  const handleSyncCatalog = useCallback((catalog: CoursesDataset) => {
+    setMyTimetable((prev) => syncMyTimetableWithCatalog(prev, catalog));
+  }, []);
+
+  const handleSelectGap = useCallback(
+    (gap: MyFreeGap) => {
+      const todayYmd = formatDateYmd(nowDate);
+      const nowMin = getMinutesFromDate(nowDate);
+      const targetYmd = getDateForDayInSameWeek(activeDateYmd, gap.day);
+      const isOngoingToday =
+        targetYmd === todayYmd && gap.startMin < nowMin && nowMin < gap.endMin - 15;
+
+      setActiveGap(gap);
+      setGapUseNowStart(isOngoingToday);
+      setIsLive(false);
+      setCustomDateYmd(targetYmd);
+      setCustomMin(isOngoingToday ? nowMin : gap.startMin);
+      setSelectedBuilding('all');
+      setSelectedFloor('all');
+      setSearchQuery('');
+      setExcludeSpecial(true);
+      setExcludeRestricted(true);
+    },
+    [activeDateYmd, nowDate],
+  );
+
+  const handleToggleGapNowStart = useCallback(
+    (useNow: boolean) => {
+      if (!activeGap) return;
+      setGapUseNowStart(useNow);
+      const nextStart = useNow ? getMinutesFromDate(nowDate) : activeGap.startMin;
+      setIsLive(false);
+      setCustomMin(nextStart);
+    },
+    [activeGap, nowDate],
+  );
+
+  const activeDayGaps = useMemo(
+    () => computeDayFreeGaps(myTimetable, activeDay),
+    [myTimetable, activeDay],
+  );
+
+  const canToggleGapNowStart = useMemo(() => {
+    if (!activeGap) return false;
+    const todayYmd = formatDateYmd(nowDate);
+    const nowMin = getMinutesFromDate(nowDate);
+    return (
+      activeDateYmd === todayYmd && activeGap.startMin < nowMin && nowMin < activeGap.endMin - 15
+    );
+  }, [activeGap, activeDateYmd, nowDate]);
+
+  const gapWindowStartMin = useMemo(() => {
+    if (!activeGap) return activeMin;
+    if (canToggleGapNowStart && gapUseNowStart) {
+      return getMinutesFromDate(nowDate);
+    }
+    return activeGap.startMin;
+  }, [activeGap, activeMin, canToggleGapNowStart, gapUseNowStart, nowDate]);
+
+  const gapRanked = useMemo(() => {
+    if (!activeGap || !mergedCampus) return null;
+    return rankRoomsForGap({
+      rooms: evaluatedRooms.map(({ room, policySummary }) => ({ room, policySummary })),
+      gap: activeGap,
+      windowStartMin: gapWindowStartMin,
+      reportsByRoomOnDate: mergedCampus.reportsByRoomOnDate,
+      excludeSpecial,
+      excludeRestricted,
+      selectedBuilding,
+    });
+  }, [
+    activeGap,
+    mergedCampus,
+    evaluatedRooms,
+    gapWindowStartMin,
+    excludeSpecial,
+    excludeRestricted,
+    selectedBuilding,
+  ]);
+
+  const gapTimeline = useMemo(() => {
+    if (!activeGap || !gapRanked) return null;
+    const rooms = [...gapRanked.full, ...gapRanked.partial].map((i) => i.room);
+    return {
+      range: computeTimelineRange(rooms, activeGap.day, gapWindowStartMin),
+      day: activeGap.day,
+      queryMin: gapWindowStartMin,
+    };
+  }, [activeGap, gapRanked, gapWindowStartMin]);
+
   // Building stats dynamically reflect active duration & special/restricted-room filters on the 3D map
   const buildingStats = useMemo(() => {
     const stats: Record<string, { empty: number; total: number }> = {};
+    const gapFullIds =
+      activeGap && gapRanked ? new Set(gapRanked.full.map((item) => item.room.id)) : null;
     for (const item of evaluatedRooms) {
       const code = item.room.buildingCode;
       if (!stats[code]) stats[code] = { empty: 0, total: 0 };
       if (excludeSpecial && item.room.isSpecialRoom) continue;
       if (excludeRestricted && item.policySummary.hasRestricted) continue;
       stats[code].total += 1;
-      if (
-        item.availability.status === 'EMPTY' &&
-        matchesMinFreeFilter(item.availability, minFree)
-      ) {
+      const isEmpty = gapFullIds
+        ? gapFullIds.has(item.room.id)
+        : item.availability.status === 'EMPTY' && matchesMinFreeFilter(item.availability, minFree);
+      if (isEmpty) {
         stats[code].empty += 1;
       }
     }
     return stats;
-  }, [evaluatedRooms, minFree, excludeSpecial, excludeRestricted]);
+  }, [evaluatedRooms, minFree, excludeSpecial, excludeRestricted, activeGap, gapRanked]);
 
   const availableFloors = useMemo(() => {
     if (selectedBuilding === 'all') return [];
@@ -392,6 +579,31 @@ export default function App() {
       .sort((a, b) => a[0] - b[0])
       .map(([floor, label]) => ({ floor, label }));
   }, [evaluatedRooms, selectedBuilding, excludeSpecial, excludeRestricted]);
+
+  const handleSelectBuilding = useCallback(
+    (code: string) => {
+      setSelectedBuilding(code);
+      if (code === 'all') {
+        setSelectedFloor('all');
+        return;
+      }
+      const floorMap = new Map<number, string>();
+      for (const { room: r, policySummary } of evaluatedRooms) {
+        if (r.buildingCode === code) {
+          if (excludeSpecial && r.isSpecialRoom) continue;
+          if (excludeRestricted && policySummary.hasRestricted) continue;
+          floorMap.set(r.floor, r.floorLabel);
+        }
+      }
+      const remembered = groupFloors[code];
+      if (remembered === 'all' || (typeof remembered === 'number' && floorMap.has(remembered))) {
+        setSelectedFloor(remembered);
+      } else {
+        setSelectedFloor('all');
+      }
+    },
+    [evaluatedRooms, excludeSpecial, excludeRestricted, groupFloors],
+  );
 
   const favoriteIdSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
 
@@ -489,21 +701,33 @@ export default function App() {
         const available = items.filter(
           (i) => i.availability.status === 'EMPTY' || i.availability.status === 'SOON_OCCUPIED',
         );
-        const visible = isFocusedView ? items : available.slice(0, GROUP_PREVIEW_COUNT);
+        // 층을 고르면 그 층의 강의실을 모두, 아니면 빈 곳 위주로 미리보기만
+        const visible =
+          isFocusedView || floor !== 'all' ? items : available.slice(0, GROUP_PREVIEW_COUNT);
+
         return {
           building: b,
           floors,
           floor,
           visible,
           timeline: makeListTimeline(visible.map((i) => i.room)),
-          hiddenCount: isFocusedView ? 0 : items.length - visible.length,
+          hiddenCount: isFocusedView || floor !== 'all' ? 0 : items.length - visible.length,
           stats: buildingStats[b.code] ?? { empty: 0, total: b.roomCount },
+          buildingBadge: getBuildingBadgePolicy(b.code, policyEvalCtx),
         };
       })
       .filter((g) => g.visible.length > 0 || g.floor !== 'all');
     if (!isFocusedView) groups.sort((a, b) => b.stats.empty - a.stats.empty);
     return groups;
-  }, [mergedCampus, filteredRooms, isFocusedView, buildingStats, makeListTimeline, groupFloors]);
+  }, [
+    mergedCampus,
+    filteredRooms,
+    isFocusedView,
+    buildingStats,
+    makeListTimeline,
+    groupFloors,
+    policyEvalCtx,
+  ]);
 
   if (loading) {
     return (
@@ -553,6 +777,9 @@ export default function App() {
         total: activeBuildingMeta.roomCount,
       })
     : null;
+  const activeBuildingBadge = activeBuildingMeta
+    ? getBuildingBadgePolicy(activeBuildingMeta.code, policyEvalCtx)
+    : null;
 
   const timeSelectorProps = {
     isLive,
@@ -572,8 +799,10 @@ export default function App() {
       <div className="relative flex flex-col lg:h-full lg:min-w-0 lg:flex-1">
         <HeaderTimeBar
           irregularCount={totalIrregularCount}
+          myTimetableCount={myTimetable.courses.length + myTimetable.customBlocks.length}
           onOpenEventsDrawer={() => setShowEventsDrawer(true)}
           onOpenRegisterModal={() => setRegisterModalRoom(null)}
+          onOpenMyTimetable={() => setShowMyTimetableModal(true)}
           mobileTimeSelector={<TimeSelector variant="mobile" {...timeSelectorProps} />}
         />
 
@@ -692,9 +921,22 @@ export default function App() {
               </button>
               <div className="mt-1.5 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 className="text-[22px] font-extrabold tracking-tight text-grey-900">
-                    {activeBuildingMeta.name}
-                  </h2>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <h2 className="truncate text-[22px] font-extrabold tracking-tight text-grey-900">
+                      {activeBuildingMeta.name}
+                    </h2>
+                    {activeBuildingBadge?.shortBadge && (
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          activeBuildingBadge.level === 'RESTRICTED'
+                            ? 'bg-vermilion-soft text-vermilion'
+                            : 'bg-ochre-soft text-ochre'
+                        }`}
+                      >
+                        {activeBuildingBadge.shortBadge}
+                      </span>
+                    )}
+                  </div>
                   <BuildingRatioSummary
                     empty={activeBuildingStats.empty}
                     total={activeBuildingStats.total}
@@ -721,225 +963,294 @@ export default function App() {
 
         {/* Scrollable Room List Body */}
         <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-          {activeExamPeriod && !activeBuildingMeta && (
-            <div className="px-5 pt-4">
-              <ExamPeriodBanner examPeriod={activeExamPeriod} />
-            </div>
-          )}
-
-          {campusInfoPolicies.length > 0 && !activeBuildingMeta && (
-            <div className="px-5 pt-3">
-              <div className="flex items-start gap-3 rounded-[14px] bg-grey-50 py-3 pr-4 pl-3 text-[13px] leading-relaxed text-grey-700">
-                <img
-                  src={`${import.meta.env.BASE_URL}illustrations/night-closed.webp`}
-                  alt=""
-                  width={240}
-                  height={240}
-                  className="h-[72px] w-[72px] shrink-0 select-none"
-                  draggable={false}
-                />
-                <div className="min-w-0 space-y-1">
-                  {campusInfoPolicies.map((pol) => (
-                    <p key={pol.id}>
-                      <b className="font-semibold text-grey-900">{pol.title}</b> · {pol.description}
-                      {pol.sourceUrl && (
-                        <>
-                          {' '}
-                          <a
-                            href={pol.sourceUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="font-medium text-brand hover:underline"
-                          >
-                            {pol.sourceLabel ?? '안내 원문'}
-                          </a>
-                        </>
-                      )}
-                    </p>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {!activeBuildingMeta && !hasSearchQuery && (
+          {activeGap && gapRanked && gapTimeline ? (
+            <GapRecommendationPanel
+              gap={activeGap}
+              windowStartMin={gapWindowStartMin}
+              canToggleNowStart={canToggleGapNowStart}
+              useNowStart={gapUseNowStart}
+              onToggleUseNowStart={handleToggleGapNowStart}
+              fullRooms={gapRanked.full}
+              partialRooms={gapRanked.partial}
+              timeline={gapTimeline}
+              excludeSpecial={excludeSpecial}
+              onToggleExcludeSpecial={setExcludeSpecial}
+              excludeRestricted={excludeRestricted}
+              onToggleExcludeRestricted={setExcludeRestricted}
+              selectedBuildingMeta={activeBuildingMeta}
+              onClearBuilding={() => handleSelectBuilding('all')}
+              onExit={() => setActiveGap(null)}
+              onOpenMyTimetable={() => setShowMyTimetableModal(true)}
+              onSelectRoom={(r) => setSelectedRoomId(r.id)}
+            />
+          ) : (
             <>
-              <FavoritesSection
-                items={favoriteItems}
-                onSelectRoom={(r) => setSelectedRoomId(r.id)}
-                timeline={favoritesTimeline}
-              />
-              <div className="hidden px-5 pt-4 pb-0.5 text-[13px] text-grey-500 lg:block">
-                지도에서 건물을 눌러 선택하거나 아래에서 바로 확인하세요
-              </div>
-            </>
-          )}
-
-          {roomGroups.length === 0 ? (
-            <div className="px-5 pt-10 pb-20 text-center">
-              <img
-                src={`${import.meta.env.BASE_URL}illustrations/empty-result.webp`}
-                alt=""
-                width={480}
-                height={480}
-                loading="lazy"
-                className="mx-auto mb-4 h-44 w-44 select-none"
-                draggable={false}
-              />
-              <p className="text-[16px] font-semibold text-grey-900">조건에 맞는 강의실이 없어요</p>
-              <p className="mt-1 text-[14px] text-grey-500">
-                필터를 줄이거나 다른 건물·시간을 골라 보세요.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setSelectedBuilding('all');
-                  setSelectedFloor('all');
-                  setMinFree('all');
-                  setExcludeSpecial(false);
-                  setExcludeRestricted(false);
-                }}
-                className="mt-5 h-10 rounded-full bg-grey-100 px-4 text-[14px] font-medium text-grey-800 hover:bg-grey-200"
-              >
-                필터 초기화
-              </button>
-            </div>
-          ) : activeBuildingMeta && !hasSearchQuery ? (
-            /* Single Selected Building Room List */
-            <div>
-              {/* Mobile Selected Building Subheader */}
-              <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2 lg:hidden">
-                <div className="min-w-0">
-                  <h2 className="text-[19px] font-extrabold text-grey-900">
-                    {activeBuildingMeta.name}
-                  </h2>
-                  {activeBuildingStats && (
-                    <BuildingRatioSummary
-                      empty={activeBuildingStats.empty}
-                      total={activeBuildingStats.total}
-                    />
-                  )}
-                </div>
-                {activeBuildingStats && (
-                  <RatioRing
-                    empty={activeBuildingStats.empty}
-                    total={activeBuildingStats.total}
-                    size={52}
-                    thickness={6}
-                    showPercent
-                  />
-                )}
-              </div>
-              {selectedBuildingPolicies.length > 0 && (
-                <div className="space-y-2 px-5 pt-2 pb-1">
-                  {selectedBuildingPolicies.map((pol) => {
-                    const isRestricted = pol.level === 'RESTRICTED';
-                    return (
-                      <div
-                        key={pol.id}
-                        className={`flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px] ${
-                          isRestricted
-                            ? 'bg-vermilion-soft text-vermilion'
-                            : 'bg-ochre-soft text-ochre'
-                        }`}
-                      >
-                        {isRestricted ? (
-                          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
-                        ) : (
-                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
-                        )}
-                        <div className="min-w-0 leading-snug">
-                          <div className="font-semibold">{pol.title}</div>
-                          <p className="mt-0.5 text-[12.5px] opacity-90">{pol.description}</p>
-                        </div>
-                      </div>
-                    );
-                  })}
+              {activeExamPeriod && !activeBuildingMeta && (
+                <div className="px-5 pt-4">
+                  <ExamPeriodBanner examPeriod={activeExamPeriod} />
                 </div>
               )}
-              <div className="lg:pt-3">
-                {filteredRooms.map(({ room, availability, policySummary }) => (
-                  <RoomRow
-                    key={room.id}
-                    room={room}
-                    availability={availability}
-                    policySummary={policySummary}
-                    timeline={filteredRoomsTimeline ?? undefined}
-                    onSelect={(r) => setSelectedRoomId(r.id)}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : (
-            /* Grouped All-Campus or Search Results List */
-            roomGroups.map((g, idx) => (
-              <section key={g.building.code}>
-                {idx > 0 && <div className="h-2 bg-grey-100" />}
-                <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-2">
-                  <div className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => handleSelectBuilding(g.building.code)}
-                      className="inline-flex items-center gap-1 text-left text-[19px] font-extrabold text-grey-900 hover:text-brand"
-                    >
-                      <span>{g.building.name}</span>
-                      <ChevronRight className="h-4 w-4 text-grey-400" strokeWidth={2} />
-                    </button>
-                    <BuildingRatioSummary empty={g.stats.empty} total={g.stats.total} />
-                  </div>
-                  <RatioRing
-                    empty={g.stats.empty}
-                    total={g.stats.total}
-                    size={48}
-                    thickness={5}
-                    showPercent
-                  />
-                </div>
-                <FloorChips
-                  floors={g.floors}
-                  selected={g.floor}
-                  onSelect={(f) => setGroupFloors((prev) => ({ ...prev, [g.building.code]: f }))}
-                  className="px-5 pb-1"
-                />
-                {g.visible.length === 0 && (
-                  <p className="px-5 py-4 text-[14px] text-grey-500">
-                    이 층에는 지금 빈 강의실이 없어요.
-                  </p>
-                )}
-                <div>
-                  {g.visible.map(({ room, availability, policySummary }) => (
-                    <RoomRow
-                      key={room.id}
-                      room={room}
-                      availability={availability}
-                      policySummary={policySummary}
-                      timeline={g.timeline}
-                      onSelect={(r) => setSelectedRoomId(r.id)}
+
+              {campusInfoPolicies.length > 0 && !activeBuildingMeta && (
+                <div className="px-5 pt-3">
+                  <div className="flex items-start gap-3 rounded-[14px] bg-grey-50 py-3 pr-4 pl-3 text-[13px] leading-relaxed text-grey-700">
+                    <img
+                      src={`${import.meta.env.BASE_URL}illustrations/night-closed.webp`}
+                      alt=""
+                      width={240}
+                      height={240}
+                      className="h-[72px] w-[72px] shrink-0 select-none"
+                      draggable={false}
                     />
-                  ))}
+                    <div className="min-w-0 space-y-1">
+                      {campusInfoPolicies.map((pol) => (
+                        <p key={pol.id}>
+                          <b className="font-semibold text-grey-900">{pol.title}</b> ·{' '}
+                          {pol.description}
+                          {pol.sourceUrl && (
+                            <>
+                              {' '}
+                              <a
+                                href={pol.sourceUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="font-medium text-brand hover:underline"
+                              >
+                                {pol.sourceLabel ?? '안내 원문'}
+                              </a>
+                            </>
+                          )}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-                {g.hiddenCount > 0 && (
+              )}
+
+              {!activeBuildingMeta && !hasSearchQuery && (
+                <>
+                  <MyTimetableStrip
+                    timetable={myTimetable}
+                    activeDay={activeDay}
+                    dayGaps={activeDayGaps}
+                    onOpenModal={() => setShowMyTimetableModal(true)}
+                    onSelectGap={handleSelectGap}
+                  />
+                  <FavoritesSection
+                    items={favoriteItems}
+                    onSelectRoom={(r) => setSelectedRoomId(r.id)}
+                    timeline={favoritesTimeline}
+                  />
+                  <div className="hidden px-5 pt-4 pb-0.5 text-[13px] text-grey-500 lg:block">
+                    지도에서 건물을 눌러 선택하거나 아래에서 바로 확인하세요
+                  </div>
+                </>
+              )}
+
+              {roomGroups.length === 0 ? (
+                <div className="px-5 pt-10 pb-20 text-center">
+                  <img
+                    src={`${import.meta.env.BASE_URL}illustrations/empty-result.webp`}
+                    alt=""
+                    width={480}
+                    height={480}
+                    loading="lazy"
+                    className="mx-auto mb-4 h-44 w-44 select-none"
+                    draggable={false}
+                  />
+                  <p className="text-[16px] font-semibold text-grey-900">
+                    조건에 맞는 강의실이 없어요
+                  </p>
+                  <p className="mt-1 text-[14px] text-grey-500">
+                    필터를 줄이거나 다른 건물·시간을 골라 보세요.
+                  </p>
                   <button
                     type="button"
-                    onClick={() => handleSelectBuilding(g.building.code)}
-                    className="flex w-full items-center justify-center gap-0.5 py-3 text-[13px] font-medium text-grey-600 hover:bg-grey-50"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedBuilding('all');
+                      setSelectedFloor('all');
+                      setMinFree('all');
+                      setExcludeSpecial(false);
+                      setExcludeRestricted(false);
+                    }}
+                    className="mt-5 h-10 rounded-full bg-grey-100 px-4 text-[14px] font-medium text-grey-800 hover:bg-grey-200"
                   >
-                    {g.stats.total}곳 모두 보기
-                    <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+                    필터 초기화
                   </button>
-                )}
-              </section>
-            ))
+                </div>
+              ) : activeBuildingMeta && !hasSearchQuery ? (
+                /* Single Selected Building Room List */
+                <div>
+                  {/* Mobile Selected Building Subheader */}
+                  <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2 lg:hidden">
+                    <div className="min-w-0">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <h2 className="truncate text-[19px] font-extrabold text-grey-900">
+                          {activeBuildingMeta.name}
+                        </h2>
+                        {activeBuildingBadge?.shortBadge && (
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                              activeBuildingBadge.level === 'RESTRICTED'
+                                ? 'bg-vermilion-soft text-vermilion'
+                                : 'bg-ochre-soft text-ochre'
+                            }`}
+                          >
+                            {activeBuildingBadge.shortBadge}
+                          </span>
+                        )}
+                      </div>
+                      {activeBuildingStats && (
+                        <BuildingRatioSummary
+                          empty={activeBuildingStats.empty}
+                          total={activeBuildingStats.total}
+                        />
+                      )}
+                    </div>
+                    {activeBuildingStats && (
+                      <RatioRing
+                        empty={activeBuildingStats.empty}
+                        total={activeBuildingStats.total}
+                        size={52}
+                        thickness={6}
+                        showPercent
+                      />
+                    )}
+                  </div>
+                  {selectedBuildingPolicies.length > 0 && (
+                    <div className="space-y-2 px-5 pt-2 pb-1">
+                      {selectedBuildingPolicies.map((pol) => {
+                        const isRestricted = pol.level === 'RESTRICTED';
+                        return (
+                          <div
+                            key={pol.id}
+                            className={`flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px] ${
+                              isRestricted
+                                ? 'bg-vermilion-soft text-vermilion'
+                                : 'bg-ochre-soft text-ochre'
+                            }`}
+                          >
+                            {isRestricted ? (
+                              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
+                            ) : (
+                              <AlertTriangle
+                                className="mt-0.5 h-4 w-4 shrink-0"
+                                strokeWidth={1.75}
+                              />
+                            )}
+                            <div className="min-w-0 leading-snug">
+                              <div className="font-semibold">{pol.title}</div>
+                              <p className="mt-0.5 text-[12.5px] opacity-90">{pol.description}</p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <div className="lg:pt-3">
+                    {filteredRooms.map(({ room, availability, policySummary }) => (
+                      <RoomRow
+                        key={room.id}
+                        room={room}
+                        availability={availability}
+                        policySummary={policySummary}
+                        hideBuildingBadges
+                        timeline={filteredRoomsTimeline ?? undefined}
+                        onSelect={(r) => setSelectedRoomId(r.id)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                /* Grouped All-Campus or Search Results List */
+                roomGroups.map((g, idx) => (
+                  <section key={g.building.code}>
+                    {idx > 0 && <div className="h-2 bg-grey-100" />}
+                    <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-2">
+                      <div className="min-w-0">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectBuilding(g.building.code)}
+                            className="inline-flex min-w-0 items-center gap-1 text-left text-[19px] font-extrabold text-grey-900 hover:text-brand"
+                          >
+                            <span className="truncate">{g.building.name}</span>
+                            <ChevronRight
+                              className="h-4 w-4 shrink-0 text-grey-400"
+                              strokeWidth={2}
+                            />
+                          </button>
+                          {g.buildingBadge?.shortBadge && (
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                g.buildingBadge.level === 'RESTRICTED'
+                                  ? 'bg-vermilion-soft text-vermilion'
+                                  : 'bg-ochre-soft text-ochre'
+                              }`}
+                            >
+                              {g.buildingBadge.shortBadge}
+                            </span>
+                          )}
+                        </div>
+                        <BuildingRatioSummary empty={g.stats.empty} total={g.stats.total} />
+                      </div>
+                      <RatioRing
+                        empty={g.stats.empty}
+                        total={g.stats.total}
+                        size={48}
+                        thickness={5}
+                        showPercent
+                      />
+                    </div>
+                    <FloorChips
+                      floors={g.floors}
+                      selected={g.floor}
+                      onSelect={(f) =>
+                        setGroupFloors((prev) => ({ ...prev, [g.building.code]: f }))
+                      }
+                      className="px-5 pb-1"
+                    />
+                    {g.visible.length === 0 && (
+                      <p className="px-5 py-4 text-[14px] text-grey-500">
+                        이 층에는 지금 빈 강의실이 없어요.
+                      </p>
+                    )}
+                    <div>
+                      {g.visible.map(({ room, availability, policySummary }) => (
+                        <RoomRow
+                          key={room.id}
+                          room={room}
+                          availability={availability}
+                          policySummary={policySummary}
+                          hideBuildingBadges
+                          timeline={g.timeline}
+                          onSelect={(r) => setSelectedRoomId(r.id)}
+                        />
+                      ))}
+                    </div>
+                    {g.hiddenCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectBuilding(g.building.code)}
+                        className="flex w-full items-center justify-center gap-0.5 py-3 text-[13px] font-medium text-grey-600 hover:bg-grey-50"
+                      >
+                        {g.stats.total}곳 모두 보기
+                        <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+                      </button>
+                    )}
+                  </section>
+                ))
+              )}
+              <footer className="mt-8 border-t border-grey-100 px-5 pt-5 pb-8 text-[12px] leading-relaxed text-grey-500">
+                <p>
+                  {dataset.semesterLabel} 개설과목 {dataset.totalCourses.toLocaleString()}건과 학교
+                  공지 {noticeEvents.length}건을 바탕으로 보여 드려요.
+                </p>
+                <p className="mt-0.5">시간표 기준일 {updatedDateStr}</p>
+              </footer>
+            </>
           )}
-
-          <footer className="mt-8 border-t border-grey-100 px-5 pt-5 pb-8 text-[12px] leading-relaxed text-grey-500">
-            <p>
-              {dataset.semesterLabel} 개설과목 {dataset.totalCourses.toLocaleString()}건과 학교 공지{' '}
-              {noticeEvents.length}건을 바탕으로 보여 드려요.
-            </p>
-            <p className="mt-0.5">시간표 기준일 {updatedDateStr}</p>
-          </footer>
         </div>
       </main>
 
@@ -990,6 +1301,21 @@ export default function App() {
           clientToken={clientToken}
           onSubmit={handleSubmitSchedule}
           onClose={() => setRegisterModalRoom(undefined)}
+        />
+      )}
+
+      {showMyTimetableModal && (
+        <MyTimetableModal
+          timetable={myTimetable}
+          onAddCourse={handleAddCourse}
+          onRemoveCourse={handleRemoveCourse}
+          onAddCustomBlock={handleAddCustomBlock}
+          onRemoveCustomBlock={handleRemoveCustomBlock}
+          onClearAll={handleClearMyTimetable}
+          onApplyImported={handleApplyImportedTimetable}
+          onSyncCatalog={handleSyncCatalog}
+          onSelectGap={handleSelectGap}
+          onClose={() => setShowMyTimetableModal(false)}
         />
       )}
     </div>

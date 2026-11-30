@@ -217,6 +217,9 @@ export function TimeSelector({
 
 interface HeaderTimeBarProps {
   irregularCount: number;
+  /** 내 시간표에 등록된 과목·일정 수 */
+  myTimetableCount: number;
+  onOpenMyTimetable: () => void;
   onOpenEventsDrawer: () => void;
   onOpenRegisterModal: () => void;
   /** 모바일 헤더 두 번째 줄에 들어갈 시각 선택기 */
@@ -225,6 +228,8 @@ interface HeaderTimeBarProps {
 
 export function HeaderTimeBar({
   irregularCount,
+  myTimetableCount,
+  onOpenMyTimetable,
   onOpenEventsDrawer,
   onOpenRegisterModal,
   mobileTimeSelector,
@@ -240,6 +245,16 @@ export function HeaderTimeBar({
             아주 빈강의실
           </h1>
           <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onOpenMyTimetable}
+              className="rounded-full px-2.5 py-1 text-[13px] font-medium text-grey-700 hover:bg-grey-100"
+            >
+              내 시간표
+              {myTimetableCount > 0 && (
+                <span className="ml-1 font-semibold text-brand">{myTimetableCount}</span>
+              )}
+            </button>
             <button
               type="button"
               onClick={onOpenEventsDrawer}
@@ -266,6 +281,14 @@ export function HeaderTimeBar({
           아주 빈강의실
         </h1>
         <div className="pointer-events-auto inline-flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenMyTimetable}
+            className="h-10 rounded-[12px] bg-white/95 px-4 text-[14px] font-semibold whitespace-nowrap text-grey-700 shadow-[0_4px_18px_rgba(25,31,40,0.08)] ring-1 ring-black/6 backdrop-blur-md transition-colors hover:bg-white"
+          >
+            내 시간표
+            {myTimetableCount > 0 && <span className="ml-1 text-brand">{myTimetableCount}</span>}
+          </button>
           <button
             type="button"
             onClick={onOpenEventsDrawer}

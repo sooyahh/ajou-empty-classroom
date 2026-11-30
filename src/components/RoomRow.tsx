@@ -12,6 +12,8 @@ interface RoomRowProps {
   availability: RoomAvailability;
   policySummary?: RoomPolicySummary;
   showBuildingName?: boolean;
+  /** 건물 헤더에 이미 건물 단위 배지를 표시한 경우 호실 옆 중복 배지를 숨깁니다. */
+  hideBuildingBadges?: boolean;
   /** 목록 공통 축. 주어지면 줄 아래에 오늘 시간표 막대를 그립니다. */
   timeline?: ListTimeline;
   onSelect: (room: Classroom) => void;
@@ -31,6 +33,7 @@ export function RoomRow({
   availability,
   policySummary,
   showBuildingName = false,
+  hideBuildingBadges = false,
   timeline,
   onSelect,
 }: RoomRowProps) {
@@ -81,6 +84,22 @@ export function RoomRow({
       ? `${room.roomNumber}호`
       : room.roomNumber;
 
+  const visibleBadgePolicies = policySummary
+    ? policySummary.activePolicies.filter((p) => {
+        if (p.level === 'INFO') return false;
+        if (!p.shortBadge || p.shortBadge.trim().length === 0) return false;
+        if (!hideBuildingBadges) return true;
+        // 건물 전체 단위 정책(roomIds, floors 미지정)은 건물 이름 옆에 표시하므로 생략
+        const isRoomOrFloorSpecific =
+          (p.scope.roomIds && p.scope.roomIds.length > 0) ||
+          (p.scope.floors && p.scope.floors.length > 0);
+        return Boolean(isRoomOrFloorSpecific);
+      })
+    : [];
+  const badgeText = visibleBadgePolicies[0]?.shortBadge?.trim() ?? null;
+  const extraBadgeCount = Math.max(0, visibleBadgePolicies.length - 1);
+  const badgeIsRestricted = visibleBadgePolicies[0]?.level === 'RESTRICTED';
+
   return (
     <button
       type="button"
@@ -94,16 +113,16 @@ export function RoomRow({
             {room.isSpecialRoom && (
               <span className="ml-1.5 text-[13px] font-normal text-grey-500">실습실</span>
             )}
-            {policySummary?.primaryBadge && (
+            {badgeText && (
               <span
                 className={`ml-1.5 inline-flex items-center rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold ${
-                  policySummary.hasRestricted
+                  badgeIsRestricted
                     ? 'bg-vermilion-soft text-vermilion'
                     : 'bg-ochre-soft text-ochre'
                 }`}
               >
-                {policySummary.primaryBadge}
-                {policySummary.extraBadgeCount > 0 ? ` +${policySummary.extraBadgeCount}` : ''}
+                {badgeText}
+                {extraBadgeCount > 0 ? ` +${extraBadgeCount}` : ''}
               </span>
             )}
           </div>

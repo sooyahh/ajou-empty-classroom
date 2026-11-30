@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   evaluateRoomPolicies,
+  getBuildingBadgePolicy,
   getBuildingScopePolicies,
   getCampusWideInfoPolicies,
   type PolicyEvalContext,
@@ -33,6 +34,10 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
       { id: 'tosil-101', buildingCode: 'tosil', floor: 1 },
       { id: 'hwasil-101', buildingCode: 'hwasil', floor: 1 },
       { id: 'gym-101', buildingCode: 'gym', floor: 1 },
+      { id: 'yeonam-101', buildingCode: 'yeonam', floor: 1 },
+      { id: 'yulgok-150', buildingCode: 'yulgok', floor: 1 },
+      { id: 'dasan-B121', buildingCode: 'dasan', floor: -1 },
+      { id: 'shinhak-B103', buildingCode: 'shinhak', floor: -1 },
     ];
 
     for (const room of restrictedRooms) {
@@ -40,6 +45,23 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
       expect(summary.hasRestricted).toBe(true);
       expect(summary.effectiveLevel).toBe('RESTRICTED');
       expect(summary.primaryBadge).toBeTruthy();
+    }
+  });
+
+  it('marks architecture studios and project rooms as CAUTION', () => {
+    const cautionRooms = [
+      { id: 'sanhak-308', buildingCode: 'sanhak', floor: 3, expectedBadge: '설계실' },
+      { id: 'sanhak-333-1', buildingCode: 'sanhak', floor: 3, expectedBadge: '설계실' },
+      { id: 'sanhak-623', buildingCode: 'sanhak', floor: 6, expectedBadge: '프로젝트실' },
+      { id: 'paldal-317', buildingCode: 'paldal', floor: 3, expectedBadge: '프로젝트실' },
+    ];
+
+    for (const room of cautionRooms) {
+      const summary = evaluateRoomPolicies(room, BASE_CTX);
+      expect(summary.hasRestricted).toBe(false);
+      expect(summary.hasCaution).toBe(true);
+      expect(summary.effectiveLevel).toBe('CAUTION');
+      expect(summary.primaryBadge).toBe(room.expectedBadge);
     }
   });
 
@@ -99,8 +121,10 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
     expect(getBuildingScopePolicies('songjae', 'all', BASE_CTX).map((p) => p.id)).toEqual([
       'restricted-songjae',
     ]);
-    // seongho-135 is room-specific so it should not appear as a building-wide banner
+    expect(getBuildingBadgePolicy('songjae', BASE_CTX)?.shortBadge).toBe('의대 전용');
+    // seongho-135 is room-specific so it should not appear as a building-wide banner or badge
     expect(getBuildingScopePolicies('seongho', 'all', BASE_CTX)).toHaveLength(0);
+    expect(getBuildingBadgePolicy('seongho', BASE_CTX)).toBeNull();
   });
 });
 

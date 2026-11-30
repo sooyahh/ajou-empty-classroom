@@ -13,8 +13,8 @@
 
 ### Core Data Flow & Sync Invariants
 1. **정규 시간표 파이프라인**
-   - 수집: `scripts/collect_ajou_timetable.py` → 파싱: `scripts/parser.py` → 산출물: `public/data/ajou-timetable.json`
-   - 타입 계약: `src/types/timetable.ts` (`TimetableDataset`, `Classroom`, `LectureSession`, `RoomMeta`)
+   - 수집: `scripts/collect_ajou_timetable.py` → 파싱: `scripts/parser.py` → 산출물: `public/data/ajou-timetable.json`, `public/data/ajou-courses.json`
+   - 타입 계약: `src/types/timetable.ts` (`TimetableDataset`, `Classroom`, `LectureSession`, `RoomMeta`, `CoursesDataset`, `CourseSection`, `CourseSlot`)
    - **불변식**: `scripts/parser.py`의 출력 JSON 필드를 변경할 때는 반드시 `src/types/timetable.ts`와 `scripts/test_parser.py`를 함께 갱신합니다.
 
 2. **비정기 공지/시험기간 파이프라인**
