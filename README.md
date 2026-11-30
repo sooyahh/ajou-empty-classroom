@@ -156,3 +156,7 @@ Copy-Item .env.example .env.local
 - 건물 위치 기준: [아주대학교 캠퍼스맵](https://www.ajou.ac.kr/kr/intro/way01.do)
 
 이 프로젝트는 아주대학교의 공식 서비스가 아닙니다. 실제 강의실 사용 여부는 현장 상황과 다를 수 있습니다.
+
+## 라이선스
+
+소스 코드는 [MIT License](LICENSE)로 배포됩니다. 시간표·공지 데이터와 캠퍼스 지도 이미지(`public/campus-map-official-3d.webp`)의 권리는 아주대학교에 있으며 MIT 라이선스 적용 대상이 아닙니다.
