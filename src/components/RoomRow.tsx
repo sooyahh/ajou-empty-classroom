@@ -1,0 +1,93 @@
+import type { Classroom, RoomAvailability, SessionSource } from '../types/timetable';
+import { formatDurationKo, formatMinutes } from '../lib/availability';
+
+interface RoomRowProps {
+  room: Classroom;
+  availability: RoomAvailability;
+  showBuildingName?: boolean;
+  onSelect: (room: Classroom) => void;
+}
+
+function sourceLabel(source?: SessionSource): string | null {
+  if (source === 'NOTICE') return '공지 행사';
+  if (source === 'CLUB') return '동아리';
+  if (source === 'MAKEUP') return '보강';
+  if (source === 'SEMINAR') return '세미나';
+  if (source === 'LIVE_REPORT') return '사용 중 제보';
+  return null;
+}
+
+export function RoomRow({
+  room,
+  availability,
+  showBuildingName = false,
+  onSelect,
+}: RoomRowProps) {
+  const { status, currentSession, activeLockReport, emptyUntilMin, freeMinutes, isFreeRestOfDay } =
+    availability;
+
+  let statusText = '';
+  let statusColor = 'text-grey-700';
+  let detailText = '';
+  let rightText = '';
+  let rightColor = 'text-grey-900';
+
+  if (status === 'LOCKED') {
+    statusText = '문 잠김';
+    statusColor = 'text-grey-700';
+    detailText = `제보 ${activeLockReport?.upvotes ?? 1}명`;
+  } else if (status === 'OCCUPIED' && currentSession) {
+    statusText = sourceLabel(currentSession.source) ?? '수업 중';
+    statusColor = 'text-grey-700';
+    detailText = `${formatMinutes(currentSession.endMin)} 종료`;
+    if (availability.currentEndsInMinutes !== null) {
+      rightText = `${availability.currentEndsInMinutes}분 뒤`;
+      rightColor = 'text-grey-500 font-medium';
+    }
+  } else if (status === 'SOON_OCCUPIED' && emptyUntilMin !== null) {
+    statusText = '곧 수업';
+    statusColor = 'text-ochre';
+    detailText = `${formatMinutes(emptyUntilMin)} 시작`;
+    rightText = `${freeMinutes}분`;
+    rightColor = 'text-ochre';
+  } else if (status === 'EMPTY' && isFreeRestOfDay) {
+    statusText = '비어 있음';
+    statusColor = 'text-sage';
+    detailText = '오늘 남은 수업 없음';
+    rightText = '오늘 계속';
+    rightColor = 'text-sage text-[14px]';
+  } else if (status === 'EMPTY' && emptyUntilMin !== null) {
+    statusText = '비어 있음';
+    statusColor = 'text-sage';
+    detailText = `${formatMinutes(emptyUntilMin)}까지`;
+    rightText = formatDurationKo(freeMinutes);
+    rightColor = 'text-grey-900';
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(room)}
+      className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-grey-50 active:bg-grey-100"
+    >
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[16px] font-semibold text-grey-900">
+          {showBuildingName ? room.displayName : `${room.roomNumber}호`}
+          {room.isSpecialRoom && (
+            <span className="ml-1.5 text-[13px] font-normal text-grey-500">실습실</span>
+          )}
+        </div>
+        <div className="mt-0.5 truncate text-[14px] text-grey-600">
+          <span className={`font-semibold ${statusColor}`}>{statusText}</span>
+          {detailText && <span> · {detailText}</span>}
+        </div>
+      </div>
+
+      {rightText && (
+        <div className={`shrink-0 text-right text-[15px] font-semibold ${rightColor}`}>
+          {rightText}
+        </div>
+      )}
+    </button>
+  );
+}

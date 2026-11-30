@@ -1,0 +1,9 @@
+{
+  "name": "아주 빈강의실 - 아주대학교 실시간 빈 강의실 찾기",
+  "short_name": "아주 빈강의실",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#003876",
+  "lang": "ko"
+}

@@ -1,0 +1,807 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertCircle, ArrowLeft, ChevronRight, Loader2 } from 'lucide-react';
+import type {
+  Classroom,
+  CommunitySchedule,
+  DayKey,
+  ExamPeriod,
+  LiveReport,
+  LiveReportType,
+  NoticeEvent,
+  NoticeEventsDataset,
+  RoomAvailability,
+  TimetableDataset,
+} from './types/timetable';
+import {
+  evaluateRoomAvailability,
+  findActiveExamPeriod,
+  formatDateYmd,
+  getDateForDayInSameWeek,
+  getDayKeyFromDate,
+  getDayKeyFromYmd,
+  getMinutesFromDate,
+  matchesRoomSearch,
+  mergeRoomsWithExternalEvents,
+} from './lib/availability';
+import {
+  deleteCommunitySchedule,
+  deleteLiveReport,
+  fetchCommunityState,
+  generateId,
+  getClientToken,
+  submitCommunitySchedule,
+  submitLiveReport,
+  upvoteLiveReport,
+  type CommunityStorageMode,
+} from './lib/communityStore';
+import { HeaderTimeBar } from './components/HeaderTimeBar';
+import { SearchBar } from './components/SearchBar';
+import { FavoritesSection } from './components/FavoritesSection';
+import { FilterPanel, type MinFreeFilter } from './components/FilterPanel';
+import { CampusMapStage } from './components/CampusMapStage';
+import { RoomRow } from './components/RoomRow';
+import { RoomDetailModal } from './components/RoomDetailModal';
+import { IrregularEventsDrawer } from './components/IrregularEventsDrawer';
+import { ScheduleRegisterModal } from './components/ScheduleRegisterModal';
+import { ExamPeriodBanner } from './components/ExamPeriodBanner';
+
+const FAVORITES_STORAGE_KEY = 'ajou_empty_favorites_v1';
+const GROUP_PREVIEW_COUNT = 5;
+
+const DESKTOP_DOCK_CHIPS: readonly (readonly [MinFreeFilter, string])[] = [
+  ['now', '지금 빈 곳'],
+  ['60', '1시간 이상'],
+  ['120', '2시간 이상'],
+  ['180', '3시간 이상'],
+  ['rest', '오늘 계속'],
+];
+
+function loadFavorites(): string[] {
+  try {
+    const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function isRoomAvailableForFilter(
+  room: Classroom,
+  availability: RoomAvailability,
+  minFree: MinFreeFilter,
+  excludeSpecial: boolean,
+): boolean {
+  if (excludeSpecial && room.isSpecialRoom) return false;
+  if (minFree === '60') return availability.status === 'EMPTY' && availability.freeMinutes >= 60;
+  if (minFree === '120') return availability.status === 'EMPTY' && availability.freeMinutes >= 120;
+  if (minFree === '180') return availability.status === 'EMPTY' && availability.freeMinutes >= 180;
+  if (minFree === 'rest') return availability.status === 'EMPTY' && availability.isFreeRestOfDay;
+  return availability.status === 'EMPTY';
+}
+
+export default function App() {
+  const [dataset, setDataset] = useState<TimetableDataset | null>(null);
+  const [noticeEvents, setNoticeEvents] = useState<NoticeEvent[]>([]);
+  const [examPeriods, setExamPeriods] = useState<ExamPeriod[]>([]);
+  const [liveReports, setLiveReports] = useState<LiveReport[]>([]);
+  const [communitySchedules, setCommunitySchedules] = useState<CommunitySchedule[]>([]);
+  const [storageMode, setStorageMode] = useState<CommunityStorageMode>('local-api');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const clientToken = useMemo(() => getClientToken(), []);
+
+  // Date & Time state
+  const [isLive, setIsLive] = useState(true);
+  const [nowDate, setNowDate] = useState<Date>(() => new Date());
+  const [customDateYmd, setCustomDateYmd] = useState<string>(() => formatDateYmd(new Date()));
+  const [customMin, setCustomMin] = useState<number>(() => getMinutesFromDate(new Date()));
+
+  // Filters & search
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedBuilding, setSelectedBuilding] = useState<string>('all');
+  const [selectedFloor, setSelectedFloor] = useState<number | 'all'>('all');
+  const [minFree, setMinFree] = useState<MinFreeFilter>('all');
+  const [excludeSpecial, setExcludeSpecial] = useState(false);
+
+  // Favorites & Modals
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavorites());
+  const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [showEventsDrawer, setShowEventsDrawer] = useState(false);
+  const [registerModalRoom, setRegisterModalRoom] = useState<Classroom | null | undefined>(
+    undefined,
+  );
+
+  const refreshCommunity = useCallback(async () => {
+    const state = await fetchCommunityState();
+    setLiveReports(state.reports);
+    setCommunitySchedules(state.schedules);
+    setStorageMode(state.mode);
+  }, []);
+
+  // Load static timetable JSON, notice events JSON, and community state
+  useEffect(() => {
+    let active = true;
+    const base = import.meta.env.BASE_URL;
+
+    Promise.all([
+      fetch(`${base}data/ajou-timetable.json`).then((res) => {
+        if (!res.ok) throw new Error(`시간표 데이터를 불러오지 못했습니다 (HTTP ${res.status})`);
+        return res.json() as Promise<TimetableDataset>;
+      }),
+      fetch(`${base}data/ajou-events.json`)
+        .then((res) => (res.ok ? (res.json() as Promise<NoticeEventsDataset>) : null))
+        .catch(() => null),
+      fetchCommunityState(),
+    ])
+      .then(([ttData, evData, commState]) => {
+        if (!active) return;
+        setDataset(ttData);
+        setNoticeEvents(evData?.events ?? []);
+        setExamPeriods(evData?.examPeriods ?? []);
+        setLiveReports(commState.reports);
+        setCommunitySchedules(commState.schedules);
+        setStorageMode(commState.mode);
+        setLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          setError(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.');
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Tick every 30s in live mode
+  useEffect(() => {
+    if (!isLive) return;
+    const id = window.setInterval(() => setNowDate(new Date()), 30_000);
+    return () => window.clearInterval(id);
+  }, [isLive]);
+
+  // Persist favorites
+  useEffect(() => {
+    try {
+      localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteIds));
+    } catch {
+      // ignore
+    }
+  }, [favoriteIds]);
+
+  const activeDateYmd: string = isLive ? formatDateYmd(nowDate) : customDateYmd;
+  const activeDay: DayKey = isLive ? getDayKeyFromDate(nowDate) : getDayKeyFromYmd(customDateYmd);
+  const activeMin: number = isLive ? getMinutesFromDate(nowDate) : customMin;
+  const activeExamPeriod = useMemo(
+    () => findActiveExamPeriod(activeDateYmd, examPeriods),
+    [activeDateYmd, examPeriods],
+  );
+
+  const handleSelectDate = (ymd: string) => {
+    if (isLive) {
+      setCustomMin(getMinutesFromDate(nowDate));
+      setIsLive(false);
+    }
+    setCustomDateYmd(ymd);
+  };
+
+  const handleSelectDay = (day: DayKey) => {
+    const baseYmd = isLive ? formatDateYmd(nowDate) : customDateYmd;
+    const nextYmd = getDateForDayInSameWeek(baseYmd, day);
+    if (isLive) {
+      setCustomMin(getMinutesFromDate(nowDate));
+      setIsLive(false);
+    }
+    setCustomDateYmd(nextYmd);
+  };
+
+  const handleChangeMinutes = (minutes: number) => {
+    const clamped = Math.max(0, Math.min(23 * 60 + 59, minutes));
+    if (isLive) {
+      setCustomDateYmd(formatDateYmd(nowDate));
+      setIsLive(false);
+    }
+    setCustomMin(clamped);
+  };
+
+  const handleShiftMinutes = (delta: number) => {
+    const base = isLive ? getMinutesFromDate(nowDate) : customMin;
+    handleChangeMinutes(base + delta);
+  };
+
+  const handleResetLive = () => {
+    const fresh = new Date();
+    setNowDate(fresh);
+    setCustomDateYmd(formatDateYmd(fresh));
+    setCustomMin(getMinutesFromDate(fresh));
+    setIsLive(true);
+  };
+
+  const handleSelectBuilding = (code: string) => {
+    setSelectedBuilding(code);
+    setSelectedFloor('all');
+  };
+
+  const toggleFavorite = (roomId: string) => {
+    setFavoriteIds((prev) =>
+      prev.includes(roomId) ? prev.filter((id) => id !== roomId) : [...prev, roomId],
+    );
+  };
+
+  // Merge regular timetable + notice events + community schedules + live reports
+  const mergedCampus = useMemo(() => {
+    if (!dataset) return null;
+    return mergeRoomsWithExternalEvents(
+      dataset.rooms,
+      dataset.buildings,
+      activeDateYmd,
+      activeDay,
+      noticeEvents,
+      communitySchedules,
+      liveReports,
+    );
+  }, [dataset, activeDateYmd, activeDay, noticeEvents, communitySchedules, liveReports]);
+
+  const roomNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const r of mergedCampus?.rooms ?? []) {
+      map[r.id] = r.displayName;
+    }
+    return map;
+  }, [mergedCampus]);
+
+  const evaluatedRooms = useMemo(() => {
+    if (!mergedCampus) return [];
+    return mergedCampus.rooms.map((room) => {
+      const reps = mergedCampus.reportsByRoomOnDate[room.id] ?? [];
+      return {
+        room,
+        availability: evaluateRoomAvailability(room, activeDay, activeMin, undefined, reps),
+      };
+    });
+  }, [mergedCampus, activeDay, activeMin]);
+
+  const selectedRoom = useMemo(() => {
+    if (!selectedRoomId || !mergedCampus) return null;
+    return mergedCampus.rooms.find((r) => r.id === selectedRoomId) ?? null;
+  }, [selectedRoomId, mergedCampus]);
+
+  // Community mutation handlers
+  const handleCreateReport = async (
+    roomId: string,
+    reportType: LiveReportType,
+    reason: string,
+    durationMin: number,
+  ) => {
+    const startMin = activeMin;
+    const endMin = Math.min(23 * 60 + 59, startMin + durationMin);
+    const now = new Date();
+    const expires = new Date(now.getTime() + durationMin * 60_000);
+    const report: LiveReport = {
+      id: generateId('rep'),
+      roomId,
+      reportType,
+      reason,
+      date: activeDateYmd,
+      startMin,
+      endMin,
+      createdAt: now.toISOString(),
+      expiresAt: expires.toISOString(),
+      upvotes: 1,
+      reporterToken: clientToken,
+    };
+    await submitLiveReport(report, storageMode);
+    await refreshCommunity();
+  };
+
+  const handleUpvoteReport = async (reportId: string, currentUpvotes: number) => {
+    await upvoteLiveReport(reportId, currentUpvotes, storageMode);
+    await refreshCommunity();
+  };
+
+  const handleDeleteReport = async (reportId: string) => {
+    await deleteLiveReport(reportId, clientToken, storageMode);
+    await refreshCommunity();
+  };
+
+  const handleSubmitSchedule = async (schedule: CommunitySchedule) => {
+    await submitCommunitySchedule(schedule, storageMode);
+    await refreshCommunity();
+  };
+
+  const handleDeleteSchedule = async (scheduleId: string) => {
+    await deleteCommunitySchedule(scheduleId, clientToken, storageMode);
+    await refreshCommunity();
+  };
+
+  const handleJumpToEvent = (ymd: string, startMin: number, roomId: string) => {
+    setShowEventsDrawer(false);
+    setIsLive(false);
+    setCustomDateYmd(ymd);
+    setCustomMin(startMin);
+    setSelectedRoomId(roomId);
+  };
+
+  // Building stats dynamically reflect active duration & special-room filters on the 3D map
+  const { buildingStats, totalEmpty, totalScopedRooms } = useMemo(() => {
+    const stats: Record<string, { empty: number; total: number }> = {};
+    let emptySum = 0;
+    let totalSum = 0;
+    for (const item of evaluatedRooms) {
+      const code = item.room.buildingCode;
+      if (!stats[code]) stats[code] = { empty: 0, total: 0 };
+      if (excludeSpecial && item.room.isSpecialRoom) continue;
+      stats[code].total += 1;
+      totalSum += 1;
+      if (isRoomAvailableForFilter(item.room, item.availability, minFree, excludeSpecial)) {
+        stats[code].empty += 1;
+        emptySum += 1;
+      }
+    }
+    return { buildingStats: stats, totalEmpty: emptySum, totalScopedRooms: totalSum };
+  }, [evaluatedRooms, minFree, excludeSpecial]);
+
+  const availableFloors = useMemo(() => {
+    if (!mergedCampus || selectedBuilding === 'all') return [];
+    const map = new Map<number, string>();
+    for (const r of mergedCampus.rooms) {
+      if (r.buildingCode === selectedBuilding) {
+        if (excludeSpecial && r.isSpecialRoom) continue;
+        map.set(r.floor, r.floorLabel);
+      }
+    }
+    return Array.from(map.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([floor, label]) => ({ floor, label }));
+  }, [mergedCampus, selectedBuilding, excludeSpecial]);
+
+  const favoriteItems = useMemo(() => {
+    const favSet = new Set(favoriteIds);
+    return evaluatedRooms.filter((item) => favSet.has(item.room.id));
+  }, [evaluatedRooms, favoriteIds]);
+
+  const filteredRooms = useMemo(() => {
+    const q = searchQuery.trim();
+    const list = evaluatedRooms.filter(({ room, availability }) => {
+      if (q && !matchesRoomSearch(room, q)) return false;
+      if (selectedBuilding !== 'all' && room.buildingCode !== selectedBuilding) return false;
+      if (selectedFloor !== 'all' && room.floor !== selectedFloor) return false;
+      if (excludeSpecial && room.isSpecialRoom) return false;
+
+      if (
+        minFree === 'now' &&
+        (availability.status === 'OCCUPIED' || availability.status === 'LOCKED')
+      ) {
+        return false;
+      }
+      if (minFree === '60' && (availability.status !== 'EMPTY' || availability.freeMinutes < 60)) {
+        return false;
+      }
+      if (minFree === '120' && (availability.status !== 'EMPTY' || availability.freeMinutes < 120)) {
+        return false;
+      }
+      if (minFree === '180' && (availability.status !== 'EMPTY' || availability.freeMinutes < 180)) {
+        return false;
+      }
+      if (minFree === 'rest' && (availability.status !== 'EMPTY' || !availability.isFreeRestOfDay)) {
+        return false;
+      }
+      return true;
+    });
+
+    return [...list].sort((a, b) => {
+      const rank = (s: string) =>
+        s === 'EMPTY' ? 0 : s === 'SOON_OCCUPIED' ? 1 : s === 'OCCUPIED' ? 2 : 3;
+      const ra = rank(a.availability.status);
+      const rb = rank(b.availability.status);
+      if (ra !== rb) return ra - rb;
+      if (ra === 0) {
+        if (a.availability.isFreeRestOfDay !== b.availability.isFreeRestOfDay) {
+          return a.availability.isFreeRestOfDay ? -1 : 1;
+        }
+        return b.availability.freeMinutes - a.availability.freeMinutes;
+      }
+      if (ra === 2) {
+        return (
+          (a.availability.currentEndsInMinutes ?? 9999) -
+          (b.availability.currentEndsInMinutes ?? 9999)
+        );
+      }
+      return b.availability.freeMinutes - a.availability.freeMinutes;
+    });
+  }, [evaluatedRooms, searchQuery, selectedBuilding, selectedFloor, excludeSpecial, minFree]);
+
+  const hasSearchQuery = searchQuery.trim() !== '';
+  const isFocusedView = selectedBuilding !== 'all' || hasSearchQuery;
+
+  const roomGroups = useMemo(() => {
+    if (!mergedCampus) return [];
+    const byCode = new Map<string, typeof filteredRooms>();
+    for (const item of filteredRooms) {
+      const list = byCode.get(item.room.buildingCode) ?? [];
+      list.push(item);
+      byCode.set(item.room.buildingCode, list);
+    }
+    const groups = mergedCampus.buildings
+      .filter((b) => byCode.has(b.code))
+      .map((b) => {
+        const items = byCode.get(b.code)!;
+        const available = items.filter(
+          (i) => i.availability.status === 'EMPTY' || i.availability.status === 'SOON_OCCUPIED',
+        );
+        const visible = isFocusedView ? items : available.slice(0, GROUP_PREVIEW_COUNT);
+        return {
+          building: b,
+          visible,
+          hiddenCount: isFocusedView ? 0 : items.length - visible.length,
+          stats: buildingStats[b.code] ?? { empty: 0, total: b.roomCount },
+        };
+      })
+      .filter((g) => g.visible.length > 0);
+    if (!isFocusedView) groups.sort((a, b) => b.stats.empty - a.stats.empty);
+    return groups;
+  }, [mergedCampus, filteredRooms, isFocusedView, buildingStats]);
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas text-ink-secondary">
+        <Loader2 className="h-6 w-6 animate-spin text-brand" strokeWidth={1.75} />
+        <p className="text-xs font-medium">아주대학교 시간표와 공지 일정을 불러오는 중...</p>
+      </div>
+    );
+  }
+
+  if (error || !dataset || !mergedCampus) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas p-4">
+        <div className="max-w-md rounded-[10px] border border-vermilion-border bg-surface p-6 text-center">
+          <AlertCircle className="mx-auto h-8 w-8 text-vermilion" strokeWidth={1.75} />
+          <h2 className="mt-3 text-sm font-bold text-ink">데이터를 불러올 수 없습니다</h2>
+          <p className="mt-1 text-xs text-ink-secondary">{error}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const updatedDateStr = new Date(dataset.updatedAt).toLocaleDateString('ko-KR', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  const totalIrregularCount =
+    noticeEvents.length + communitySchedules.length + liveReports.length;
+
+  const activeBuildingMeta =
+    selectedBuilding !== 'all'
+      ? (mergedCampus.buildings.find((b) => b.code === selectedBuilding) ?? null)
+      : null;
+  const activeBuildingStats = activeBuildingMeta
+    ? (buildingStats[activeBuildingMeta.code] ?? {
+        empty: 0,
+        total: activeBuildingMeta.roomCount,
+      })
+    : null;
+
+  return (
+    <div className="min-h-screen bg-white lg:flex lg:h-screen lg:overflow-hidden">
+      {/* Left / Center Stage: 3D Isometric Campus Miniature Map */}
+      <div className="relative flex flex-col lg:h-full lg:min-w-0 lg:flex-1">
+        <HeaderTimeBar
+          semesterLabel={dataset.semesterLabel}
+          emptyCount={totalEmpty}
+          totalCount={totalScopedRooms}
+          isLive={isLive}
+          selectedDate={activeDateYmd}
+          selectedDay={activeDay}
+          queryMin={activeMin}
+          irregularCount={totalIrregularCount}
+          onSelectDate={handleSelectDate}
+          onSelectDay={handleSelectDay}
+          onChangeMinutes={handleChangeMinutes}
+          onShiftMinutes={handleShiftMinutes}
+          onResetLive={handleResetLive}
+          onOpenEventsDrawer={() => setShowEventsDrawer(true)}
+          onOpenRegisterModal={() => setRegisterModalRoom(null)}
+        />
+
+        <div className="relative h-[36vh] min-h-[250px] max-h-[340px] w-full lg:h-full lg:max-h-none lg:min-h-0 lg:flex-1">
+          <CampusMapStage
+            buildingStats={buildingStats}
+            selectedBuilding={selectedBuilding}
+            onSelectBuilding={handleSelectBuilding}
+          />
+
+          {/* Desktop Bottom-Center Floating Filter Dock */}
+          <div className="pointer-events-none absolute inset-x-0 bottom-4 z-30 hidden justify-center px-4 lg:flex">
+            <div className="pointer-events-auto inline-flex items-center gap-0.5 rounded-full bg-white/92 p-1 shadow-[0_6px_24px_rgba(25,31,40,0.1)] ring-1 ring-black/6 backdrop-blur-md">
+              {DESKTOP_DOCK_CHIPS.map(([val, label]) => {
+                const active = minFree === val;
+                return (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setMinFree(active ? 'all' : val)}
+                    className={`h-7 rounded-full px-2.5 text-[12.5px] font-medium ${
+                      active
+                        ? 'bg-grey-900 text-white'
+                        : 'text-grey-700 hover:bg-grey-100'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+              <span className="mx-1 h-3.5 w-px bg-grey-200" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => setExcludeSpecial((v) => !v)}
+                className={`h-7 rounded-full px-2.5 text-[12.5px] font-medium ${
+                  excludeSpecial
+                    ? 'bg-grey-900 text-white'
+                    : 'text-grey-700 hover:bg-grey-100'
+                }`}
+              >
+                실습실 제외
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Right Explorer Panel (Desktop) / Bottom Sheet (Mobile) */}
+      <main className="relative z-20 -mt-3 rounded-t-[20px] bg-white pt-2.5 pb-16 shadow-[0_-6px_24px_rgba(25,31,40,0.07)] lg:mt-0 lg:flex lg:h-full lg:w-[400px] lg:shrink-0 lg:flex-col lg:rounded-none lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px]">
+        {/* Mobile Sheet Handle */}
+        <div
+          className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-grey-200 lg:hidden"
+          aria-hidden="true"
+        />
+
+        {/* Top Sticky Search & Contextual Header */}
+        <div className="sticky top-0 z-20 bg-white pt-1 shadow-[0_1px_0_var(--color-grey-100)] lg:static lg:pt-4">
+          <div className="px-5 lg:pb-3">
+            <SearchBar value={searchQuery} onChange={setSearchQuery} />
+          </div>
+
+          {/* Mobile Horizontal Filter Chips */}
+          <div className="lg:hidden">
+            <FilterPanel
+              buildings={mergedCampus.buildings}
+              selectedBuilding={selectedBuilding}
+              onSelectBuilding={handleSelectBuilding}
+              availableFloors={availableFloors}
+              selectedFloor={selectedFloor}
+              onSelectFloor={setSelectedFloor}
+              minFree={minFree}
+              onChangeMinFree={setMinFree}
+              excludeSpecial={excludeSpecial}
+              onToggleExcludeSpecial={setExcludeSpecial}
+            />
+          </div>
+
+          {/* Desktop Selected Building Header + Floor Chips */}
+          {activeBuildingMeta && activeBuildingStats && (
+            <div className="hidden border-t border-grey-100 px-5 pt-3.5 pb-3 lg:block">
+              <button
+                type="button"
+                onClick={() => handleSelectBuilding('all')}
+                className="inline-flex items-center gap-1 text-[13px] font-medium text-grey-500 hover:text-grey-900"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
+                전체 캠퍼스
+              </button>
+              <div className="mt-1 flex items-baseline justify-between">
+                <h2 className="text-[22px] font-bold tracking-tight text-grey-900">
+                  {activeBuildingMeta.name}
+                </h2>
+                <span className="text-[14px] text-grey-600">
+                  빈 곳 <b className="font-semibold text-sage">{activeBuildingStats.empty}</b> /{' '}
+                  {activeBuildingStats.total}
+                </span>
+              </div>
+
+              {availableFloors.length > 1 && (
+                <div className="mt-3 flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFloor('all')}
+                    className={`h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
+                      selectedFloor === 'all'
+                        ? 'bg-grey-900 text-white'
+                        : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
+                    }`}
+                  >
+                    전체 층
+                  </button>
+                  {availableFloors.map((f) => (
+                    <button
+                      key={f.floor}
+                      type="button"
+                      onClick={() => setSelectedFloor(f.floor)}
+                      className={`h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
+                        selectedFloor === f.floor
+                          ? 'bg-grey-900 text-white'
+                          : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable Room List Body */}
+        <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+          {activeExamPeriod && !activeBuildingMeta && (
+            <div className="px-5 pt-4">
+              <ExamPeriodBanner examPeriod={activeExamPeriod} />
+            </div>
+          )}
+
+          {!activeBuildingMeta && !hasSearchQuery && (
+            <>
+              <FavoritesSection
+                items={favoriteItems}
+                onSelectRoom={(r) => setSelectedRoomId(r.id)}
+              />
+              <div className="hidden px-5 pt-4 pb-0.5 text-[13px] text-grey-500 lg:block">
+                지도에서 건물을 눌러 선택하거나 아래에서 바로 확인하세요
+              </div>
+            </>
+          )}
+
+          {roomGroups.length === 0 ? (
+            <div className="px-5 py-20 text-center">
+              <p className="text-[16px] font-semibold text-grey-900">조건에 맞는 강의실이 없어요</p>
+              <p className="mt-1 text-[14px] text-grey-500">
+                필터를 줄이거나 다른 건물·시간을 골라 보세요.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedBuilding('all');
+                  setSelectedFloor('all');
+                  setMinFree('all');
+                  setExcludeSpecial(false);
+                }}
+                className="mt-5 h-10 rounded-full bg-grey-100 px-4 text-[14px] font-medium text-grey-800 hover:bg-grey-200"
+              >
+                필터 초기화
+              </button>
+            </div>
+          ) : activeBuildingMeta && !hasSearchQuery ? (
+            /* Single Selected Building Room List */
+            <div>
+              {/* Mobile Selected Building Subheader */}
+              <div className="flex items-baseline justify-between px-5 pt-4 pb-2 lg:hidden">
+                <h2 className="text-[19px] font-bold text-grey-900">{activeBuildingMeta.name}</h2>
+                {activeBuildingStats && (
+                  <span className="text-[14px] text-grey-600">
+                    빈 곳 <b className="font-semibold text-sage">{activeBuildingStats.empty}</b> /{' '}
+                    {activeBuildingStats.total}
+                  </span>
+                )}
+              </div>
+              <div className="lg:pt-1">
+                {filteredRooms.map(({ room, availability }) => (
+                  <RoomRow
+                    key={room.id}
+                    room={room}
+                    availability={availability}
+                    onSelect={(r) => setSelectedRoomId(r.id)}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : (
+            /* Grouped All-Campus or Search Results List */
+            roomGroups.map((g, idx) => (
+              <section key={g.building.code}>
+                {idx > 0 && <div className="h-2 bg-grey-100" />}
+                <div className="flex items-baseline justify-between px-5 pt-5 pb-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSelectBuilding(g.building.code)}
+                    className="inline-flex items-center gap-1 text-left text-[18px] font-bold text-grey-900 hover:text-brand"
+                  >
+                    <span>{g.building.name}</span>
+                    <ChevronRight className="h-4 w-4 text-grey-400" strokeWidth={2} />
+                  </button>
+                  <span className="text-[13px] text-grey-600">
+                    빈 곳 <b className="font-semibold text-sage">{g.stats.empty}</b> /{' '}
+                    {g.stats.total}
+                  </span>
+                </div>
+                <div>
+                  {g.visible.map(({ room, availability }) => (
+                    <RoomRow
+                      key={room.id}
+                      room={room}
+                      availability={availability}
+                      onSelect={(r) => setSelectedRoomId(r.id)}
+                    />
+                  ))}
+                </div>
+                {g.hiddenCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleSelectBuilding(g.building.code)}
+                    className="flex w-full items-center justify-center gap-0.5 py-3 text-[13px] font-medium text-grey-600 hover:bg-grey-50"
+                  >
+                    {g.stats.total}곳 모두 보기
+                    <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+                  </button>
+                )}
+              </section>
+            ))
+          )}
+
+          <footer className="mt-8 border-t border-grey-100 px-5 pt-5 pb-8 text-[12px] leading-relaxed text-grey-500">
+            <p>
+              {dataset.semesterLabel} 개설과목 {dataset.totalCourses.toLocaleString()}건과 학교
+              공지 {noticeEvents.length}건을 바탕으로 보여 드려요.
+            </p>
+            <p className="mt-0.5">시간표 기준일 {updatedDateStr}</p>
+          </footer>
+        </div>
+      </main>
+
+      {selectedRoom && (
+        <RoomDetailModal
+          room={selectedRoom}
+          selectedDate={activeDateYmd}
+          initialDay={activeDay}
+          queryMin={activeMin}
+          activeExamPeriod={activeExamPeriod}
+          activeReports={mergedCampus.reportsByRoomOnDate[selectedRoom.id] ?? []}
+          clientToken={clientToken}
+          isFavorite={favoriteIds.includes(selectedRoom.id)}
+          onToggleFavorite={toggleFavorite}
+          onCreateReport={handleCreateReport}
+          onUpvoteReport={handleUpvoteReport}
+          onDeleteReport={handleDeleteReport}
+          onDeleteSchedule={handleDeleteSchedule}
+          onOpenRegisterForRoom={(r) => setRegisterModalRoom(r)}
+          onClose={() => setSelectedRoomId(null)}
+        />
+      )}
+
+      {showEventsDrawer && (
+        <IrregularEventsDrawer
+          noticeEvents={noticeEvents}
+          examPeriods={examPeriods}
+          communitySchedules={communitySchedules}
+          liveReports={liveReports}
+          roomNameMap={roomNameMap}
+          clientToken={clientToken}
+          onJumpToEvent={handleJumpToEvent}
+          onJumpToDate={handleSelectDate}
+          onDeleteSchedule={handleDeleteSchedule}
+          onDeleteReport={handleDeleteReport}
+          onOpenRegisterModal={() => setRegisterModalRoom(null)}
+          onClose={() => setShowEventsDrawer(false)}
+        />
+      )}
+
+      {registerModalRoom !== undefined && (
+        <ScheduleRegisterModal
+          rooms={mergedCampus.rooms}
+          initialRoom={registerModalRoom}
+          defaultDate={activeDateYmd}
+          defaultDay={activeDay}
+          clientToken={clientToken}
+          onSubmit={handleSubmitSchedule}
+          onClose={() => setRegisterModalRoom(undefined)}
+        />
+      )}
+    </div>
+  );
+}

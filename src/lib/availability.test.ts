@@ -1,0 +1,297 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildDayTimeline,
+  evaluateRoomAvailability,
+  findActiveExamPeriod,
+  formatDurationKo,
+  formatMinutes,
+  getDateForDayInSameWeek,
+  matchesRoomSearch,
+  mergeRoomsWithExternalEvents,
+} from './availability';
+import type {
+  Classroom,
+  CommunitySchedule,
+  LiveReport,
+  NoticeEvent,
+} from '../types/timetable';
+
+function makeRoom(overrides: Partial<Classroom> = {}): Classroom {
+  return {
+    id: 'paldal-409',
+    buildingCode: 'paldal',
+    buildingName: '팔달관',
+    shortName: '팔',
+    roomNumber: '409',
+    shortCode: '팔409',
+    displayName: '팔달관 409호',
+    floor: 4,
+    floorLabel: '4층',
+    isSpecialRoom: false,
+    roomNote: '',
+    schedules: {
+      mon: [
+        {
+          startMin: 540, // 09:00
+          endMin: 615, // 10:15
+          title: 'AI개론',
+          professor: '김교수',
+          department: '소프트웨어학과',
+          courseCode: 'SWE101',
+          level: 'undergrad',
+          rawTime: '월A',
+        },
+        {
+          startMin: 625, // 10:25
+          endMin: 705, // 11:45
+          title: '자료구조',
+          professor: '이교수',
+          department: '소프트웨어학과',
+          courseCode: 'SWE201',
+          level: 'undergrad',
+          rawTime: '월B',
+        },
+        {
+          startMin: 900, // 15:00
+          endMin: 975, // 16:15
+          title: '운영체제',
+          professor: '박교수',
+          department: '소프트웨어학과',
+          courseCode: 'SWE301',
+          level: 'undergrad',
+          rawTime: '월E',
+        },
+      ],
+      tue: [],
+      wed: [],
+      thu: [],
+      fri: [],
+      sat: [],
+      sun: [],
+    },
+    ...overrides,
+  };
+}
+
+describe('evaluateRoomAvailability', () => {
+  it('detects OCCUPIED and computes both currentEndsInMinutes and back-to-back nextEmptyAtMin', () => {
+    const room = makeRoom();
+    const res = evaluateRoomAvailability(room, 'mon', 570); // 09:30
+    expect(res.status).toBe('OCCUPIED');
+    expect(res.currentSession?.title).toBe('AI개론');
+    expect(res.currentEndsInMinutes).toBe(45);
+    expect(res.nextSession?.title).toBe('자료구조');
+    expect(res.nextEmptyAtMin).toBe(705);
+  });
+
+  it('detects SOON_OCCUPIED during short break before next class', () => {
+    const room = makeRoom();
+    const res = evaluateRoomAvailability(room, 'mon', 618);
+    expect(res.status).toBe('SOON_OCCUPIED');
+    expect(res.prevSession?.title).toBe('AI개론');
+    expect(res.nextSession?.title).toBe('자료구조');
+    expect(res.freeMinutes).toBe(7);
+    expect(res.emptyUntilMin).toBe(625);
+  });
+
+  it('detects EMPTY with multi-hour free gap and prev/next context', () => {
+    const room = makeRoom();
+    const res = evaluateRoomAvailability(room, 'mon', 720);
+    expect(res.status).toBe('EMPTY');
+    expect(res.prevSession?.title).toBe('자료구조');
+    expect(res.nextSession?.title).toBe('운영체제');
+    expect(res.emptyUntilMin).toBe(900);
+    expect(res.freeMinutes).toBe(180);
+    expect(res.isFreeRestOfDay).toBe(false);
+  });
+
+  it('detects free for rest of day after last lecture', () => {
+    const room = makeRoom();
+    const res = evaluateRoomAvailability(room, 'mon', 1000);
+    expect(res.status).toBe('EMPTY');
+    expect(res.isFreeRestOfDay).toBe(true);
+    expect(res.emptyUntilMin).toBeNull();
+    expect(res.freeMinutes).toBe(320);
+  });
+});
+
+describe('mergeRoomsWithExternalEvents (Notice + Club + LiveReport)', () => {
+  const baseRoom = makeRoom();
+  const baseBuildings = [{ code: 'paldal', name: '팔달관', shortName: '팔', roomCount: 1 }];
+
+  const noticeEvent: NoticeEvent = {
+    id: 'notice-379536-paldal-409-2026-12-03-1080',
+    sourceType: 'NOTICE',
+    articleNo: '379536',
+    title: '제6회 산업수학프로그래밍 경진대회',
+    category: '행사',
+    department: '수학과',
+    date: '2026-12-03',
+    startMin: 1080, // 18:00
+    endMin: 1200, // 20:00
+    room: {
+      id: 'paldal-409',
+      buildingCode: 'paldal',
+      buildingName: '팔달관',
+      shortName: '팔',
+      roomNumber: '409',
+      shortCode: '팔409',
+      displayName: '팔달관 409호',
+      floor: 4,
+      floorLabel: '4층',
+    },
+    sourceUrl: 'https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=379536',
+  };
+
+  const weeklyClub: CommunitySchedule = {
+    id: 'sch-club-1',
+    roomId: 'paldal-409',
+    roomSnapshot: noticeEvent.room,
+    category: 'CLUB',
+    organization: '중앙동아리 A.M.I',
+    title: '정기 세미나',
+    scope: 'WEEKLY',
+    day: 'wed',
+    startMin: 1140, // 19:00
+    endMin: 1260, // 21:00
+    createdAt: '2026-11-30T00:00:00Z',
+    creatorToken: 'tok-1',
+  };
+
+  const lockReport: LiveReport = {
+    id: 'rep-lock-1',
+    roomId: 'paldal-409',
+    reportType: 'LOCKED',
+    reason: '출입문 잠김',
+    date: '2026-11-30',
+    startMin: 720, // 12:00
+    endMin: 900, // 15:00
+    createdAt: '2026-11-30T03:00:00Z',
+    expiresAt: '2099-12-31T00:00:00Z',
+    upvotes: 2,
+    reporterToken: 'tok-2',
+  };
+
+  const inUseReport: LiveReport = {
+    id: 'rep-use-1',
+    roomId: 'paldal-409',
+    reportType: 'IN_USE',
+    reason: '동아리/학회 모임',
+    date: '2026-11-30',
+    startMin: 1000, // 16:40
+    endMin: 1090, // 18:10
+    createdAt: '2026-11-30T07:40:00Z',
+    expiresAt: '2099-12-31T00:00:00Z',
+    upvotes: 1,
+    reporterToken: 'tok-3',
+  };
+
+  it('applies notice events ONLY on the matching calendar date', () => {
+    const onDec3 = mergeRoomsWithExternalEvents(
+      [baseRoom],
+      baseBuildings,
+      '2026-12-03',
+      'thu',
+      [noticeEvent],
+      [],
+      [],
+    );
+    const avDec3 = evaluateRoomAvailability(onDec3.rooms[0], 'thu', 1100); // 18:20
+    expect(avDec3.status).toBe('OCCUPIED');
+    expect(avDec3.currentSession?.source).toBe('NOTICE');
+    expect(avDec3.currentSession?.title).toContain('산업수학');
+
+    const onDec10 = mergeRoomsWithExternalEvents(
+      [baseRoom],
+      baseBuildings,
+      '2026-12-10',
+      'thu',
+      [noticeEvent],
+      [],
+      [],
+    );
+    const avDec10 = evaluateRoomAvailability(onDec10.rooms[0], 'thu', 1100);
+    expect(avDec10.status).toBe('EMPTY');
+  });
+
+  it('applies WEEKLY club schedules on matching weekday', () => {
+    const onWed = mergeRoomsWithExternalEvents(
+      [baseRoom],
+      baseBuildings,
+      '2026-12-02',
+      'wed',
+      [],
+      [weeklyClub],
+      [],
+    );
+    const avWed = evaluateRoomAvailability(onWed.rooms[0], 'wed', 1170); // 19:30
+    expect(avWed.status).toBe('OCCUPIED');
+    expect(avWed.currentSession?.source).toBe('CLUB');
+    expect(avWed.currentSession?.organization).toBe('중앙동아리 A.M.I');
+  });
+
+  it('applies LOCKED and IN_USE live reports on today date', () => {
+    const merged = mergeRoomsWithExternalEvents(
+      [baseRoom],
+      baseBuildings,
+      '2026-11-30',
+      'mon',
+      [],
+      [],
+      [lockReport, inUseReport],
+    );
+    const room = merged.rooms[0];
+    const reports = merged.reportsByRoomOnDate[room.id] ?? [];
+
+    const avLocked = evaluateRoomAvailability(room, 'mon', 750, 1320, reports); // 12:30
+    expect(avLocked.status).toBe('LOCKED');
+    expect(avLocked.activeLockReport?.id).toBe('rep-lock-1');
+
+    const avInUse = evaluateRoomAvailability(room, 'mon', 1020, 1320, reports); // 17:00
+    expect(avInUse.status).toBe('OCCUPIED');
+    expect(avInUse.currentSession?.source).toBe('LIVE_REPORT');
+  });
+
+  it('detects active official exam period for dates inside range only', () => {
+    const periods = [
+      {
+        id: 'exam-2026-12-15-2026-12-21',
+        title: '2학기 기말시험',
+        startDate: '2026-12-15',
+        endDate: '2026-12-21',
+        sourceUrl: 'https://www.ajou.ac.kr/kr/bachelor/schedule.do',
+      },
+    ];
+    expect(findActiveExamPeriod('2026-12-14', periods)).toBeNull();
+    expect(findActiveExamPeriod('2026-12-15', periods)?.title).toBe('2학기 기말시험');
+    expect(findActiveExamPeriod('2026-12-18', periods)?.title).toBe('2학기 기말시험');
+    expect(findActiveExamPeriod('2026-12-21', periods)?.title).toBe('2학기 기말시험');
+    expect(findActiveExamPeriod('2026-12-22', periods)).toBeNull();
+  });
+});
+
+describe('buildDayTimeline & search & date helpers', () => {
+  it('interleaves LECTURE and EMPTY segments', () => {
+    const room = makeRoom();
+    const segments = buildDayTimeline(room, 'mon', 480, 1320);
+    expect(segments.map((s) => `${s.type}:${s.startMin}-${s.endMin}`)).toEqual([
+      'EMPTY:480-540',
+      'LECTURE:540-615',
+      'LECTURE:625-705',
+      'EMPTY:705-900',
+      'LECTURE:900-975',
+      'EMPTY:975-1320',
+    ]);
+  });
+
+  it('maps weekday buttons within same week', () => {
+    expect(getDateForDayInSameWeek('2026-11-30', 'thu')).toBe('2026-12-03');
+    expect(getDateForDayInSameWeek('2026-11-30', 'mon')).toBe('2026-11-30');
+  });
+
+  it('matches search queries and formats durations', () => {
+    expect(matchesRoomSearch(makeRoom(), '팔409')).toBe(true);
+    expect(formatMinutes(885)).toBe('14:45');
+    expect(formatDurationKo(185)).toBe('3시간 5분');
+  });
+});

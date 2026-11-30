@@ -1,0 +1,36 @@
+import type { Classroom, RoomAvailability } from '../types/timetable';
+import { RoomRow } from './RoomRow';
+
+interface FavoriteItem {
+  room: Classroom;
+  availability: RoomAvailability;
+}
+
+interface FavoritesSectionProps {
+  items: FavoriteItem[];
+  onSelectRoom: (room: Classroom) => void;
+}
+
+export function FavoritesSection({ items, onSelectRoom }: FavoritesSectionProps) {
+  if (items.length === 0) return null;
+
+  return (
+    <section>
+      <div className="px-5 pt-6 pb-2">
+        <h2 className="text-[19px] font-bold text-grey-900">즐겨찾기</h2>
+      </div>
+      <div>
+        {items.map(({ room, availability }) => (
+          <RoomRow
+            key={room.id}
+            room={room}
+            availability={availability}
+            showBuildingName
+            onSelect={onSelectRoom}
+          />
+        ))}
+      </div>
+      <div className="mt-2 h-2 bg-grey-100" />
+    </section>
+  );
+}

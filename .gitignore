@@ -1,0 +1,13 @@
+node_modules/
+dist/
+data/raw/
+data/community-local.json
+__pycache__/
+*.pyc
+*.tsbuildinfo
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.local
+.env.*.local
