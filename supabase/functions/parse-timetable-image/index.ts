@@ -2,6 +2,8 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const VALID_DAYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
 const MAX_BASE64_LEN = 4.5 * 1024 * 1024;
 const GEMINI_ENDPOINT = 'https://generativelanguage.googleapis.com/v1/interactions';
+const DEFAULT_PRIMARY_MODEL = 'gemini-4-hydrogen';
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
 const MINUTE_LIMIT = 3;
 const MINUTE_WINDOW_MS = 60_000;
@@ -28,6 +30,7 @@ const TIMETABLE_PROMPT = [
   '5. 교수명이 적혀 있으면 professorText에, 없으면 ""을 넣으세요.',
   '6. 휴대폰 상단 상태바(시간/배터리), 하단 네비게이션 바, 광고 배너는 무시하세요.',
   '7. 시간표 격자가 전혀 보이지 않는 이미지라면 isTimetable을 false로, blocks를 []로 반환하세요.',
+  '8. 반드시 설명 없이 {"isTimetable": boolean, "blocks": [{"day":"mon|tue|wed|thu|fri|sat|sun","startTime":"HH:MM","endTime":"HH:MM","titleText":"","roomText":"","professorText":""}]} 형식의 순수 JSON 객체만 출력하세요.',
 ].join('\n');
 
 const RESPONSE_SCHEMA = {
@@ -105,10 +108,85 @@ function extractTextFromInteractionResponse(data: Record<string, unknown>): stri
     }
     if (parts.length > 0) return parts.join('');
   }
+  const outputs = data.outputs;
+  if (Array.isArray(outputs)) {
+    const parts: string[] = [];
+    for (const item of outputs) {
+      if (!item || typeof item !== 'object') continue;
+      const p = item as Record<string, unknown>;
+      if (p.type === 'text' && typeof p.text === 'string') {
+        parts.push(p.text);
+      }
+    }
+    if (parts.length > 0) return parts.join('');
+  }
   if (typeof data.output_text === 'string' && data.output_text.trim()) {
     return data.output_text;
   }
   return null;
+}
+
+function summarizeGeminiError(status: number, errText: string): string {
+  if (status === 401 || status === 403) {
+    return `Gemini API 키가 유효하지 않거나 접근 권한이 없습니다 (HTTP ${status}).`;
+  }
+  if (status === 429) {
+    return 'AI 분석 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요 (HTTP 429).';
+  }
+  let detail = '';
+  try {
+    const parsed = JSON.parse(errText) as { error?: { message?: string } };
+    if (typeof parsed?.error?.message === 'string') {
+      detail = parsed.error.message.trim();
+    }
+  } catch {
+    detail = errText.trim();
+  }
+  const shortDetail = detail.replace(/\s+/g, ' ').slice(0, 140);
+  if (shortDetail) {
+    return `AI 응답 오류가 발생했습니다 (HTTP ${status}: ${shortDetail}).`;
+  }
+  return `시간표 이미지를 분석하는 중 AI 응답 오류가 발생했습니다 (HTTP ${status}).`;
+}
+
+async function callGeminiInteraction(params: {
+  apiKey: string;
+  model: string;
+  cleanBase64: string;
+  mimeType: string;
+  signal: AbortSignal;
+  useStructuredFormat: boolean;
+}): Promise<Response> {
+  const payload: Record<string, unknown> = {
+    model: params.model,
+    store: false,
+    input: [
+      { type: 'text', text: TIMETABLE_PROMPT },
+      { type: 'image', data: params.cleanBase64, mime_type: params.mimeType },
+    ],
+  };
+
+  if (params.useStructuredFormat) {
+    payload.generation_config = { thinking_level: 'low' };
+    payload.response_format = [
+      {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: RESPONSE_SCHEMA,
+      },
+    ];
+  }
+
+  return fetch(GEMINI_ENDPOINT, {
+    method: 'POST',
+    signal: params.signal,
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': params.apiKey,
+      'Api-Revision': '2026-05-20',
+    },
+    body: JSON.stringify(payload),
+  });
 }
 
 function sanitizeParsedPayload(raw: unknown) {
@@ -177,38 +255,60 @@ Deno.serve(async (req: Request) => {
     return jsonResponse(429, { error: rateResult.message });
   }
 
-  const model = (Deno.env.get('GEMINI_VISION_MODEL') ?? '').trim() || 'gemini-4-hydrogen';
+  const primaryModel = (Deno.env.get('GEMINI_VISION_MODEL') ?? '').trim() || DEFAULT_PRIMARY_MODEL;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 25_000);
 
   try {
-    const geminiRes = await fetch(GEMINI_ENDPOINT, {
-      method: 'POST',
+    let geminiRes = await callGeminiInteraction({
+      apiKey,
+      model: primaryModel,
+      cleanBase64,
+      mimeType,
       signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-        'Api-Revision': '2026-05-20',
-      },
-      body: JSON.stringify({
-        model,
-        store: false,
-        generation_config: { thinking_level: 'low' },
-        input: [
-          { type: 'text', text: TIMETABLE_PROMPT },
-          { type: 'image', data: cleanBase64, mime_type: mimeType },
-        ],
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: RESPONSE_SCHEMA,
-        },
-      }),
+      useStructuredFormat: true,
     });
 
+    if (!geminiRes.ok && geminiRes.status === 400) {
+      geminiRes = await callGeminiInteraction({
+        apiKey,
+        model: primaryModel,
+        cleanBase64,
+        mimeType,
+        signal: controller.signal,
+        useStructuredFormat: false,
+      });
+    }
+
+    if (
+      !geminiRes.ok &&
+      (geminiRes.status === 404 || geminiRes.status === 429 || geminiRes.status === 503) &&
+      primaryModel !== FALLBACK_MODEL
+    ) {
+      geminiRes = await callGeminiInteraction({
+        apiKey,
+        model: FALLBACK_MODEL,
+        cleanBase64,
+        mimeType,
+        signal: controller.signal,
+        useStructuredFormat: true,
+      });
+      if (!geminiRes.ok && geminiRes.status === 400) {
+        geminiRes = await callGeminiInteraction({
+          apiKey,
+          model: FALLBACK_MODEL,
+          cleanBase64,
+          mimeType,
+          signal: controller.signal,
+          useStructuredFormat: false,
+        });
+      }
+    }
+
     if (!geminiRes.ok) {
+      const errText = await geminiRes.text().catch(() => '');
       return jsonResponse(502, {
-        error: '시간표 이미지를 분석하는 중 AI 응답 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+        error: summarizeGeminiError(geminiRes.status, errText),
       });
     }
 
@@ -224,7 +324,13 @@ Deno.serve(async (req: Request) => {
       .trim()
       .replace(/^```(?:json)?\s*/i, '')
       .replace(/\s*```$/, '');
-    const parsed = sanitizeParsedPayload(JSON.parse(cleanedJsonText));
+    const firstBrace = cleanedJsonText.indexOf('{');
+    const lastBrace = cleanedJsonText.lastIndexOf('}');
+    const jsonCandidate =
+      firstBrace !== -1 && lastBrace > firstBrace
+        ? cleanedJsonText.slice(firstBrace, lastBrace + 1)
+        : cleanedJsonText;
+    const parsed = sanitizeParsedPayload(JSON.parse(jsonCandidate));
     if (!parsed) {
       return jsonResponse(502, {
         error: '시간표 분석 형식이 올바르지 않습니다. 다시 시도해 주세요.',
