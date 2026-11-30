@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, ArrowLeft, ChevronRight, ShieldAlert } from 'lucide-react';
 import type {
   Classroom,
@@ -144,6 +144,52 @@ export default function App() {
   const [registerModalRoom, setRegisterModalRoom] = useState<Classroom | null | undefined>(
     undefined,
   );
+  const [mobileSheetMode, setMobileSheetMode] = useState<'default' | 'collapsed' | 'expanded'>(
+    'default',
+  );
+  const [isDraggingSheetHandle, setIsDraggingSheetHandle] = useState(false);
+  const sheetDragStartYRef = useRef<number | null>(null);
+  const sheetDragMovedRef = useRef(false);
+
+  const handleSheetHandlePointerDown = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    sheetDragStartYRef.current = e.clientY;
+    sheetDragMovedRef.current = false;
+    setIsDraggingSheetHandle(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }, []);
+
+  const handleSheetHandlePointerMove = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    if (sheetDragStartYRef.current === null) return;
+    if (Math.abs(e.clientY - sheetDragStartYRef.current) > 8) {
+      sheetDragMovedRef.current = true;
+    }
+  }, []);
+
+  const handleSheetHandlePointerEnd = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    const startY = sheetDragStartYRef.current;
+    sheetDragStartYRef.current = null;
+    setIsDraggingSheetHandle(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (startY === null) return;
+
+    const deltaY = e.clientY - startY;
+    if (deltaY > 24) {
+      setMobileSheetMode((prev) => (prev === 'expanded' ? 'default' : 'collapsed'));
+    } else if (deltaY < -24) {
+      setMobileSheetMode((prev) => (prev === 'collapsed' ? 'default' : 'expanded'));
+    } else if (!sheetDragMovedRef.current) {
+      setMobileSheetMode((prev) => (prev === 'default' ? 'collapsed' : 'default'));
+    }
+  }, []);
+
+  const handleSheetHandleKeyDown = useCallback((e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setMobileSheetMode((prev) => (prev === 'default' ? 'collapsed' : 'default'));
+    }
+  }, []);
 
   const refreshCommunity = useCallback(async () => {
     const state = await fetchCommunityState();
@@ -793,6 +839,13 @@ export default function App() {
     onResetLive: handleResetLive,
   };
 
+  const mobileMapHeightClass =
+    mobileSheetMode === 'collapsed'
+      ? 'h-[62vh] min-h-[360px] max-h-[560px]'
+      : mobileSheetMode === 'expanded'
+        ? 'h-0 min-h-0 max-h-0 overflow-hidden'
+        : 'h-[36vh] min-h-[250px] max-h-[340px]';
+
   return (
     <div className="min-h-screen bg-white lg:flex lg:h-screen lg:overflow-hidden">
       {/* Left / Center Stage: 3D Isometric Campus Miniature Map */}
@@ -806,7 +859,9 @@ export default function App() {
           mobileTimeSelector={<TimeSelector variant="mobile" {...timeSelectorProps} />}
         />
 
-        <div className="relative h-[36vh] min-h-[250px] max-h-[340px] w-full lg:h-full lg:max-h-none lg:min-h-0 lg:flex-1">
+        <div
+          className={`relative w-full transition-[height,min-height,max-height] duration-200 ease-out lg:h-full lg:max-h-none lg:min-h-0 lg:flex-1 lg:overflow-visible ${mobileMapHeightClass}`}
+        >
           <CampusMapStage
             buildingStats={buildingStats}
             selectedBuilding={selectedBuilding}
@@ -831,12 +886,34 @@ export default function App() {
       </div>
 
       {/* Right Explorer Panel (Desktop) / Bottom Sheet (Mobile) */}
-      <main className="relative z-20 -mt-3 rounded-t-[20px] bg-white pt-2.5 pb-16 shadow-[0_-6px_24px_rgba(25,31,40,0.07)] lg:mt-0 lg:flex lg:h-full lg:w-[400px] lg:shrink-0 lg:flex-col lg:rounded-none lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px]">
+      <main
+        className={`relative z-20 rounded-t-[20px] bg-white pb-16 shadow-[0_-6px_24px_rgba(25,31,40,0.07)] lg:mt-0 lg:flex lg:h-full lg:w-[400px] lg:shrink-0 lg:flex-col lg:rounded-none lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px] ${
+          mobileSheetMode === 'expanded' ? 'mt-0' : '-mt-3'
+        }`}
+      >
         {/* Mobile Sheet Handle */}
-        <div
-          className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-grey-200 lg:hidden"
-          aria-hidden="true"
-        />
+        <button
+          type="button"
+          onPointerDown={handleSheetHandlePointerDown}
+          onPointerMove={handleSheetHandlePointerMove}
+          onPointerUp={handleSheetHandlePointerEnd}
+          onPointerCancel={handleSheetHandlePointerEnd}
+          onKeyDown={handleSheetHandleKeyDown}
+          aria-label={
+            mobileSheetMode === 'collapsed'
+              ? '강의실 목록 시트 올리기'
+              : '강의실 목록 시트 내리거나 올리기'
+          }
+          aria-expanded={mobileSheetMode !== 'collapsed'}
+          className="flex w-full touch-none items-center justify-center pt-2.5 pb-2.5 select-none lg:hidden"
+        >
+          <span
+            className={`h-1 rounded-full transition-all ${
+              isDraggingSheetHandle ? 'w-12 bg-grey-400' : 'w-9 bg-grey-200'
+            }`}
+            aria-hidden="true"
+          />
+        </button>
 
         {/* Top Sticky Search & Contextual Header */}
         <div className="sticky top-0 z-20 bg-white pt-1 shadow-[0_1px_0_var(--color-grey-100)] lg:static lg:pt-4">
