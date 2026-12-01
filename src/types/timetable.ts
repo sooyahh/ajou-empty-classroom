@@ -292,3 +292,23 @@ export interface MyFreeGap {
   prevClass: GapAnchorClass | null;
   nextClass: GapAnchorClass | null;
 }
+
+export type ReservationChannelType = 'ONLINE_PORTAL' | 'OFFICE_APPLICATION' | 'RESTRICTED';
+
+export interface ReservationLink {
+  label: string;
+  url: string;
+}
+
+export interface RoomReservationGuide {
+  id: string;
+  channelType: ReservationChannelType;
+  badge: string;
+  officeName: string;
+  officeLocation?: string;
+  officePhone?: string;
+  leadTime?: string;
+  summary: string;
+  primaryLink?: ReservationLink;
+  showStudyAlternatives?: boolean;
+}

@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  Building2,
   CalendarPlus,
+  ChevronDown,
+  Clock,
   ExternalLink,
   Hand,
   Lock,
+  MapPin,
   Moon,
+  Phone,
   ShieldAlert,
   Star,
   ThumbsUp,
@@ -31,6 +36,7 @@ import {
   formatDurationKo,
   formatMinutes,
 } from '../lib/availability';
+import { getStudyAlternativeLink, resolveRoomReservationGuide } from '../lib/roomReservation';
 
 interface RoomDetailModalProps {
   room: Classroom;
@@ -102,11 +108,13 @@ export function RoomDetailModal({
   const [selectedReason, setSelectedReason] = useState(IN_USE_REASONS[0]);
   const [durationMin, setDurationMin] = useState(90);
   const [submitting, setSubmitting] = useState(false);
+  const [showReservationGuide, setShowReservationGuide] = useState(false);
 
   useEffect(() => {
     setActiveDay(initialDay);
     setShowInUseForm(false);
     setSelectedSession(null);
+    setShowReservationGuide(false);
   }, [initialDay, room.id]);
 
   useEffect(() => {
@@ -191,6 +199,15 @@ export function RoomDetailModal({
       : availability.status === 'SOON_OCCUPIED'
         ? 'bg-ochre-soft'
         : 'bg-grey-50';
+
+  const reservationGuide = resolveRoomReservationGuide(room);
+  const studyAlternative = getStudyAlternativeLink();
+  const reservationBadgeTone =
+    reservationGuide.channelType === 'ONLINE_PORTAL'
+      ? 'bg-brand-soft text-brand'
+      : reservationGuide.channelType === 'RESTRICTED'
+        ? 'bg-grey-200 text-grey-700'
+        : 'bg-white text-grey-700';
 
   return (
     <div
@@ -281,7 +298,22 @@ export function RoomDetailModal({
                   )}
                   <div className="min-w-0 leading-snug">
                     <div className="font-semibold">{pol.title}</div>
-                    <p className="mt-0.5 text-[12.5px] opacity-90">{pol.description}</p>
+                    <p className="mt-0.5 text-[12.5px] opacity-90">
+                      {pol.description}
+                      {pol.sourceUrl && (
+                        <>
+                          {' '}
+                          <a
+                            href={pol.sourceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-semibold underline underline-offset-2"
+                          >
+                            {pol.sourceLabel ?? '안내 원문'}
+                          </a>
+                        </>
+                      )}
+                    </p>
                   </div>
                 </div>
               );
@@ -891,6 +923,107 @@ export function RoomDetailModal({
               )}
             </div>
           )}
+
+          {/* Collapsible Room Reservation Guide */}
+          <div className="mt-5 rounded-[14px] bg-grey-50">
+            <button
+              type="button"
+              onClick={() => setShowReservationGuide((v) => !v)}
+              aria-expanded={showReservationGuide}
+              className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Building2 className="h-4 w-4 shrink-0 text-grey-600" strokeWidth={1.75} />
+                  <span className="text-[13px] font-semibold text-grey-900">
+                    스터디·회의 대관 안내
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${reservationBadgeTone}`}
+                  >
+                    {reservationGuide.badge}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate pl-5.5 text-[12px] text-grey-500">
+                  {reservationGuide.officeName}
+                </p>
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-grey-400 transition-transform ${
+                  showReservationGuide ? 'rotate-180' : ''
+                }`}
+                strokeWidth={1.75}
+              />
+            </button>
+
+            {showReservationGuide && (
+              <div className="border-t border-grey-200/70 px-4 pt-3 pb-3.5 text-[12.5px] text-grey-700">
+                <p className="leading-relaxed">{reservationGuide.summary}</p>
+
+                {(reservationGuide.officeLocation ||
+                  reservationGuide.officePhone ||
+                  reservationGuide.leadTime) && (
+                  <div className="mt-2.5 space-y-1 text-[12px] text-grey-600">
+                    {reservationGuide.officeLocation && (
+                      <div className="flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-grey-400" strokeWidth={1.75} />
+                        <span>위치: {reservationGuide.officeLocation}</span>
+                      </div>
+                    )}
+                    {reservationGuide.officePhone && (
+                      <div className="flex items-center gap-1.5">
+                        <Phone className="h-3.5 w-3.5 shrink-0 text-grey-400" strokeWidth={1.75} />
+                        <span>
+                          문의:{' '}
+                          <a
+                            href={`tel:${reservationGuide.officePhone}`}
+                            className="font-medium text-brand hover:underline"
+                          >
+                            {reservationGuide.officePhone}
+                          </a>
+                        </span>
+                      </div>
+                    )}
+                    {reservationGuide.leadTime && (
+                      <div className="flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5 shrink-0 text-grey-400" strokeWidth={1.75} />
+                        <span>{reservationGuide.leadTime}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {reservationGuide.primaryLink && (
+                  <div className="mt-3">
+                    <a
+                      href={reservationGuide.primaryLink.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold text-brand shadow-[0_1px_2px_rgba(0,0,0,0.06)] transition-colors hover:bg-brand-soft"
+                    >
+                      {reservationGuide.primaryLink.label}
+                      <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                    </a>
+                  </div>
+                )}
+
+                {reservationGuide.showStudyAlternatives && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-grey-200/70 pt-2.5 text-[12px] text-grey-600">
+                    <span>2~6인 소규모 스터디·회의라면?</span>
+                    <a
+                      href={studyAlternative.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 font-semibold text-brand hover:underline"
+                    >
+                      {studyAlternative.label}
+                      <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Bottom CTA */}

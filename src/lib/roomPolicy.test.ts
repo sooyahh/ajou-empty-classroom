@@ -48,12 +48,14 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
     }
   });
 
-  it('marks architecture studios and project rooms as CAUTION', () => {
+  it('marks architecture studios, project rooms, and hyegang upper lab floors as CAUTION', () => {
     const cautionRooms = [
       { id: 'sanhak-308', buildingCode: 'sanhak', floor: 3, expectedBadge: '설계실' },
       { id: 'sanhak-333-1', buildingCode: 'sanhak', floor: 3, expectedBadge: '설계실' },
       { id: 'sanhak-623', buildingCode: 'sanhak', floor: 6, expectedBadge: '프로젝트실' },
       { id: 'paldal-317', buildingCode: 'paldal', floor: 3, expectedBadge: '프로젝트실' },
+      { id: 'hyegang-502', buildingCode: 'hyegang', floor: 5, expectedBadge: '실험·연구층' },
+      { id: 'hyegang-707', buildingCode: 'hyegang', floor: 7, expectedBadge: '실험·연구층' },
     ];
 
     for (const room of cautionRooms) {
@@ -65,11 +67,21 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
     }
   });
 
-  it('keeps normal classrooms like paldal-409 and seongho-101 unrestricted during daytime', () => {
+  it('includes reservation sourceUrl on seongho-135 policy', () => {
+    const summary = evaluateRoomPolicies(
+      { id: 'seongho-135', buildingCode: 'seongho', floor: 1 },
+      BASE_CTX,
+    );
+    expect(summary.activePolicies[0]?.sourceUrl).toBe('https://datasecurity.ajou.ac.kr');
+  });
+
+  it('keeps normal classrooms like paldal-409, seongho-101, and hyegang 1~2F unrestricted during daytime', () => {
     for (const room of [
       { id: 'paldal-409', buildingCode: 'paldal', floor: 4 },
       { id: 'seongho-101', buildingCode: 'seongho', floor: 1 },
       { id: 'yeonam-704', buildingCode: 'yeonam', floor: 7 },
+      { id: 'hyegang-103', buildingCode: 'hyegang', floor: 1 },
+      { id: 'hyegang-209', buildingCode: 'hyegang', floor: 2 },
     ]) {
       const summary = evaluateRoomPolicies(room, BASE_CTX);
       expect(summary.hasRestricted).toBe(false);

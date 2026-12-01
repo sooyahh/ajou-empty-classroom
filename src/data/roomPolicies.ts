@@ -46,6 +46,8 @@ export const ROOM_ACCESS_POLICIES: RoomAccessPolicy[] = [
     description:
       '혁신융합원 공용공간으로 평일 09:00~21:00 온라인 사전 예약 후 이용할 수 있어요.',
     targetGroup: '온라인 사전 예약자',
+    sourceLabel: '혁신융합원 예약 페이지',
+    sourceUrl: 'https://datasecurity.ajou.ac.kr',
   },
   {
     id: 'restricted-special-buildings',
@@ -108,6 +110,16 @@ export const ROOM_ACCESS_POLICIES: RoomAccessPolicy[] = [
     title: '캡스톤·프로젝트 전용 공간',
     description:
       '팀 프로젝트·연구 장비가 배치된 학과 전용 공간일 수 있어 방문 전 이용 가능 여부를 확인해 주세요.',
+  },
+  {
+    id: 'caution-hyegang-labs',
+    level: 'CAUTION',
+    scope: { buildingCode: 'hyegang', floors: [3, 4, 5, 6, 7] },
+    condition: { type: 'ALWAYS' },
+    shortBadge: '실험·연구층',
+    title: '실험·연구 구역 중심 층',
+    description:
+      '혜강관 3층 이상은 이공계·약학계열 실험실과 연구실이 많아 일반 자습 출입이 제한될 수 있어요.',
   },
 
   // --- 야간 참고 안내 (INFO: 방을 잠금 처리하거나 필터에서 제외하지 않음) ---
