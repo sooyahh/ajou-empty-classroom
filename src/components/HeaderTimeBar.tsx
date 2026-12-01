@@ -240,15 +240,15 @@ export function HeaderTimeBar({
       {/* Mobile */}
       <div className="lg:hidden">
         <div className="flex items-center justify-between">
-          <h1 className="flex items-center gap-2 text-[17px] font-bold tracking-tight text-grey-900">
-            <img src={iconSrc} alt="" className="h-6 w-6" />
+          <h1 className="flex min-w-0 items-center gap-2 text-[16px] font-bold tracking-tight whitespace-nowrap text-grey-900">
+            <img src={iconSrc} alt="" className="h-6 w-6 shrink-0" />
             아주 빈강의실
           </h1>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
             <button
               type="button"
               onClick={onOpenMyTimetable}
-              className="rounded-full px-2.5 py-1 text-[13px] font-medium text-grey-700 hover:bg-grey-100"
+              className="rounded-full px-2 py-1 text-[13px] font-medium whitespace-nowrap text-grey-700 hover:bg-grey-100"
             >
               내 시간표
               {myTimetableCount > 0 && (
@@ -258,14 +258,14 @@ export function HeaderTimeBar({
             <button
               type="button"
               onClick={onOpenEventsDrawer}
-              className="rounded-full px-2.5 py-1 text-[13px] font-medium text-grey-700 hover:bg-grey-100"
+              className="rounded-full px-2 py-1 text-[13px] font-medium whitespace-nowrap text-grey-700 hover:bg-grey-100"
             >
               공지·제보 <span className="text-grey-500">{irregularCount}</span>
             </button>
             <button
               type="button"
               onClick={onOpenRegisterModal}
-              className="rounded-full bg-brand px-3 py-1 text-[13px] font-semibold text-on-color"
+              className="ml-0.5 rounded-full bg-brand px-3 py-1 text-[13px] font-semibold whitespace-nowrap text-on-color"
             >
               일정 등록
             </button>
