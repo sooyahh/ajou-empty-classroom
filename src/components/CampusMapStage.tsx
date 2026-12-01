@@ -12,6 +12,8 @@ interface CampusMapStageProps {
   buildingStats: Record<string, BuildingStats>;
   selectedBuilding: string;
   onSelectBuilding: (code: string) => void;
+  isSheetDragging?: boolean;
+  hideMobileControls?: boolean;
 }
 
 const TONE_RING: Record<EmptyTone, string> = {
@@ -27,6 +29,8 @@ export function CampusMapStage({
   buildingStats,
   selectedBuilding,
   onSelectBuilding,
+  isSheetDragging = false,
+  hideMobileControls = false,
 }: CampusMapStageProps) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -158,14 +162,24 @@ export function CampusMapStage({
     >
       {/* Synchronized Isometric Image + Pin Layer */}
       <div
-        ref={contentRef}
         style={{
-          transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+          transform: 'translate3d(0, var(--mobile-map-shift, 0px), 0)',
         }}
-        className={`relative aspect-[1800/1005] w-full max-w-[1180px] shrink-0 ${
-          isDragging ? '' : 'transition-transform duration-150 ease-out'
+        className={`flex h-full w-full items-center justify-center lg:!transform-none ${
+          isSheetDragging
+            ? 'transition-none'
+            : 'transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
         }`}
       >
+        <div
+          ref={contentRef}
+          style={{
+            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+          }}
+          className={`relative aspect-[1800/1005] w-full max-w-[1180px] shrink-0 ${
+            isDragging ? '' : 'transition-transform duration-150 ease-out'
+          }`}
+        >
         <img
           src={`${import.meta.env.BASE_URL}campus-map-official-3d.webp`}
           alt="아주대학교 3D 캠퍼스 미니어처 지도"
@@ -284,12 +298,21 @@ export function CampusMapStage({
             </button>
           );
         })}
+        </div>
       </div>
 
       {/* Zoom & Reset Controls (Bottom-Right) */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className="absolute right-3 bottom-5 z-30 flex items-center gap-1 rounded-full bg-white/90 p-1 shadow-[0_3px_14px_rgba(25,31,40,0.1)] ring-1 ring-black/6 backdrop-blur-md lg:right-4 lg:bottom-4"
+        style={{
+          bottom: 'calc(var(--mobile-sheet-covered, 20px) + 12px)',
+          opacity: 'var(--mobile-controls-opacity, 1)',
+        }}
+        className={`absolute right-3 z-30 flex items-center gap-1 rounded-full bg-white/90 p-1 shadow-[0_3px_14px_rgba(25,31,40,0.1)] ring-1 ring-black/6 backdrop-blur-md lg:right-4 lg:!bottom-4 lg:!opacity-100 ${
+          isSheetDragging
+            ? 'transition-none'
+            : 'transition-[bottom,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+        } ${hideMobileControls ? 'pointer-events-none lg:pointer-events-auto' : ''}`}
       >
         {(zoom > 1.02 || hasSelection) && (
           <button
