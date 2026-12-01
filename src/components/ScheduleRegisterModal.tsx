@@ -522,7 +522,7 @@ export function ScheduleRegisterModal({
           </div>
 
           {/* Date or Weekday + Time */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3">
             {scope === 'ONCE' ? (
               <div>
                 <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">날짜</label>
@@ -557,7 +557,7 @@ export function ScheduleRegisterModal({
               </div>
             )}
 
-            <div>
+            <div className="min-w-0">
               <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
                 사용 시간
               </label>
@@ -566,14 +566,14 @@ export function ScheduleRegisterModal({
                   type="time"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  className="h-10 w-full rounded-[10px] bg-grey-100 px-2.5 text-[13px] font-medium text-grey-900 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
+                  className="h-10 min-w-0 w-full rounded-[10px] bg-grey-100 px-2.5 text-[13px] font-medium text-grey-900 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
                 />
                 <span className="text-grey-400">–</span>
                 <input
                   type="time"
                   value={endTime}
                   onChange={(e) => setEndTime(e.target.value)}
-                  className="h-10 w-full rounded-[10px] bg-grey-100 px-2.5 text-[13px] font-medium text-grey-900 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
+                  className="h-10 min-w-0 w-full rounded-[10px] bg-grey-100 px-2.5 text-[13px] font-medium text-grey-900 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
                 />
               </div>
             </div>
