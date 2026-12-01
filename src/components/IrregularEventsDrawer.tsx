@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpRight, Calendar, ExternalLink, Hand, Lock, Plus, Trash2, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Calendar,
+  CheckCircle2,
+  ExternalLink,
+  Hand,
+  Lock,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   DAY_LABELS,
   type CommunitySchedule,
@@ -7,7 +17,24 @@ import {
   type LiveReport,
   type NoticeEvent,
 } from '../types/timetable';
-import { formatMinutes, getDayKeyFromYmd } from '../lib/availability';
+import {
+  formatMinutes,
+  getDayKeyFromYmd,
+  isVerifiedCommunitySchedule,
+} from '../lib/availability';
+
+const CONFIRMED_SCHEDULES_KEY = 'ajou_confirmed_schedules_v1';
+
+function loadConfirmedScheduleIds(): string[] {
+  try {
+    const raw = localStorage.getItem(CONFIRMED_SCHEDULES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 interface IrregularEventsDrawerProps {
   noticeEvents: NoticeEvent[];
@@ -18,6 +45,7 @@ interface IrregularEventsDrawerProps {
   clientToken: string;
   onJumpToEvent: (date: string, startMin: number, roomId: string) => void;
   onJumpToDate: (date: string) => void;
+  onConfirmSchedule: (scheduleId: string) => void;
   onDeleteSchedule: (scheduleId: string) => void;
   onDeleteReport: (reportId: string) => void;
   onOpenRegisterModal: () => void;
@@ -35,12 +63,26 @@ export function IrregularEventsDrawer({
   clientToken,
   onJumpToEvent,
   onJumpToDate,
+  onConfirmSchedule,
   onDeleteSchedule,
   onDeleteReport,
   onOpenRegisterModal,
   onClose,
 }: IrregularEventsDrawerProps) {
   const [tab, setTab] = useState<DrawerTab>('notice');
+  const [confirmedIds, setConfirmedIds] = useState<string[]>(() => loadConfirmedScheduleIds());
+
+  const handleConfirmClick = (scheduleId: string) => {
+    if (confirmedIds.includes(scheduleId)) return;
+    const next = [...confirmedIds, scheduleId];
+    setConfirmedIds(next);
+    try {
+      localStorage.setItem(CONFIRMED_SCHEDULES_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+    onConfirmSchedule(scheduleId);
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -242,6 +284,9 @@ export function IrregularEventsDrawer({
                 <div className="divide-y divide-grey-100">
                   {communitySchedules.map((sch) => {
                     const isMine = sch.creatorToken === clientToken;
+                    const isVerified = isVerifiedCommunitySchedule(sch);
+                    const confirmCount = sch.confirmations ?? 1;
+                    const alreadyConfirmedByMe = confirmedIds.includes(sch.id);
                     const catLabel =
                       sch.category === 'CLUB'
                         ? '동아리'
@@ -265,6 +310,11 @@ export function IrregularEventsDrawer({
                               · {whenLabel} {formatMinutes(sch.startMin)}–
                               {formatMinutes(sch.endMin)}
                             </span>
+                            {!isVerified && (
+                              <span className="rounded-full bg-ochre-soft px-2 py-0.5 text-[11px] font-semibold text-ochre">
+                                확인 대기 ({confirmCount}/2)
+                              </span>
+                            )}
                           </div>
 
                           {isMine && (
@@ -283,18 +333,41 @@ export function IrregularEventsDrawer({
                           {sch.organization} · {sch.title}
                         </div>
 
-                        {sch.scope === 'ONCE' && sch.date && (
-                          <div className="mt-2 flex justify-end">
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          {!isVerified ? (
+                            isMine ? (
+                              <span className="text-[11.5px] text-grey-500">
+                                다른 학생 1명 이상이 확인하면 시간표에 반영돼요.
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={alreadyConfirmedByMe}
+                                onClick={() => handleConfirmClick(sch.id)}
+                                className="inline-flex items-center gap-1 rounded-full bg-ochre-soft px-3 py-1 text-[12px] font-semibold text-ochre hover:bg-ochre/15 disabled:opacity-60"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                {alreadyConfirmedByMe ? '확인 완료' : '이 일정 맞아요 (확인)'}
+                              </button>
+                            )
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[11.5px] text-sage">
+                              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              시간표 반영됨 ({confirmCount}명 확인)
+                            </span>
+                          )}
+
+                          {sch.scope === 'ONCE' && sch.date && (
                             <button
                               type="button"
                               onClick={() => onJumpToEvent(sch.date!, sch.startMin, sch.roomId)}
-                              className="inline-flex items-center gap-1 rounded-full bg-grey-100 px-3 py-1 text-[12px] font-medium text-grey-700 hover:bg-grey-200"
+                              className="ml-auto inline-flex items-center gap-1 rounded-full bg-grey-100 px-3 py-1 text-[12px] font-medium text-grey-700 hover:bg-grey-200"
                             >
                               해당 날짜로 이동
                               <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
                             </button>
-                          </div>
-                        )}
+                          )}
+                        </div>
                       </div>
                     );
                   })}

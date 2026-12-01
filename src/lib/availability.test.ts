@@ -9,6 +9,11 @@ import {
   formatDurationKo,
   formatMinutes,
   getDateForDayInSameWeek,
+  isActiveLiveReport,
+  isUpcomingCommunitySchedule,
+  isUpcomingExamPeriod,
+  isUpcomingNoticeEvent,
+  isVerifiedCommunitySchedule,
   matchesRoomSearch,
   mergeRoomsWithExternalEvents,
 } from './availability';
@@ -154,6 +159,8 @@ describe('mergeRoomsWithExternalEvents (Notice + Club + LiveReport)', () => {
     endMin: 1260, // 21:00
     createdAt: '2026-11-30T00:00:00Z',
     creatorToken: 'tok-1',
+    confirmations: 2,
+    status: 'APPROVED',
   };
 
   const lockReport: LiveReport = {
@@ -361,5 +368,144 @@ describe('timeline bar (목록 공통 범위)', () => {
   it('getTimelineTicks: 양 끝과 3시간 간격 눈금', () => {
     expect(getTimelineTicks({ startMin: 540, endMin: 1080 })).toEqual([540, 720, 900, 1080]);
     expect(getTimelineTicks({ startMin: 540, endMin: 1320 })).toEqual([540, 720, 900, 1080, 1320]);
+  });
+
+  it('ignores unverified PENDING community schedules when merging occupancy', () => {
+    const baseRoom = makeRoom();
+    const pendingSchedule: CommunitySchedule = {
+      id: 'sch-pending-1',
+      roomId: 'paldal-409',
+      roomSnapshot: {
+        id: 'paldal-409',
+        buildingCode: 'paldal',
+        buildingName: '팔달관',
+        shortName: '팔',
+        roomNumber: '409',
+        shortCode: '팔409',
+        displayName: '팔달관 409호',
+        floor: 4,
+        floorLabel: '4층',
+      },
+      category: 'MAKEUP',
+      organization: '테스트단체',
+      title: '미확인 보강',
+      scope: 'ONCE',
+      date: '2026-12-02',
+      startMin: 1140,
+      endMin: 1260,
+      createdAt: '2026-12-01T00:00:00Z',
+      creatorToken: 'tok-1',
+      confirmations: 1,
+      status: 'PENDING',
+    };
+
+    expect(isVerifiedCommunitySchedule(pendingSchedule)).toBe(false);
+    const mergedPending = mergeRoomsWithExternalEvents(
+      [baseRoom],
+      [{ code: 'paldal', name: '팔달관', shortName: '팔', roomCount: 1 }],
+      '2026-12-02',
+      'wed',
+      [],
+      [pendingSchedule],
+      [],
+    );
+    expect(evaluateRoomAvailability(mergedPending.rooms[0], 'wed', 1170).status).toBe('EMPTY');
+
+    const approvedSchedule: CommunitySchedule = {
+      ...pendingSchedule,
+      confirmations: 2,
+      status: 'APPROVED',
+    };
+    expect(isVerifiedCommunitySchedule(approvedSchedule)).toBe(true);
+    const mergedApproved = mergeRoomsWithExternalEvents(
+      [baseRoom],
+      [{ code: 'paldal', name: '팔달관', shortName: '팔', roomCount: 1 }],
+      '2026-12-02',
+      'wed',
+      [],
+      [approvedSchedule],
+      [],
+    );
+    expect(evaluateRoomAvailability(mergedApproved.rooms[0], 'wed', 1170).status).toBe('OCCUPIED');
+  });
+
+  it('filters out expired notice events, exam periods, schedules, and reports', () => {
+    const now = new Date(2026, 11, 1, 17, 30, 0); // 2026-12-01 17:30 local
+    const roomMeta = {
+      id: 'paldal-409',
+      buildingCode: 'paldal',
+      buildingName: '팔달관',
+      shortName: '팔',
+      roomNumber: '409',
+      shortCode: '팔409',
+      displayName: '팔달관 409호',
+      floor: 4,
+      floorLabel: '4층',
+    };
+
+    const pastNotice: NoticeEvent = {
+      id: 'n-past',
+      sourceType: 'NOTICE',
+      articleNo: '1',
+      title: '지난 행사',
+      category: '특강',
+      department: '교무팀',
+      date: '2026-12-01',
+      startMin: 900,
+      endMin: 1020, // 17:00 ended
+      room: roomMeta,
+      sourceUrl: 'https://www.ajou.ac.kr',
+    };
+    const ongoingNotice: NoticeEvent = { ...pastNotice, id: 'n-now', endMin: 1080 }; // 18:00
+    expect(isUpcomingNoticeEvent(pastNotice, now)).toBe(false);
+    expect(isUpcomingNoticeEvent(ongoingNotice, now)).toBe(true);
+
+    expect(
+      isUpcomingExamPeriod(
+        { id: 'e1', title: '지난 시험', startDate: '2026-10-15', endDate: '2026-10-21', sourceUrl: '' },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      isUpcomingExamPeriod(
+        { id: 'e2', title: '다가오는 시험', startDate: '2026-12-15', endDate: '2026-12-21', sourceUrl: '' },
+        now,
+      ),
+    ).toBe(true);
+
+    const pastOnce: CommunitySchedule = {
+      id: 's1',
+      roomId: 'paldal-409',
+      roomSnapshot: roomMeta,
+      category: 'CLUB',
+      organization: '동아리',
+      title: '지난 모임',
+      scope: 'ONCE',
+      date: '2026-11-30',
+      startMin: 1080,
+      endMin: 1140,
+      createdAt: '2026-11-29T00:00:00Z',
+      creatorToken: 'tok-1',
+    };
+    const weekly: CommunitySchedule = { ...pastOnce, id: 's2', scope: 'WEEKLY', date: undefined, day: 'wed' };
+    expect(isUpcomingCommunitySchedule(pastOnce, now)).toBe(false);
+    expect(isUpcomingCommunitySchedule(weekly, now)).toBe(true);
+
+    const expiredRep: LiveReport = {
+      id: 'r1',
+      roomId: 'paldal-409',
+      reportType: 'IN_USE',
+      reason: '사용 중',
+      date: '2026-12-01',
+      startMin: 900,
+      endMin: 1000,
+      createdAt: '2026-12-01T06:00:00Z',
+      expiresAt: new Date(now.getTime() + 60_000).toISOString(),
+      upvotes: 1,
+      reporterToken: 'tok-1',
+    };
+    const activeRep: LiveReport = { ...expiredRep, id: 'r2', endMin: 1140 };
+    expect(isActiveLiveReport(expiredRep, now)).toBe(false);
+    expect(isActiveLiveReport(activeRep, now)).toBe(true);
   });
 });

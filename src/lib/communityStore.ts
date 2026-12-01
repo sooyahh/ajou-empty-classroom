@@ -131,6 +131,8 @@ function mapSupabaseSchedule(
   myHash: string | null,
   myToken: string,
 ): CommunitySchedule {
+  const confirmations = Number(row.confirmations ?? 1);
+  const status = row.status === 'APPROVED' || confirmations >= 2 ? 'APPROVED' : 'PENDING';
   return {
     id: String(row.id),
     roomId: String(row.room_id),
@@ -145,6 +147,8 @@ function mapSupabaseSchedule(
     endMin: Number(row.end_min),
     createdAt: String(row.created_at),
     creatorToken: resolveOwnerToken(row.creator_token_hash, myHash, myToken),
+    confirmations,
+    status,
   };
 }
 
@@ -298,42 +302,82 @@ export async function submitCommunitySchedule(
   schedule: CommunitySchedule,
   mode: CommunityStorageMode,
 ): Promise<CommunitySchedule> {
+  const normalized: CommunitySchedule = {
+    ...schedule,
+    confirmations: 1,
+    status: 'PENDING',
+  };
+
   if (mode === 'supabase' && isSupabaseConfigured()) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/community_schedules`, {
       method: 'POST',
       headers: supabaseHeaders(),
       body: JSON.stringify({
-        id: schedule.id,
-        room_id: schedule.roomId,
-        room_snapshot: schedule.roomSnapshot,
-        category: schedule.category,
-        organization: schedule.organization,
-        title: schedule.title,
-        scope: schedule.scope,
-        date: schedule.date ?? null,
-        day: schedule.day ?? null,
-        start_min: schedule.startMin,
-        end_min: schedule.endMin,
-        // created_at is server-controlled (default now()).
-        creator_token: schedule.creatorToken,
+        id: normalized.id,
+        room_id: normalized.roomId,
+        room_snapshot: normalized.roomSnapshot,
+        category: normalized.category,
+        organization: normalized.organization,
+        title: normalized.title,
+        scope: normalized.scope,
+        date: normalized.date ?? null,
+        day: normalized.day ?? null,
+        start_min: normalized.startMin,
+        end_min: normalized.endMin,
+        // created_at, confirmations, status are server-controlled defaults.
+        creator_token: normalized.creatorToken,
       }),
     });
     if (!res.ok) throw new Error('일정 등록에 실패했습니다.');
-    return schedule;
+    return normalized;
   }
 
   if (mode === 'local-api') {
     const res = await fetch('/api/community/schedules', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(schedule),
+      body: JSON.stringify(normalized),
     });
-    if (res.ok) return schedule;
+    if (res.ok) return (await res.json()) as CommunitySchedule;
   }
 
   const state = readLocalStorageState();
-  writeLocalStorageState({ ...state, schedules: [schedule, ...state.schedules] });
-  return schedule;
+  writeLocalStorageState({ ...state, schedules: [normalized, ...state.schedules] });
+  return normalized;
+}
+
+export async function confirmCommunitySchedule(
+  scheduleId: string,
+  mode: CommunityStorageMode,
+): Promise<void> {
+  if (mode === 'supabase' && isSupabaseConfigured()) {
+    const res = await callSupabaseRpc('confirm_community_schedule', { p_id: scheduleId });
+    if (!res.ok) throw new Error('일정 확인 처리에 실패했습니다.');
+    return;
+  }
+
+  if (mode === 'local-api') {
+    const res = await fetch('/api/community/schedules/confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: scheduleId }),
+    });
+    if (res.ok) return;
+  }
+
+  const state = readLocalStorageState();
+  writeLocalStorageState({
+    ...state,
+    schedules: state.schedules.map((s) => {
+      if (s.id !== scheduleId) return s;
+      const nextCount = (s.confirmations ?? 1) + 1;
+      return {
+        ...s,
+        confirmations: nextCount,
+        status: nextCount >= 2 ? 'APPROVED' : 'PENDING',
+      };
+    }),
+  });
 }
 
 export async function deleteCommunitySchedule(

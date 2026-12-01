@@ -161,11 +161,33 @@ function localCommunityApiPlugin(): Plugin {
             if (!isValidOwnerToken(body.creatorToken)) {
               return sendJson(res, 400, { error: 'Invalid schedule' });
             }
-            const payload = { ...body, createdAt: new Date().toISOString() };
+            const payload = {
+              ...body,
+              confirmations: 1,
+              status: 'PENDING' as const,
+              createdAt: new Date().toISOString(),
+            };
             const db = readDb();
             db.schedules = [payload, ...db.schedules.filter((s) => s.id !== payload.id)];
             writeDb(db);
             return sendJson(res, 200, payload);
+          }
+
+          if (pathname === '/api/community/schedules/confirm' && method === 'POST') {
+            const payload = await readJsonBody(req);
+            const id = String(payload.id ?? '');
+            const db = readDb();
+            db.schedules = db.schedules.map((s) => {
+              if (s.id !== id) return s;
+              const nextCount = Number((s as { confirmations?: number }).confirmations ?? 1) + 1;
+              return {
+                ...s,
+                confirmations: nextCount,
+                status: nextCount >= 2 ? 'APPROVED' : 'PENDING',
+              };
+            });
+            writeDb(db);
+            return sendJson(res, 200, { ok: true });
           }
 
           if (pathname.startsWith('/api/community/schedules/') && method === 'DELETE') {

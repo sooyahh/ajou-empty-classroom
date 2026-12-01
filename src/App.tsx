@@ -34,6 +34,10 @@ import {
   getDayKeyFromDate,
   getDayKeyFromYmd,
   getMinutesFromDate,
+  isActiveLiveReport,
+  isUpcomingCommunitySchedule,
+  isUpcomingExamPeriod,
+  isUpcomingNoticeEvent,
   matchesRoomSearch,
   computeTimelineRange,
   mergeRoomsWithExternalEvents,
@@ -46,6 +50,7 @@ import {
   type PolicyEvalContext,
 } from './lib/roomPolicy';
 import {
+  confirmCommunitySchedule,
   deleteCommunitySchedule,
   deleteLiveReport,
   fetchCommunityState,
@@ -434,6 +439,11 @@ export default function App() {
     await refreshCommunity();
   };
 
+  const handleConfirmSchedule = async (scheduleId: string) => {
+    await confirmCommunitySchedule(scheduleId, storageMode);
+    await refreshCommunity();
+  };
+
   const handleJumpToEvent = (ymd: string, startMin: number, roomId: string) => {
     setShowEventsDrawer(false);
     setIsLive(false);
@@ -791,6 +801,23 @@ export default function App() {
     policyEvalCtx,
   ]);
 
+  const upcomingNoticeEvents = useMemo(
+    () => noticeEvents.filter((ev) => isUpcomingNoticeEvent(ev, nowDate)),
+    [noticeEvents, nowDate],
+  );
+  const upcomingExamPeriods = useMemo(
+    () => examPeriods.filter((ep) => isUpcomingExamPeriod(ep, nowDate)),
+    [examPeriods, nowDate],
+  );
+  const upcomingCommunitySchedules = useMemo(
+    () => communitySchedules.filter((sch) => isUpcomingCommunitySchedule(sch, nowDate)),
+    [communitySchedules, nowDate],
+  );
+  const activeLiveReports = useMemo(
+    () => liveReports.filter((rep) => isActiveLiveReport(rep, nowDate)),
+    [liveReports, nowDate],
+  );
+
   if (loading) {
     return (
       <div
@@ -827,7 +854,8 @@ export default function App() {
     month: 'long',
     day: 'numeric',
   });
-  const totalIrregularCount = noticeEvents.length + communitySchedules.length + liveReports.length;
+  const totalIrregularCount =
+    upcomingNoticeEvents.length + upcomingCommunitySchedules.length + activeLiveReports.length;
 
   const activeBuildingMeta =
     selectedBuilding !== 'all'
@@ -857,15 +885,15 @@ export default function App() {
 
   const mobileMapHeightClass =
     mobileSheetMode === 'collapsed'
-      ? 'h-[62vh] min-h-[360px] max-h-[560px]'
+      ? 'h-[56dvh] min-h-[320px] max-h-[520px]'
       : mobileSheetMode === 'expanded'
         ? 'h-0 min-h-0 max-h-0 overflow-hidden'
-        : 'h-[36vh] min-h-[250px] max-h-[340px]';
+        : 'h-[34dvh] min-h-[220px] max-h-[320px]';
 
   return (
-    <div className="min-h-screen bg-white lg:flex lg:h-screen lg:overflow-hidden">
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-white lg:h-screen lg:flex-row">
       {/* Left / Center Stage: 3D Isometric Campus Miniature Map */}
-      <div className="relative flex flex-col lg:h-full lg:min-w-0 lg:flex-1">
+      <div className="relative flex shrink-0 flex-col lg:h-full lg:min-w-0 lg:flex-1 lg:shrink">
         <HeaderTimeBar
           irregularCount={totalIrregularCount}
           myTimetableCount={myTimetable.courses.length + myTimetable.customBlocks.length}
@@ -903,7 +931,7 @@ export default function App() {
 
       {/* Right Explorer Panel (Desktop) / Bottom Sheet (Mobile) */}
       <main
-        className={`relative z-20 rounded-t-[20px] bg-white pb-16 shadow-[0_-6px_24px_rgba(25,31,40,0.07)] lg:mt-0 lg:flex lg:h-full lg:w-[400px] lg:shrink-0 lg:flex-col lg:rounded-none lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px] ${
+        className={`relative z-20 flex min-h-0 flex-1 flex-col rounded-t-[20px] bg-white shadow-[0_-6px_24px_rgba(25,31,40,0.07)] lg:mt-0 lg:h-full lg:w-[400px] lg:flex-none lg:shrink-0 lg:rounded-none lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px] ${
           mobileSheetMode === 'expanded' ? 'mt-0' : '-mt-3'
         }`}
       >
@@ -921,7 +949,7 @@ export default function App() {
               : '강의실 목록 시트 내리거나 올리기'
           }
           aria-expanded={mobileSheetMode !== 'collapsed'}
-          className="flex w-full touch-none items-center justify-center pt-2.5 pb-2.5 select-none lg:hidden"
+          className="flex w-full shrink-0 touch-none items-center justify-center pt-2.5 pb-2.5 select-none lg:hidden"
         >
           <span
             className={`h-1 rounded-full transition-all ${
@@ -932,7 +960,7 @@ export default function App() {
         </button>
 
         {/* Top Sticky Search & Contextual Header */}
-        <div className="sticky top-0 z-20 bg-white pt-1 shadow-[0_1px_0_var(--color-grey-100)] lg:static lg:pt-4">
+        <div className="shrink-0 bg-white pt-1 shadow-[0_1px_0_var(--color-grey-100)] lg:pt-4">
           <div className="hidden px-5 pb-3.5 lg:block">
             <TimeSelector variant="desktop" {...timeSelectorProps} />
           </div>
@@ -1055,7 +1083,7 @@ export default function App() {
         </div>
 
         {/* Scrollable Room List Body */}
-        <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+        <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain pb-16 lg:pb-0">
           {activeGap && gapRanked && gapTimeline ? (
             <GapRecommendationPanel
               gap={activeGap}
@@ -1370,14 +1398,15 @@ export default function App() {
 
       {showEventsDrawer && (
         <IrregularEventsDrawer
-          noticeEvents={noticeEvents}
-          examPeriods={examPeriods}
-          communitySchedules={communitySchedules}
-          liveReports={liveReports}
+          noticeEvents={upcomingNoticeEvents}
+          examPeriods={upcomingExamPeriods}
+          communitySchedules={upcomingCommunitySchedules}
+          liveReports={activeLiveReports}
           roomNameMap={roomNameMap}
           clientToken={clientToken}
           onJumpToEvent={handleJumpToEvent}
           onJumpToDate={handleSelectDate}
+          onConfirmSchedule={handleConfirmSchedule}
           onDeleteSchedule={handleDeleteSchedule}
           onDeleteReport={handleDeleteReport}
           onOpenRegisterModal={() => setRegisterModalRoom(null)}

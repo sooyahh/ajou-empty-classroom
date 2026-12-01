@@ -9,8 +9,69 @@ import {
   type CommunityScheduleScope,
   type DayKey,
 } from '../types/timetable';
-import { matchesRoomSearch } from '../lib/availability';
+import { formatDateYmd, getMinutesFromDate, matchesRoomSearch } from '../lib/availability';
 import { generateId } from '../lib/communityStore';
+
+const SUBMIT_LOG_STORAGE_KEY = 'ajou_schedule_submit_log_v1';
+const SUBMIT_COOLDOWN_MS = 60_000;
+const SUBMIT_DAILY_LIMIT = 3;
+const SPAM_PATTERNS = [
+  /^테스트+$/i,
+  /^test\d*$/i,
+  /^asdf+$/i,
+  /^qwer+$/i,
+  /^[ㄱ-ㅎㅏ-ㅣ]{2,}$/,
+  /^1234+$/,
+  /^(임시|아무거나|연습|장난)$/,
+];
+
+function isSuspiciousText(text: string): boolean {
+  const trimmed = text.trim();
+  if (trimmed.length < 2) return true;
+  return SPAM_PATTERNS.some((re) => re.test(trimmed));
+}
+
+function checkLocalSubmitRateLimit(nowDate: Date): string | null {
+  try {
+    const todayYmd = formatDateYmd(nowDate);
+    const raw = localStorage.getItem(SUBMIT_LOG_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as { date?: string; timestamps?: number[] }) : {};
+    const timestamps =
+      parsed.date === todayYmd && Array.isArray(parsed.timestamps)
+        ? parsed.timestamps.filter((ts) => typeof ts === 'number')
+        : [];
+    if (timestamps.length >= SUBMIT_DAILY_LIMIT) {
+      return `하루 최대 ${SUBMIT_DAILY_LIMIT}건까지만 등록할 수 있어요.`;
+    }
+    const lastTs = timestamps[timestamps.length - 1];
+    if (lastTs && nowDate.getTime() - lastTs < SUBMIT_COOLDOWN_MS) {
+      const waitSec = Math.ceil((SUBMIT_COOLDOWN_MS - (nowDate.getTime() - lastTs)) / 1000);
+      return `잠시 후 다시 시도해 주세요 (${waitSec}초 뒤 등록 가능).`;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+function recordLocalSubmit(nowDate: Date): void {
+  try {
+    const todayYmd = formatDateYmd(nowDate);
+    const raw = localStorage.getItem(SUBMIT_LOG_STORAGE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as { date?: string; timestamps?: number[] }) : {};
+    const timestamps =
+      parsed.date === todayYmd && Array.isArray(parsed.timestamps)
+        ? parsed.timestamps.filter((ts) => typeof ts === 'number')
+        : [];
+    timestamps.push(nowDate.getTime());
+    localStorage.setItem(
+      SUBMIT_LOG_STORAGE_KEY,
+      JSON.stringify({ date: todayYmd, timestamps }),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface ScheduleRegisterModalProps {
   rooms: Classroom[];
@@ -41,6 +102,7 @@ export function ScheduleRegisterModal({
   const [endTime, setEndTime] = useState('20:00');
   const [organization, setOrganization] = useState('');
   const [title, setTitle] = useState('');
+  const [confirmedTruth, setConfirmedTruth] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -71,8 +133,14 @@ export function ScheduleRegisterModal({
       setErrorMsg('강의실을 목록에서 선택해 주세요.');
       return;
     }
-    if (!organization.trim() || !title.trim()) {
+    const orgTrimmed = organization.trim();
+    const titleTrimmed = title.trim();
+    if (!orgTrimmed || !titleTrimmed) {
       setErrorMsg('단체·과목명과 일정 제목을 입력해 주세요.');
+      return;
+    }
+    if (isSuspiciousText(orgTrimmed) || isSuspiciousText(titleTrimmed)) {
+      setErrorMsg('단체·과목명과 일정 제목은 2글자 이상의 실제 일정 내용으로 입력해 주세요.');
       return;
     }
 
@@ -80,6 +148,25 @@ export function ScheduleRegisterModal({
     const endMin = parseTimeToMin(endTime);
     if (endMin <= startMin) {
       setErrorMsg('종료 시각은 시작 시각보다 늦어야 해요.');
+      return;
+    }
+
+    const nowDate = new Date();
+    const todayYmd = formatDateYmd(nowDate);
+    const nowMin = getMinutesFromDate(nowDate);
+    if (scope === 'ONCE' && (date < todayYmd || (date === todayYmd && endMin <= nowMin))) {
+      setErrorMsg('이미 지난 날짜나 시간의 일정은 등록할 수 없어요.');
+      return;
+    }
+
+    if (!confirmedTruth) {
+      setErrorMsg('실제 확정된 교내 일정임을 확인 체크해 주세요.');
+      return;
+    }
+
+    const rateError = checkLocalSubmitRateLimit(nowDate);
+    if (rateError) {
+      setErrorMsg(rateError);
       return;
     }
 
@@ -98,20 +185,23 @@ export function ScheduleRegisterModal({
         floorLabel: selectedRoom.floorLabel,
       },
       category,
-      organization: organization.trim(),
-      title: title.trim(),
+      organization: orgTrimmed,
+      title: titleTrimmed,
       scope,
       date: scope === 'ONCE' ? date : undefined,
       day: scope === 'WEEKLY' ? day : undefined,
       startMin,
       endMin,
-      createdAt: new Date().toISOString(),
+      createdAt: nowDate.toISOString(),
       creatorToken: clientToken,
+      confirmations: 1,
+      status: 'PENDING',
     };
 
     try {
       setSaving(true);
       await onSubmit(schedule);
+      recordLocalSubmit(nowDate);
       onClose();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '등록 중 오류가 발생했어요.');
@@ -346,6 +436,22 @@ export function ScheduleRegisterModal({
               />
             </div>
           </div>
+
+          <div className="rounded-[12px] bg-grey-50 px-3.5 py-2.5 text-[12px] leading-relaxed text-grey-600">
+            허위·장난 등록을 막기 위해, 등록 직후에는{' '}
+            <strong className="font-semibold text-grey-800">확인 대기 상태</strong>로 올라가며 다른
+            학생 1명 이상이 확인하면 전체 빈 강의실 시간표에 반영됩니다.
+          </div>
+
+          <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-grey-700">
+            <input
+              type="checkbox"
+              checked={confirmedTruth}
+              onChange={(e) => setConfirmedTruth(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-grey-300 text-brand focus:ring-brand"
+            />
+            <span>실제 확정된 교내 일정임을 확인합니다 (허위 등록 방지)</span>
+          </label>
 
           {errorMsg && (
             <p className="rounded-[10px] bg-vermilion-soft px-3.5 py-2.5 text-[13px] font-medium text-vermilion">

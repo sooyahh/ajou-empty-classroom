@@ -134,6 +134,8 @@ export interface CommunitySchedule {
   endMin: number;
   createdAt: string;
   creatorToken: string;
+  confirmations?: number;
+  status?: 'PENDING' | 'APPROVED';
 }
 
 export type AvailabilityStatus = 'EMPTY' | 'SOON_OCCUPIED' | 'OCCUPIED' | 'LOCKED';

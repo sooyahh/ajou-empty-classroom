@@ -53,7 +53,9 @@ create table if not exists public.community_schedules (
   start_min integer not null,
   end_min integer not null,
   created_at timestamptz not null default now(),
-  creator_token text not null
+  creator_token text not null,
+  confirmations integer not null default 1,
+  status text not null default 'PENDING' check (status in ('PENDING', 'APPROVED'))
 );
 
 create index if not exists idx_community_schedules_room
@@ -67,6 +69,13 @@ create index if not exists idx_community_schedules_room
 
 do $$
 begin
+  alter table public.community_schedules
+    add column if not exists confirmations integer not null default 1;
+
+  alter table public.community_schedules
+    add column if not exists status text not null default 'PENDING'
+      check (status in ('PENDING', 'APPROVED'));
+
   if not exists (select 1 from pg_constraint where conname = 'live_reports_values_chk') then
     alter table public.live_reports add constraint live_reports_values_chk check (
       char_length(id) between 1 and 64
@@ -120,7 +129,7 @@ create or replace view public.community_schedules_public
 with (security_invoker = false) as
 select
   id, room_id, room_snapshot, category, organization, title, scope,
-  date, day, start_min, end_min, created_at,
+  date, day, start_min, end_min, created_at, confirmations, status,
   encode(sha256(convert_to(creator_token, 'UTF8')), 'hex') as creator_token_hash
 from public.community_schedules;
 
@@ -242,10 +251,30 @@ begin
 end;
 $$;
 
+create or replace function public.confirm_community_schedule(p_id text)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  next_count integer;
+begin
+  update public.community_schedules
+     set confirmations = confirmations + 1,
+         status = case when confirmations + 1 >= 2 then 'APPROVED' else 'PENDING' end
+   where id = p_id
+  returning confirmations into next_count;
+  return next_count;
+end;
+$$;
+
 revoke all on function public.upvote_live_report(text) from public;
 revoke all on function public.delete_live_report(text, text) from public;
 revoke all on function public.delete_community_schedule(text, text) from public;
+revoke all on function public.confirm_community_schedule(text) from public;
 
 grant execute on function public.upvote_live_report(text) to anon, authenticated;
 grant execute on function public.delete_live_report(text, text) to anon, authenticated;
 grant execute on function public.delete_community_schedule(text, text) to anon, authenticated;
+grant execute on function public.confirm_community_schedule(text) to anon, authenticated;

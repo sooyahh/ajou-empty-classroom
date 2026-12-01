@@ -31,9 +31,14 @@ export function CampusMapStage({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const dragRef = useRef<{
     active: boolean;
+    captured: boolean;
     startX: number;
     startY: number;
     originX: number;
@@ -41,6 +46,7 @@ export function CampusMapStage({
     moved: boolean;
   }>({
     active: false,
+    captured: false,
     startX: 0,
     startY: 0,
     originX: 0,
@@ -50,8 +56,16 @@ export function CampusMapStage({
 
   const clampPan = (nx: number, ny: number, z: number) => {
     if (z <= 1.02) return { x: 0, y: 0 };
-    const maxOffsetX = (z - 1) * 320;
-    const maxOffsetY = (z - 1) * 200;
+    const stageW = stageRef.current?.clientWidth ?? 0;
+    const stageH = stageRef.current?.clientHeight ?? 0;
+    const baseW = contentRef.current?.offsetWidth ?? 0;
+    const baseH = contentRef.current?.offsetHeight ?? 0;
+
+    const maxOffsetX =
+      stageW > 0 && baseW > 0 ? Math.max(0, (baseW * z - stageW) / 2) + 56 : (z - 1) * 320;
+    const maxOffsetY =
+      stageH > 0 && baseH > 0 ? Math.max(0, (baseH * z - stageH) / 2) + 56 : (z - 1) * 200;
+
     return {
       x: Math.max(-maxOffsetX, Math.min(maxOffsetX, nx)),
       y: Math.max(-maxOffsetY, Math.min(maxOffsetY, ny)),
@@ -75,6 +89,7 @@ export function CampusMapStage({
     if (e.button !== 0) return;
     dragRef.current = {
       active: true,
+      captured: false,
       startX: e.clientX,
       startY: e.clientY,
       originX: pan.x,
@@ -89,14 +104,34 @@ export function CampusMapStage({
     const dy = e.clientY - dragRef.current.startY;
     if (Math.hypot(dx, dy) > 5) {
       dragRef.current.moved = true;
+      if (zoom > 1.02 && !dragRef.current.captured) {
+        dragRef.current.captured = true;
+        setIsDragging(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore if capture is unavailable
+        }
+      }
     }
     if (zoom > 1.02 && dragRef.current.moved) {
       setPan(clampPan(dragRef.current.originX + dx, dragRef.current.originY + dy, zoom));
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragRef.current.captured) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+    }
     dragRef.current.active = false;
+    dragRef.current.captured = false;
+    setIsDragging(false);
   };
 
   const handleStageBackgroundClick = () => {
@@ -111,21 +146,25 @@ export function CampusMapStage({
 
   return (
     <div
+      ref={stageRef}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onClick={handleStageBackgroundClick}
       className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-map-bg select-none ${
-        zoom > 1.02 ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
+        zoom > 1.02 ? 'touch-none cursor-grab active:cursor-grabbing' : 'cursor-default'
       }`}
     >
       {/* Synchronized Isometric Image + Pin Layer */}
       <div
+        ref={contentRef}
         style={{
           transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
         }}
-        className="relative aspect-[1800/1005] w-full max-w-[1180px] shrink-0 transition-transform duration-150 ease-out"
+        className={`relative aspect-[1800/1005] w-full max-w-[1180px] shrink-0 ${
+          isDragging ? '' : 'transition-transform duration-150 ease-out'
+        }`}
       >
         <img
           src={`${import.meta.env.BASE_URL}campus-map-official-3d.webp`}

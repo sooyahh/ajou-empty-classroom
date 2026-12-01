@@ -79,6 +79,37 @@ export function formatDurationKo(minutes: number): string {
   return `${m}분`;
 }
 
+export function isUpcomingNoticeEvent(ev: NoticeEvent, nowDate: Date): boolean {
+  const todayYmd = formatDateYmd(nowDate);
+  const nowMin = getMinutesFromDate(nowDate);
+  return ev.date > todayYmd || (ev.date === todayYmd && ev.endMin > nowMin);
+}
+
+export function isUpcomingExamPeriod(ep: ExamPeriod, nowDate: Date): boolean {
+  const todayYmd = formatDateYmd(nowDate);
+  return ep.endDate >= todayYmd;
+}
+
+export function isUpcomingCommunitySchedule(sch: CommunitySchedule, nowDate: Date): boolean {
+  if (sch.scope === 'WEEKLY') return true;
+  if (!sch.date) return false;
+  const todayYmd = formatDateYmd(nowDate);
+  const nowMin = getMinutesFromDate(nowDate);
+  return sch.date > todayYmd || (sch.date === todayYmd && sch.endMin > nowMin);
+}
+
+export function isActiveLiveReport(rep: LiveReport, nowDate: Date): boolean {
+  const exp = Date.parse(rep.expiresAt);
+  if (!Number.isNaN(exp) && exp <= nowDate.getTime()) return false;
+  const todayYmd = formatDateYmd(nowDate);
+  const nowMin = getMinutesFromDate(nowDate);
+  return rep.date > todayYmd || (rep.date === todayYmd && rep.endMin > nowMin);
+}
+
+export function isVerifiedCommunitySchedule(sch: CommunitySchedule): boolean {
+  return sch.status === 'APPROVED' || (sch.confirmations ?? 1) >= 2;
+}
+
 export interface MergedCampusData {
   rooms: Classroom[];
   buildings: BuildingInfo[];
@@ -188,8 +219,9 @@ export function mergeRoomsWithExternalEvents(
     dirtyRoomIds.add(room.id);
   }
 
-  // 2. Overlay community schedules (CLUB / MAKEUP / SEMINAR)
+  // 2. Overlay verified community schedules (CLUB / MAKEUP / SEMINAR)
   for (const sch of communitySchedules) {
+    if (!isVerifiedCommunitySchedule(sch)) continue;
     const room = ensureRoom(sch.roomSnapshot);
     const matchesOnce = sch.scope === 'ONCE' && sch.date === targetDate;
     const matchesWeekly = sch.scope === 'WEEKLY' && sch.day === targetDay;
