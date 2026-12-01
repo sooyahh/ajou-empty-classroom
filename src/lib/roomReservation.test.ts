@@ -33,7 +33,7 @@ describe('resolveRoomReservationGuide', () => {
       resolveRoomReservationGuide({ id: 'woncheon-201', buildingCode: 'woncheon' }).officePhone,
     ).toBe('031-219-2552');
     expect(resolveRoomReservationGuide({ id: 'dasan-101', buildingCode: 'dasan' }).officeName).toBe(
-      '인문대학·경영대학 교학팀',
+      '인문대학(국문·영문·불문·사학·문화콘텐츠)·경영대학 교학팀',
     );
     expect(
       resolveRoomReservationGuide({ id: 'songjae-101', buildingCode: 'songjae' }).channelType,
@@ -41,6 +41,17 @@ describe('resolveRoomReservationGuide', () => {
     expect(resolveRoomReservationGuide({ id: 'gym-101', buildingCode: 'gym' }).badge).toBe(
       '총무팀 대관',
     );
+  });
+
+  it('uses concrete department or office names instead of vague placeholders', () => {
+    for (const node of CAMPUS_MAP_NODES) {
+      const guide = resolveRoomReservationGuide({
+        id: `${node.code}-101`,
+        buildingCode: node.code,
+      });
+      expect(guide.officeName).not.toContain('입주 학과');
+      expect(guide.officeName).not.toContain('관리 부서');
+    }
   });
 
   it('covers every building in CAMPUS_MAP_NODES without falling back to default', () => {

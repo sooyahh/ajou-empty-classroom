@@ -76,12 +76,12 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-paldal',
     channelType: 'OFFICE_APPLICATION',
     badge: '교학팀 신청',
-    officeName: '소프트웨어융합대학·공과대학 교학팀',
+    officeName: '소프트웨어융합대학·공과대학 교학팀 (SW·산업·건설·화공·신소재)',
     officeLocation: '팔달관 408-1호 (SW융합대)',
     officePhone: '031-219-2431',
     leadTime: '사용 1~2일 전 신청 권장',
     summary:
-      '소속 학과 사무실 또는 교학팀에 강의실 사용 신청서를 제출해 승인받은 뒤 이용할 수 있어요.',
+      '소프트웨어융합대학 교학팀(팔달관 408-1호) 또는 공과대학 소속 학과(산업·건설·화공·신소재) 사무실에 강의실 사용 신청서를 제출해 승인을 받아야 해요.',
     primaryLink: {
       label: '아주대 포털(AIMS2)',
       url: 'https://portal.ajou.ac.kr',
@@ -92,12 +92,12 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-woncheon',
     channelType: 'OFFICE_APPLICATION',
     badge: '교학팀 신청',
-    officeName: '자연과학대학 교학팀',
-    officeLocation: '원천관 239호',
+    officeName: '자연과학대학 교학팀(수학·물리·화학·생명) · 전자공학과',
+    officeLocation: '원천관 239호 (자연과학대학)',
     officePhone: '031-219-2552',
     leadTime: '사용 1~2일 전 신청 권장',
     summary:
-      '자연과학대학 교학팀 또는 소속 학과 사무실에 강의실 사용 신청서를 제출해 승인을 받아야 해요.',
+      '자연과학대학 교학팀(원천관 239호) 또는 전자공학과 사무실에 강의실 사용 신청서를 제출해 승인을 받아야 해요.',
     primaryLink: {
       label: '아주대 포털(AIMS2)',
       url: 'https://portal.ajou.ac.kr',
@@ -108,12 +108,12 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-dasan',
     channelType: 'OFFICE_APPLICATION',
     badge: '교학팀 신청',
-    officeName: '인문대학·경영대학 교학팀',
-    officeLocation: '다산관 217호(인문)·317호(경영)',
+    officeName: '인문대학(국문·영문·불문·사학·문화콘텐츠)·경영대학 교학팀',
+    officeLocation: '다산관 217호(인문대) · 317호(경영대)',
     officePhone: '031-219-2804',
     leadTime: '사용 1~2일 전 신청 권장',
     summary:
-      '다산관 관리 교학팀 또는 소속 학과 사무실에 강의실 사용 신청서를 제출해 승인을 받아야 해요.',
+      '인문대학 교학팀(217호) 또는 경영대학 교학팀(317호, 031-219-3622)에 강의실 사용 신청서를 제출해 승인을 받아야 해요.',
     primaryLink: {
       label: '아주대 포털(AIMS2)',
       url: 'https://portal.ajou.ac.kr',
@@ -124,10 +124,12 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-seongho',
     channelType: 'OFFICE_APPLICATION',
     badge: '교학팀 신청',
-    officeName: '다산학부대학·소속 단과대 교학팀',
+    officeName: '다산학부대학 교학팀 · 자연과학대학 교학팀',
+    officeLocation: '율곡관 B104호(다산학부대) · 원천관 239호(자연대)',
+    officePhone: '031-219-3054',
     leadTime: '사용 1~2일 전 신청 권장',
     summary:
-      '소속 학과 사무실이나 단과대학 교학팀에 강의실 사용 신청서를 제출해 대관 승인을 받아야 해요.',
+      '교양·기초과학 공용 강의동으로 다산학부대학 교학팀 또는 소속 단과대학 교학팀에 강의실 사용 신청서를 제출해 승인을 받아야 해요. (135호 COSS 강의실은 온라인 예약)',
     primaryLink: {
       label: '아주대 포털(AIMS2)',
       url: 'https://portal.ajou.ac.kr',
@@ -138,10 +140,12 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-yulgok',
     channelType: 'OFFICE_APPLICATION',
     badge: '교학팀 신청',
-    officeName: '율곡관 관리 교학팀·대학원 교학팀',
+    officeName: '사회과학대학 교학팀(심리·경제·행정·정치외교) · 다산학부대학 교학팀',
+    officeLocation: '율곡관 307호(사회대 학과) · B104호(다산학부대)',
+    officePhone: '031-219-2732',
     leadTime: '사용 1~2일 전 신청 권장',
     summary:
-      '소속 교학팀 또는 학과 사무실에 강의실 사용 신청서를 제출해 대관 승인을 받아야 해요.',
+      '사회과학대학 교학팀(심리·경제·행정·정치외교학과) 또는 다산학부대학 교학팀에 강의실 사용 신청서를 제출해 대관 승인을 받아야 해요.',
     primaryLink: {
       label: '아주대 포털(AIMS2)',
       url: 'https://portal.ajou.ac.kr',
@@ -152,11 +156,12 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-yeonam',
     channelType: 'OFFICE_APPLICATION',
     badge: '교학팀 신청',
-    officeName: '특수대학원·소속 단과대 교학팀',
+    officeName: '교육대학원 교학팀 · 법학전문대학원 · 정보통신공학과',
+    officeLocation: '연암관 914호 (특수대학원 행정)',
     officePhone: '031-219-2097',
     leadTime: '사용 1~2일 전 신청 권장',
     summary:
-      '연암관 관리 교학팀(교육·특수대학원) 또는 소속 학과 사무실에 강의실 사용 신청서를 제출해 승인을 받아야 해요.',
+      '교육·특수대학원 교학팀(연암관 914호), 법학전문대학원, 또는 정보통신공학과 사무실에 강의실 사용 신청서를 제출해 승인을 받아야 해요.',
     primaryLink: {
       label: '아주대 포털(AIMS2)',
       url: 'https://portal.ajou.ac.kr',
@@ -167,10 +172,11 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-sanhak',
     channelType: 'OFFICE_APPLICATION',
     badge: '학과·사업단 신청',
-    officeName: '산학협력원 입주 학과·사업단',
+    officeName: '건축학과·디지털미디어학과·인공지능학과·사이버보안학과 · 혁신융합원',
+    officeLocation: '산학협력원 112호(인공지능)·713호(스마트융합건축)',
     leadTime: '사용 전 담당 부서 사전 확인',
     summary:
-      '일반 강의실은 입주 학과 사무실에 신청서를 제출하고, 2층 오픈 허브 등 공용공간은 혁신융합원 홈페이지에서 온라인 예약할 수 있어요.',
+      '일반 강의실은 건축학과·디지털미디어학과·인공지능학과·사이버보안학과 사무실에 신청서를 제출하고, 2층 오픈 허브 등 공용공간은 혁신융합원 홈페이지에서 온라인 예약할 수 있어요.',
     primaryLink: {
       label: '혁신융합원 공용공간 예약',
       url: 'https://datasecurity.ajou.ac.kr',
@@ -181,12 +187,12 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-west',
     channelType: 'OFFICE_APPLICATION',
     badge: '학과·사업단 신청',
-    officeName: '서관 입주 학과·혁신융합원',
-    officeLocation: '서관 208호 (혁신융합원)',
+    officeName: '화학공학과·기계공학과·첨단신소재공학과 · 혁신융합원(COSS)',
+    officeLocation: '서관 206호(화학공학과) · 208호(혁신융합원)',
     officePhone: '031-219-3012',
     leadTime: '사용 전 담당 부서 사전 확인',
     summary:
-      '일반 강의실은 입주 학과 사무실에 문의하고, 서관 2층 커뮤니티 라운지는 혁신융합원 홈페이지에서 온라인 예약할 수 있어요.',
+      '일반 강의실은 화학공학과(206호)·기계공학과·첨단신소재공학과 사무실에 문의하고, 서관 2층 커뮤니티 라운지는 혁신융합원 홈페이지에서 온라인 예약할 수 있어요.',
     primaryLink: {
       label: '혁신융합원 공용공간 예약',
       url: 'https://datasecurity.ajou.ac.kr',
@@ -197,10 +203,11 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-east',
     channelType: 'OFFICE_APPLICATION',
     badge: '학과 문의',
-    officeName: '동관 입주 학과 사무실',
+    officeName: '기계공학과 사무실 (공과대학 교학팀)',
+    officeLocation: '동관 301호',
     leadTime: '사용 전 사전 문의 필요',
     summary:
-      '실습·연구 공간 비중이 높아 소속 학과 사무실에 대관 가능 여부를 먼저 확인하고 신청서를 제출해야 해요.',
+      '기계공학과 실습·연구 공간 비중이 높아 기계공학과 사무실(동관 301호)에 대관 가능 여부를 먼저 확인하고 신청서를 제출해야 해요.',
     primaryLink: {
       label: '아주대 포털(AIMS2)',
       url: 'https://portal.ajou.ac.kr',
@@ -210,11 +217,11 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
   energy: {
     id: 'building-energy',
     channelType: 'OFFICE_APPLICATION',
-    badge: '관리부서 문의',
-    officeName: '에너지센터·전산원 관리 부서',
+    badge: '학과·기관 문의',
+    officeName: '에너지시스템학과·융합시스템공학과 · 중앙전산원',
     leadTime: '사용 전 사전 문의 필요',
     summary:
-      '연구·전산 인프라가 위치한 건물로, 담당 학과나 관리 부서에 대관 가능 여부를 사전 문의해야 해요.',
+      '에너지시스템학과·융합시스템공학과 및 중앙전산원 시설이 위치한 건물로, 해당 학과 사무실이나 중앙전산원에 대관 가능 여부를 사전 문의해야 해요.',
     primaryLink: {
       label: '아주대 포털(AIMS2)',
       url: 'https://portal.ajou.ac.kr',
@@ -225,10 +232,11 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-hyegang',
     channelType: 'OFFICE_APPLICATION',
     badge: '학과 문의',
-    officeName: '혜강관 입주 학과 사무실',
+    officeName: '공과대학 교학팀 · 응용화학생명공학과·환경안전공학과·지능형반도체공학과·첨단바이오융합대학',
+    officeLocation: '혜강관 109호 (응용화학생명공학과 사무실)',
     leadTime: '사용 1~2일 전 사전 문의',
     summary:
-      '1~2층 강의실은 담당 학과 사무실을 통해 사용 신청할 수 있으며, 3층 이상 실험·연구 구역은 대관이 제한돼요.',
+      '1~2층 강의실은 응용화학생명공학과·환경안전공학과·지능형반도체공학과·첨단바이오융합대학 사무실 또는 공과대학 교학팀에 사용 신청할 수 있으며, 5~7층 등 상층부 실험·연구 구역은 대관이 제한돼요.',
     primaryLink: {
       label: '아주대 포털(AIMS2)',
       url: 'https://portal.ajou.ac.kr',
@@ -247,7 +255,7 @@ export const BUILDING_RESERVATION_GUIDES: Record<string, RoomReservationGuide> =
     id: 'building-hongjae',
     channelType: 'RESTRICTED',
     badge: '대관 제한',
-    officeName: '간호대학·의학R&D 관리 부서',
+    officeName: '간호대학 교학팀 · 첨단의학R&D센터',
     summary: '보안·연구 구역이 많아 승인된 소속 인원 외 일반 학생 대관이 제한돼요.',
     showStudyAlternatives: true,
   },

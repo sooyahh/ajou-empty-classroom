@@ -1262,7 +1262,22 @@ export default function App() {
                             )}
                             <div className="min-w-0 leading-snug">
                               <div className="font-semibold">{pol.title}</div>
-                              <p className="mt-0.5 text-[12.5px] opacity-90">{pol.description}</p>
+                              <p className="mt-0.5 text-[12.5px] opacity-90">
+                                {pol.description}
+                                {pol.sourceUrl && (
+                                  <>
+                                    {' '}
+                                    <a
+                                      href={pol.sourceUrl}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="font-semibold underline underline-offset-2"
+                                    >
+                                      {pol.sourceLabel ?? '안내 원문'}
+                                    </a>
+                                  </>
+                                )}
+                              </p>
                             </div>
                           </div>
                         );

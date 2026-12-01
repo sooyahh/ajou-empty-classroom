@@ -98,6 +98,15 @@ export function RoomDetailModal({
   onOpenRegisterForRoom,
   onClose,
 }: RoomDetailModalProps) {
+  const reservationGuide = resolveRoomReservationGuide(room);
+  const studyAlternative = getStudyAlternativeLink();
+  const reservationBadgeTone =
+    reservationGuide.channelType === 'ONLINE_PORTAL'
+      ? 'bg-brand-soft text-brand'
+      : reservationGuide.channelType === 'RESTRICTED'
+        ? 'bg-grey-200 text-grey-700'
+        : 'bg-white text-grey-700';
+
   const [viewMode, setViewMode] = useState<DetailViewMode>('daily');
   const [activeDay, setActiveDay] = useState<DayKey>(initialDay);
   const [selectedSession, setSelectedSession] = useState<{
@@ -108,14 +117,16 @@ export function RoomDetailModal({
   const [selectedReason, setSelectedReason] = useState(IN_USE_REASONS[0]);
   const [durationMin, setDurationMin] = useState(90);
   const [submitting, setSubmitting] = useState(false);
-  const [showReservationGuide, setShowReservationGuide] = useState(false);
+  const [showReservationGuide, setShowReservationGuide] = useState(
+    reservationGuide.channelType === 'ONLINE_PORTAL',
+  );
 
   useEffect(() => {
     setActiveDay(initialDay);
     setShowInUseForm(false);
     setSelectedSession(null);
-    setShowReservationGuide(false);
-  }, [initialDay, room.id]);
+    setShowReservationGuide(reservationGuide.channelType === 'ONLINE_PORTAL');
+  }, [initialDay, room.id, reservationGuide.channelType]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -199,15 +210,6 @@ export function RoomDetailModal({
       : availability.status === 'SOON_OCCUPIED'
         ? 'bg-ochre-soft'
         : 'bg-grey-50';
-
-  const reservationGuide = resolveRoomReservationGuide(room);
-  const studyAlternative = getStudyAlternativeLink();
-  const reservationBadgeTone =
-    reservationGuide.channelType === 'ONLINE_PORTAL'
-      ? 'bg-brand-soft text-brand'
-      : reservationGuide.channelType === 'RESTRICTED'
-        ? 'bg-grey-200 text-grey-700'
-        : 'bg-white text-grey-700';
 
   return (
     <div
