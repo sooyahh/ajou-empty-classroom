@@ -14,6 +14,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"api/**/*.ts\" vite.config.ts",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"api/**/*.ts\" vite.config.ts",
     "check": "tsc -b && npm run lint && vitest run && npm run test:py && vite build",
+    "risk": "python tools/merge_risk.py",
     "collect": "python scripts/collect_ajou_timetable.py",
     "collect:notices": "python scripts/collect_ajou_notices.py"
   },
