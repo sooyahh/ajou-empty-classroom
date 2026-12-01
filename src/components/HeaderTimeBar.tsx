@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { DAY_KEYS, DAY_LABELS, type DayKey } from '../types/timetable';
 import { formatMinutes } from '../lib/availability';
+
+const MY_TIMETABLE_HINT_DISMISSED_KEY = 'ajou_empty_my_timetable_hint_dismissed_v1';
+
+function loadTimetableHintDismissed(): boolean {
+  try {
+    return localStorage.getItem(MY_TIMETABLE_HINT_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function formatKoreanDate(ymd: string, day: DayKey): string {
   const [y, m, d] = ymd.split('-').map(Number);
@@ -235,8 +245,20 @@ export function HeaderTimeBar({
   mobileTimeSelector,
 }: HeaderTimeBarProps) {
   const iconSrc = `${import.meta.env.BASE_URL}icon.svg`;
+  const [hintDismissed, setHintDismissed] = useState(loadTimetableHintDismissed);
+  const showTimetableHint = myTimetableCount === 0 && !hintDismissed;
+
+  const dismissHint = () => {
+    setHintDismissed(true);
+    try {
+      localStorage.setItem(MY_TIMETABLE_HINT_DISMISSED_KEY, '1');
+    } catch {
+      // 저장이 막힌 환경에서는 이번 방문 동안만 숨긴다
+    }
+  };
+
   return (
-    <header className="bg-white px-4 pt-3 pb-2.5 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:top-0 lg:z-30 lg:bg-transparent lg:px-5 lg:pt-5 lg:pb-0">
+    <header className="relative z-30 shrink-0 bg-white px-4 pt-3 pb-2.5 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:top-0 lg:z-30 lg:bg-transparent lg:px-5 lg:pt-5 lg:pb-0">
       {/* Mobile */}
       <div className="lg:hidden">
         <div className="flex items-center justify-between">
@@ -272,6 +294,19 @@ export function HeaderTimeBar({
           </div>
         </div>
         <div className="mt-1.5">{mobileTimeSelector}</div>
+        {showTimetableHint && (
+          <div className="relative mt-2 rounded-[10px] bg-brand-soft/70 py-2 pr-8 pl-3 text-[12px] leading-snug text-grey-700">
+            시간표를 등록하면 공강 때 빈 강의실을 더 편하게 확인할 수 있어요.
+            <button
+              type="button"
+              onClick={dismissHint}
+              aria-label="시간표 안내 닫기"
+              className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full text-grey-500 hover:bg-brand-border/50 hover:text-grey-900"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Desktop: 지도 위 좌상단 로고, 우상단 동작 버튼 */}
@@ -281,14 +316,36 @@ export function HeaderTimeBar({
           아주 빈강의실
         </h1>
         <div className="pointer-events-auto inline-flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenMyTimetable}
-            className="h-10 rounded-[12px] bg-white/95 px-4 text-[14px] font-semibold whitespace-nowrap text-grey-700 shadow-[0_4px_18px_rgba(25,31,40,0.08)] ring-1 ring-black/6 backdrop-blur-md transition-colors hover:bg-white"
-          >
-            내 시간표
-            {myTimetableCount > 0 && <span className="ml-1 text-brand">{myTimetableCount}</span>}
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={onOpenMyTimetable}
+              className="h-10 rounded-[12px] bg-white/95 px-4 text-[14px] font-semibold whitespace-nowrap text-grey-700 shadow-[0_4px_18px_rgba(25,31,40,0.08)] ring-1 ring-black/6 backdrop-blur-md transition-colors hover:bg-white"
+            >
+              내 시간표
+              {myTimetableCount > 0 && <span className="ml-1 text-brand">{myTimetableCount}</span>}
+            </button>
+            {showTimetableHint && (
+              <div
+                role="status"
+                className="absolute top-full left-0 z-30 mt-2 w-[236px] rounded-[12px] bg-white/98 py-2.5 pr-8 pl-3 text-[12.5px] leading-snug text-grey-700 shadow-[0_6px_20px_rgba(25,31,40,0.12)] ring-1 ring-black/8 backdrop-blur-md"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 left-6 h-2 w-2 rotate-45 border-t border-l border-black/8 bg-white/98"
+                />
+                시간표를 등록하면 공강 때 빈 강의실을 더 편하게 확인할 수 있어요.
+                <button
+                  type="button"
+                  onClick={dismissHint}
+                  aria-label="시간표 안내 닫기"
+                  className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full text-grey-400 hover:bg-grey-100 hover:text-grey-700"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2} />
+                </button>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             onClick={onOpenEventsDrawer}
