@@ -112,6 +112,12 @@ async function parseRpcErrorMessage(res: Response, fallback: string): Promise<st
     if (text.includes('AJOU_AUTH_REQUIRED')) {
       return '아주대학교 이메일(@ajou.ac.kr) 인증이 필요해요.';
     }
+    if (text.includes('INVALID_PROOF_TOKEN')) {
+      return 'AI 증빙 검수 결과가 만료됐거나 입력 내용과 달라요. 증빙을 다시 확인해 주세요.';
+    }
+    if (text.includes('PROOF_SECRET_MISSING')) {
+      return 'AI 증빙 검수 설정이 아직 완료되지 않았어요. 관리자에게 문의해 주세요.';
+    }
     if (text.includes('ACTIVE_SCHEDULE_LIMIT')) {
       return '동시에 유지할 수 있는 일정은 최대 5건까지예요.';
     }
@@ -376,8 +382,10 @@ export async function submitCommunitySchedule(
 ): Promise<CommunitySchedule> {
   const verificationMethod =
     schedule.verificationMethod === 'AI_PROOF' ? 'AI_PROOF' : 'PEER_CONFIRM';
+  // 서명 토큰은 등록 요청에만 쓰고 저장되는 일정 객체에는 넣지 않습니다.
+  const { proofToken, ...scheduleWithoutToken } = schedule;
   const normalized: CommunitySchedule = {
-    ...schedule,
+    ...scheduleWithoutToken,
     confirmations: 1,
     verificationMethod,
     status: verificationMethod === 'AI_PROOF' ? 'APPROVED' : 'PENDING',
@@ -407,6 +415,7 @@ export async function submitCommunitySchedule(
         p_creator_token: normalized.creatorToken,
         p_verification_method: verificationMethod,
         p_proof_summary: normalized.proofSummary ?? '',
+        p_proof_token: proofToken ?? '',
       },
       accessToken,
     );
@@ -420,7 +429,7 @@ export async function submitCommunitySchedule(
     const res = await fetch('/api/community/schedules', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...normalized, creatorUserId: userId }),
+      body: JSON.stringify({ ...normalized, creatorUserId: userId, proofToken }),
     });
     if (!res.ok) {
       const errBody = (await res.json().catch(() => ({}))) as { error?: string };

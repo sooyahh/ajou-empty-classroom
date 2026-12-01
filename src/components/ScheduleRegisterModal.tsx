@@ -80,6 +80,7 @@ function recordLocalSubmit(nowDate: Date): void {
 interface ProofVerificationResult {
   claimSignature: string;
   verified: boolean;
+  proofToken: string;
   verdict: 'APPROVED' | 'NEEDS_REVIEW' | 'REJECTED';
   reason: string;
   proofSummary: string;
@@ -241,6 +242,7 @@ export function ScheduleRegisterModal({
           imageBase64,
           mimeType,
           schedule: {
+            roomId: selectedRoom.id,
             roomDisplayName: selectedRoom.displayName,
             roomShortCode: selectedRoom.shortCode,
             buildingName: selectedRoom.buildingName,
@@ -258,6 +260,7 @@ export function ScheduleRegisterModal({
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
         verified?: boolean;
+        proofToken?: string;
         verdict?: 'APPROVED' | 'NEEDS_REVIEW' | 'REJECTED';
         reason?: string;
         proofSummary?: string;
@@ -268,6 +271,7 @@ export function ScheduleRegisterModal({
       setProofResult({
         claimSignature,
         verified: Boolean(data.verified),
+        proofToken: data.proofToken || '',
         verdict: data.verdict ?? 'NEEDS_REVIEW',
         reason: data.reason || '',
         proofSummary: data.proofSummary || '',
@@ -329,7 +333,7 @@ export function ScheduleRegisterModal({
       return;
     }
 
-    const isAiApproved = Boolean(activeProofResult?.verified);
+    const isAiApproved = Boolean(activeProofResult?.verified && activeProofResult.proofToken);
     const schedule: CommunitySchedule = {
       id: generateId('sch'),
       roomId: selectedRoom.id,
@@ -358,6 +362,7 @@ export function ScheduleRegisterModal({
       status: isAiApproved ? 'APPROVED' : 'PENDING',
       verificationMethod: isAiApproved ? 'AI_PROOF' : 'PEER_CONFIRM',
       proofSummary: isAiApproved ? activeProofResult?.proofSummary : undefined,
+      proofToken: isAiApproved ? activeProofResult?.proofToken : undefined,
       reportCount: 0,
       expiresAt: computeScheduleExpiresAt(scope, scope === 'ONCE' ? date : undefined, nowDate),
     };

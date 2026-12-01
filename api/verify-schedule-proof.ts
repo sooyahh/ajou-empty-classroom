@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { signProofToken } from './_proofToken';
 
 const MAX_BODY_BYTES = 4.5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -50,6 +52,7 @@ const RESPONSE_SCHEMA = {
 } as const;
 
 interface ScheduleClaim {
+  roomId: string;
   roomDisplayName: string;
   roomShortCode: string;
   buildingName: string;
@@ -138,9 +141,14 @@ function readRawBody(req: IncomingMessage, maxBytes: number): Promise<string> {
   });
 }
 
+/** 로컬 개발 서버에서만 true. Vercel 등 운영 환경에서는 항상 false여야 합니다. */
+function isLocalDevAuthAllowed(): boolean {
+  return process.env.NODE_ENV !== 'production' && !process.env.VERCEL;
+}
+
 async function authenticateAjouCaller(
   req: IncomingMessage,
-): Promise<{ email: string } | { error: string; status: number }> {
+): Promise<{ email: string; userId: string } | { error: string; status: number }> {
   const authHeader = req.headers.authorization ?? '';
   const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
   const token = match?.[1]?.trim() ?? '';
@@ -172,22 +180,24 @@ async function authenticateAjouCaller(
           error: '인증 세션이 만료되었어요. 아주대 이메일을 다시 인증해 주세요.',
         };
       }
-      const user = (await res.json()) as { email?: string };
+      const user = (await res.json()) as { id?: string; email?: string };
       const email = (user.email ?? '').trim().toLowerCase();
-      if (!email.endsWith('@ajou.ac.kr')) {
+      if (!email.endsWith('@ajou.ac.kr') || !user.id) {
         return { status: 403, error: '아주대학교 이메일(@ajou.ac.kr) 계정만 이용할 수 있어요.' };
       }
-      return { email };
+      return { email, userId: user.id };
     } catch {
       return { status: 502, error: '인증 서버 확인 중 오류가 발생했어요.' };
     }
   }
 
-  // Local dev fallback when Supabase env is not configured
-  if (token.startsWith('local-dev-')) {
+  // Local dev fallback (Supabase env 미설정). 운영 환경에서는 절대 허용하지 않습니다.
+  if (isLocalDevAuthAllowed() && token.startsWith('local-dev-')) {
     const email = token.slice('local-dev-'.length).trim().toLowerCase();
-    if (email.endsWith('@ajou.ac.kr')) {
-      return { email };
+    if (/^[^\s@]+@ajou\.ac\.kr$/.test(email)) {
+      // 클라이언트(src/lib/ajouAuth.ts)의 로컬 mock userId와 같은 규칙
+      const emailHash = createHash('sha256').update(email, 'utf8').digest('hex');
+      return { email, userId: `local-${emailHash.slice(0, 24)}` };
     }
   }
 
@@ -399,6 +409,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   if (
     !rawSchedule ||
+    typeof rawSchedule.roomId !== 'string' ||
+    !rawSchedule.roomId ||
     typeof rawSchedule.roomDisplayName !== 'string' ||
     typeof rawSchedule.organization !== 'string' ||
     typeof rawSchedule.title !== 'string' ||
@@ -410,6 +422,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   }
 
   const claim: ScheduleClaim = {
+    roomId: rawSchedule.roomId,
     roomDisplayName: rawSchedule.roomDisplayName,
     roomShortCode: String(rawSchedule.roomShortCode ?? ''),
     buildingName: String(rawSchedule.buildingName ?? ''),
@@ -422,9 +435,23 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     day: typeof rawSchedule.day === 'string' ? rawSchedule.day : undefined,
     startMin: rawSchedule.startMin,
     endMin: rawSchedule.endMin,
-    organization: rawSchedule.organization,
-    title: rawSchedule.title,
+    organization: rawSchedule.organization.trim(),
+    title: rawSchedule.title.trim(),
   };
+
+  // 운영(Supabase) 모드에서는 서명 비밀키가 없으면 AI 승인 토큰을 만들 수 없으므로 미리 막습니다.
+  const signingSecret = (process.env.PROOF_SIGNING_SECRET ?? '').trim();
+  const supabaseConfigured = Boolean(
+    (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL) &&
+    (process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY),
+  );
+  if (!signingSecret && supabaseConfigured) {
+    sendJson(res, 503, {
+      code: 'MISSING_SIGNING_SECRET',
+      error: '서버에 PROOF_SIGNING_SECRET이 설정되지 않아 AI 증빙 검수를 실행할 수 없습니다.',
+    });
+    return;
+  }
 
   const apiKey = (process.env.GEMINI_API_KEY ?? '').trim();
   if (!apiKey) {
@@ -539,8 +566,25 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           ? `${docLabel} (추가 확인 필요)`
           : '';
 
+    // APPROVED일 때만 서명 토큰 발급. 일정 등록 시 DB가 이 토큰을 검증합니다.
+    const proofToken =
+      parsed.verdict === 'APPROVED' && signingSecret
+        ? signProofToken(signingSecret, {
+            userId: auth.userId,
+            roomId: claim.roomId,
+            scope: claim.scope,
+            when: (claim.scope === 'WEEKLY' ? claim.day : claim.date) ?? '',
+            startMin: claim.startMin,
+            endMin: claim.endMin,
+            organization: claim.organization,
+            title: claim.title,
+            proofSummary,
+          })
+        : '';
+
     sendJson(res, 200, {
       verified: parsed.verdict === 'APPROVED',
+      proofToken,
       verdict: parsed.verdict,
       documentType: parsed.documentType,
       reason: parsed.reason,

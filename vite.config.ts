@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import parseTimetableImageHandler from './api/parse-timetable-image';
 import verifyScheduleProofHandler from './api/verify-schedule-proof';
+import { verifyProofToken } from './api/_proofToken';
 
 interface LocalCommunitySchedule {
   id: string;
@@ -115,6 +116,9 @@ function localCommunityApiPlugin(): Plugin {
       }
       if (!process.env.GEMINI_VISION_MODEL && env.GEMINI_VISION_MODEL) {
         process.env.GEMINI_VISION_MODEL = env.GEMINI_VISION_MODEL;
+      }
+      if (!process.env.PROOF_SIGNING_SECRET && env.PROOF_SIGNING_SECRET) {
+        process.env.PROOF_SIGNING_SECRET = env.PROOF_SIGNING_SECRET;
       }
       if (!process.env.VITE_SUPABASE_URL && env.VITE_SUPABASE_URL) {
         process.env.VITE_SUPABASE_URL = env.VITE_SUPABASE_URL;
@@ -227,12 +231,37 @@ function localCommunityApiPlugin(): Plugin {
             }
             const verificationMethod =
               body.verificationMethod === 'AI_PROOF' ? 'AI_PROOF' : 'PEER_CONFIRM';
+            // 운영 RPC와 같은 규칙: AI_PROOF는 서명 토큰이 맞아야 인정.
+            // PROOF_SIGNING_SECRET이 없는 순수 로컬 개발에서는 검증을 건너뜁니다.
+            const signingSecret = (process.env.PROOF_SIGNING_SECRET ?? '').trim();
+            const { proofToken, ...bodyWithoutToken } = body as LocalCommunitySchedule & {
+              proofToken?: unknown;
+            };
+            if (verificationMethod === 'AI_PROOF' && signingSecret) {
+              const ok = verifyProofToken(signingSecret, proofToken, {
+                userId: String(body.creatorUserId ?? ''),
+                roomId: String(body.roomId ?? ''),
+                scope: body.scope === 'WEEKLY' ? 'WEEKLY' : 'ONCE',
+                when: String((body.scope === 'WEEKLY' ? body.day : body.date) ?? ''),
+                startMin: Number(body.startMin),
+                endMin: Number(body.endMin),
+                organization: String(body.organization ?? ''),
+                title: String(body.title ?? ''),
+                proofSummary: String(body.proofSummary ?? '').slice(0, 160),
+              });
+              if (!ok) {
+                return sendJson(res, 400, {
+                  error: 'AI 증빙 검수 결과가 만료됐거나 입력 내용과 달라요. 증빙을 다시 확인해 주세요.',
+                });
+              }
+            }
             const payload: LocalCommunitySchedule = {
-              ...body,
+              ...bodyWithoutToken,
               confirmations: 1,
               status: verificationMethod === 'AI_PROOF' ? 'APPROVED' : 'PENDING',
               verificationMethod,
-              proofSummary: String(body.proofSummary ?? '').slice(0, 160),
+              proofSummary:
+                verificationMethod === 'AI_PROOF' ? String(body.proofSummary ?? '').slice(0, 160) : '',
               reportCount: 0,
               confirmedBy: [],
               reportedBy: [],

@@ -194,7 +194,11 @@ select
   encode(sha256(convert_to(reporter_token, 'UTF8')), 'hex') as reporter_token_hash
 from public.live_reports;
 
-create or replace view public.community_schedules_public
+-- 열 순서가 바뀌면 `create or replace view`가 실패하므로 먼저 지웁니다.
+-- (아래 revoke/grant가 뷰 생성 뒤에 다시 권한을 부여합니다.)
+drop view if exists public.community_schedules_public;
+
+create view public.community_schedules_public
 with (security_invoker = false) as
 select
   id, room_id, room_snapshot, category, organization, title, scope,
@@ -300,6 +304,29 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------------------
+-- AI 증빙 서명 검증용 비밀키 저장소 (클라이언트 접근 불가)
+-- 운영자가 SQL Editor에서 한 번만 직접 넣습니다 (이 파일에는 절대 적지 않습니다):
+--   insert into public.app_secrets (name, value)
+--   values ('proof_signing_secret', '<Vercel PROOF_SIGNING_SECRET과 같은 값>')
+--   on conflict (name) do update set value = excluded.value;
+-- ---------------------------------------------------------------------------
+
+create extension if not exists pgcrypto with schema extensions;
+
+create table if not exists public.app_secrets (
+  name text primary key,
+  value text not null
+);
+
+alter table public.app_secrets enable row level security;
+revoke all on public.app_secrets from anon, authenticated;
+
+-- 시그니처가 바뀌므로 이전 버전(14개 인자)을 지웁니다.
+drop function if exists public.submit_community_schedule(
+  text, text, jsonb, text, text, text, text, text, text, integer, integer, text, text, text
+);
+
 create or replace function public.submit_community_schedule(
   p_id text,
   p_room_id text,
@@ -314,7 +341,8 @@ create or replace function public.submit_community_schedule(
   p_end_min integer,
   p_creator_token text,
   p_verification_method text default 'PEER_CONFIRM',
-  p_proof_summary text default ''
+  p_proof_summary text default '',
+  p_proof_token text default ''
 )
 returns table(id text, status text, expires_at timestamptz)
 language plpgsql
@@ -328,9 +356,52 @@ declare
   v_method text := case when p_verification_method = 'AI_PROOF' then 'AI_PROOF' else 'PEER_CONFIRM' end;
   v_status text := case when p_verification_method = 'AI_PROOF' then 'APPROVED' else 'PENDING' end;
   v_expires_at timestamptz;
+  v_summary text := '';
+  v_secret text;
+  v_canon text;
+  v_exp bigint;
 begin
   if not public.is_ajou_authenticated() then
     raise exception 'AJOU_AUTH_REQUIRED';
+  end if;
+
+  -- AI_PROOF는 /api/verify-schedule-proof가 발급한 서명 토큰이 있어야만 인정합니다.
+  -- canonical 구성은 api/_proofToken.ts의 buildCanonical과 동일해야 합니다.
+  if v_method = 'AI_PROOF' then
+    v_summary := left(coalesce(p_proof_summary, ''), 160);
+
+    if coalesce(p_proof_token, '') !~ '^\d{1,12}\.[0-9a-f]{64}$' then
+      raise exception 'INVALID_PROOF_TOKEN';
+    end if;
+
+    select value into v_secret from public.app_secrets where name = 'proof_signing_secret';
+    if v_secret is null or v_secret = '' then
+      raise exception 'PROOF_SECRET_MISSING';
+    end if;
+
+    v_exp := split_part(p_proof_token, '.', 1)::bigint;
+    if v_exp <= extract(epoch from now()) then
+      raise exception 'INVALID_PROOF_TOKEN';
+    end if;
+
+    v_canon := concat_ws(
+      chr(31),
+      v_uid::text,
+      coalesce(p_room_id, ''),
+      coalesce(p_scope, ''),
+      coalesce(case when p_scope = 'ONCE' then p_date else p_day end, ''),
+      coalesce(p_start_min::text, ''),
+      coalesce(p_end_min::text, ''),
+      trim(coalesce(p_organization, '')),
+      trim(coalesce(p_title, '')),
+      v_summary,
+      v_exp::text
+    );
+
+    if encode(extensions.hmac(v_canon, v_secret, 'sha256'), 'hex')
+       <> split_part(p_proof_token, '.', 2) then
+      raise exception 'INVALID_PROOF_TOKEN';
+    end if;
   end if;
 
   select count(*) into v_active_count
@@ -369,7 +440,7 @@ begin
     case when p_scope = 'ONCE' then p_date else null end,
     case when p_scope = 'WEEKLY' then p_day else null end,
     p_start_min, p_end_min, p_creator_token, v_uid,
-    1, v_status, v_method, left(coalesce(p_proof_summary, ''), 160), 0, v_expires_at
+    1, v_status, v_method, v_summary, 0, v_expires_at
   );
 
   return query select p_id, v_status, v_expires_at;
@@ -499,7 +570,7 @@ $$;
 revoke all on function public.upvote_live_report(text) from public;
 revoke all on function public.delete_live_report(text, text) from public;
 revoke all on function public.submit_community_schedule(
-  text, text, jsonb, text, text, text, text, text, text, integer, integer, text, text, text
+  text, text, jsonb, text, text, text, text, text, text, integer, integer, text, text, text, text
 ) from public, anon;
 revoke all on function public.delete_community_schedule(text, text) from public;
 revoke all on function public.confirm_community_schedule(text) from public, anon;
@@ -508,7 +579,7 @@ revoke all on function public.report_community_schedule(text, text) from public,
 grant execute on function public.upvote_live_report(text) to anon, authenticated;
 grant execute on function public.delete_live_report(text, text) to anon, authenticated;
 grant execute on function public.submit_community_schedule(
-  text, text, jsonb, text, text, text, text, text, text, integer, integer, text, text, text
+  text, text, jsonb, text, text, text, text, text, text, integer, integer, text, text, text, text
 ) to authenticated;
 grant execute on function public.delete_community_schedule(text, text) to anon, authenticated;
 grant execute on function public.confirm_community_schedule(text) to authenticated;

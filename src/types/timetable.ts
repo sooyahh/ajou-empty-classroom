@@ -140,6 +140,8 @@ export interface CommunitySchedule {
   status?: 'PENDING' | 'APPROVED' | 'HIDDEN';
   verificationMethod?: CommunityScheduleVerificationMethod;
   proofSummary?: string;
+  /** AI 검수 통과 서명 토큰(등록 요청에만 사용, 저장·표시하지 않음) */
+  proofToken?: string;
   reportCount?: number;
   expiresAt?: string;
 }
