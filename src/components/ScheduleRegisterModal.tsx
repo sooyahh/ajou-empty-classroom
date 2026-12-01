@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, ImageUp, Search, ShieldAlert, Sparkles, X } from 'lucide-react';
 import {
   DAY_KEYS,
   DAY_LABELS,
@@ -9,8 +9,15 @@ import {
   type CommunityScheduleScope,
   type DayKey,
 } from '../types/timetable';
-import { formatDateYmd, getMinutesFromDate, matchesRoomSearch } from '../lib/availability';
+import {
+  computeScheduleExpiresAt,
+  formatDateYmd,
+  getMinutesFromDate,
+  matchesRoomSearch,
+} from '../lib/availability';
 import { generateId } from '../lib/communityStore';
+import type { AjouAuthSession } from '../lib/ajouAuth';
+import { AjouAuthInlineBox } from './AjouAuthInlineBox';
 
 const SUBMIT_LOG_STORAGE_KEY = 'ajou_schedule_submit_log_v1';
 const SUBMIT_COOLDOWN_MS = 60_000;
@@ -64,13 +71,55 @@ function recordLocalSubmit(nowDate: Date): void {
         ? parsed.timestamps.filter((ts) => typeof ts === 'number')
         : [];
     timestamps.push(nowDate.getTime());
-    localStorage.setItem(
-      SUBMIT_LOG_STORAGE_KEY,
-      JSON.stringify({ date: todayYmd, timestamps }),
-    );
+    localStorage.setItem(SUBMIT_LOG_STORAGE_KEY, JSON.stringify({ date: todayYmd, timestamps }));
   } catch {
     // ignore storage errors
   }
+}
+
+interface ProofVerificationResult {
+  claimSignature: string;
+  verified: boolean;
+  verdict: 'APPROVED' | 'NEEDS_REVIEW' | 'REJECTED';
+  reason: string;
+  proofSummary: string;
+}
+
+async function compressProofImageToBase64(file: File): Promise<{
+  imageBase64: string;
+  mimeType: 'image/jpeg';
+}> {
+  const dataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ''));
+    reader.onerror = () => reject(new Error('이미지 파일을 읽지 못했어요.'));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error('이미지를 불러오지 못했어요.'));
+    el.src = dataUrl;
+  });
+
+  const maxDim = 1600;
+  const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+  const width = Math.max(1, Math.round(img.width * scale));
+  const height = Math.max(1, Math.round(img.height * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return { imageBase64: dataUrl, mimeType: 'image/jpeg' };
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+  return {
+    imageBase64: canvas.toDataURL('image/jpeg', 0.85),
+    mimeType: 'image/jpeg',
+  };
 }
 
 interface ScheduleRegisterModalProps {
@@ -79,6 +128,8 @@ interface ScheduleRegisterModalProps {
   defaultDate: string;
   defaultDay: DayKey;
   clientToken: string;
+  ajouSession: AjouAuthSession | null;
+  onAuthChange: (session: AjouAuthSession | null) => void;
   onSubmit: (schedule: CommunitySchedule) => Promise<void>;
   onClose: () => void;
 }
@@ -89,6 +140,8 @@ export function ScheduleRegisterModal({
   defaultDate,
   defaultDay,
   clientToken,
+  ajouSession,
+  onAuthChange,
   onSubmit,
   onClose,
 }: ScheduleRegisterModalProps) {
@@ -105,6 +158,11 @@ export function ScheduleRegisterModal({
   const [confirmedTruth, setConfirmedTruth] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [verifyingProof, setVerifyingProof] = useState(false);
+  const [proofResult, setProofResult] = useState<ProofVerificationResult | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -125,9 +183,110 @@ export function ScheduleRegisterModal({
     return (h || 0) * 60 + (m || 0);
   };
 
+  const claimSignature = useMemo(
+    () =>
+      JSON.stringify([
+        selectedRoom?.id ?? '',
+        category,
+        scope,
+        scope === 'ONCE' ? date : day,
+        startTime,
+        endTime,
+        organization.trim(),
+        title.trim(),
+      ]),
+    [selectedRoom?.id, category, scope, date, day, startTime, endTime, organization, title],
+  );
+
+  const activeProofResult =
+    proofResult && proofResult.claimSignature === claimSignature ? proofResult : null;
+
+  const handleVerifyProof = async () => {
+    setErrorMsg(null);
+    if (!ajouSession) {
+      setErrorMsg('먼저 위에서 @ajou.ac.kr 이메일 인증을 완료해 주세요.');
+      return;
+    }
+    if (!selectedRoom) {
+      setErrorMsg('강의실을 먼저 선택해 주세요.');
+      return;
+    }
+    const orgTrimmed = organization.trim();
+    const titleTrimmed = title.trim();
+    if (!orgTrimmed || !titleTrimmed) {
+      setErrorMsg('단체·과목명과 일정 제목을 입력한 뒤 증빙을 확인해 주세요.');
+      return;
+    }
+    const startMin = parseTimeToMin(startTime);
+    const endMin = parseTimeToMin(endTime);
+    if (endMin <= startMin) {
+      setErrorMsg('종료 시각은 시작 시각보다 늦어야 해요.');
+      return;
+    }
+    if (!proofFile) {
+      setErrorMsg('대관 승인 내역이나 보강 공지 캡처 이미지를 선택해 주세요.');
+      return;
+    }
+
+    try {
+      setVerifyingProof(true);
+      const { imageBase64, mimeType } = await compressProofImageToBase64(proofFile);
+      const res = await fetch('/api/verify-schedule-proof', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${ajouSession.accessToken}`,
+        },
+        body: JSON.stringify({
+          imageBase64,
+          mimeType,
+          schedule: {
+            roomDisplayName: selectedRoom.displayName,
+            roomShortCode: selectedRoom.shortCode,
+            buildingName: selectedRoom.buildingName,
+            category,
+            scope,
+            date: scope === 'ONCE' ? date : undefined,
+            day: scope === 'WEEKLY' ? day : undefined,
+            startMin,
+            endMin,
+            organization: orgTrimmed,
+            title: titleTrimmed,
+          },
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        verified?: boolean;
+        verdict?: 'APPROVED' | 'NEEDS_REVIEW' | 'REJECTED';
+        reason?: string;
+        proofSummary?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'AI 증빙 검수에 실패했어요.');
+      }
+      setProofResult({
+        claimSignature,
+        verified: Boolean(data.verified),
+        verdict: data.verdict ?? 'NEEDS_REVIEW',
+        reason: data.reason || '',
+        proofSummary: data.proofSummary || '',
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'AI 증빙 검수 중 오류가 발생했어요.');
+    } finally {
+      setVerifyingProof(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+
+    if (!ajouSession) {
+      setErrorMsg('아주대학교 이메일(@ajou.ac.kr) 인증 후 일정을 등록할 수 있어요.');
+      return;
+    }
 
     if (!selectedRoom) {
       setErrorMsg('강의실을 목록에서 선택해 주세요.');
@@ -170,6 +329,7 @@ export function ScheduleRegisterModal({
       return;
     }
 
+    const isAiApproved = Boolean(activeProofResult?.verified);
     const schedule: CommunitySchedule = {
       id: generateId('sch'),
       roomId: selectedRoom.id,
@@ -195,7 +355,11 @@ export function ScheduleRegisterModal({
       createdAt: nowDate.toISOString(),
       creatorToken: clientToken,
       confirmations: 1,
-      status: 'PENDING',
+      status: isAiApproved ? 'APPROVED' : 'PENDING',
+      verificationMethod: isAiApproved ? 'AI_PROOF' : 'PEER_CONFIRM',
+      proofSummary: isAiApproved ? activeProofResult?.proofSummary : undefined,
+      reportCount: 0,
+      expiresAt: computeScheduleExpiresAt(scope, scope === 'ONCE' ? date : undefined, nowDate),
     };
 
     try {
@@ -243,6 +407,9 @@ export function ScheduleRegisterModal({
         </div>
 
         <form onSubmit={handleSubmit} className="max-h-[82vh] space-y-4 overflow-y-auto px-5 pb-5">
+          {/* Ajou Email OTP Auth */}
+          <AjouAuthInlineBox session={ajouSession} onAuthChange={onAuthChange} />
+
           {/* Room Search */}
           <div>
             <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
@@ -437,10 +604,99 @@ export function ScheduleRegisterModal({
             </div>
           </div>
 
+          {/* AI Proof Screenshot Verification */}
+          <div className="space-y-2 rounded-[12px] border border-grey-200 bg-grey-50 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-grey-800">
+                <Sparkles className="h-4 w-4 text-brand" strokeWidth={1.85} />
+                <span>대관·보강 캡처 AI 검수 (선택 · 즉시 반영)</span>
+              </div>
+              {proofFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProofFile(null);
+                    setProofResult(null);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                  className="text-[11.5px] font-medium text-grey-500 hover:text-grey-800"
+                >
+                  첨부 해제
+                </button>
+              )}
+            </div>
+            <p className="text-[11.5px] leading-relaxed text-grey-600">
+              포털 공간대관 승인, 아주Bb 보강 공지, 동아리 안내 캡처를 올리면 AI가 즉시 확인해요.
+              검수 후 이미지는 저장되지 않고 바로 폐기됩니다.
+            </p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                const f = e.target.files?.[0] ?? null;
+                setProofFile(f);
+                setProofResult(null);
+              }}
+              className="hidden"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-[10px] border border-grey-200 bg-white px-3 py-1.5 text-[12.5px] font-medium text-grey-700 hover:bg-grey-100"
+              >
+                <ImageUp className="h-3.5 w-3.5" strokeWidth={1.75} />
+                {proofFile ? proofFile.name : '증빙 캡처 선택'}
+              </button>
+              {proofFile && (
+                <button
+                  type="button"
+                  disabled={verifyingProof || !ajouSession}
+                  onClick={() => void handleVerifyProof()}
+                  className="inline-flex items-center gap-1 rounded-[10px] bg-grey-900 px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-grey-800 disabled:opacity-50"
+                >
+                  {verifyingProof ? 'AI 검수 중...' : 'AI 증빙 확인'}
+                </button>
+              )}
+            </div>
+
+            {activeProofResult && (
+              <div
+                className={`rounded-[10px] px-3 py-2 text-[12px] leading-relaxed ${
+                  activeProofResult.verdict === 'APPROVED'
+                    ? 'bg-sage-soft text-sage'
+                    : activeProofResult.verdict === 'NEEDS_REVIEW'
+                      ? 'bg-ochre-soft text-ochre'
+                      : 'bg-vermilion-soft text-vermilion'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-semibold">
+                  {activeProofResult.verdict === 'APPROVED' ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
+                  ) : (
+                    <ShieldAlert className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
+                  )}
+                  <span>
+                    {activeProofResult.verdict === 'APPROVED'
+                      ? '증빙 확인 완료 — 등록 즉시 전체 시간표에 반영돼요.'
+                      : activeProofResult.verdict === 'NEEDS_REVIEW'
+                        ? '추가 확인 필요 — 확인 대기 상태로 등록할 수 있어요.'
+                        : '증빙 불일치 — 다시 확인하거나 다른 캡처를 올려 주세요.'}
+                  </span>
+                </div>
+                {activeProofResult.reason && (
+                  <p className="mt-1 text-[11.5px] opacity-90">{activeProofResult.reason}</p>
+                )}
+              </div>
+            )}
+          </div>
+
           <div className="rounded-[12px] bg-grey-50 px-3.5 py-2.5 text-[12px] leading-relaxed text-grey-600">
-            허위·장난 등록을 막기 위해, 등록 직후에는{' '}
-            <strong className="font-semibold text-grey-800">확인 대기 상태</strong>로 올라가며 다른
-            학생 1명 이상이 확인하면 전체 빈 강의실 시간표에 반영됩니다.
+            증빙 없이 등록하면{' '}
+            <strong className="font-semibold text-grey-800">확인 대기 상태</strong>로 올라가며, 다른
+            아주대 인증 학생 2명(매주 반복 3명)이 확인하면 전체 시간표에 반영됩니다. 허위 신고 2건
+            이상 시 자동 숨김되며, 매주 반복 일정은 28일 뒤 자동 만료됩니다.
           </div>
 
           <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-grey-700">

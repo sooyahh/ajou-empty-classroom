@@ -9,6 +9,8 @@ import {
   formatDurationKo,
   formatMinutes,
   getDateForDayInSameWeek,
+  getPendingCommunitySchedulesForRoom,
+  getRequiredConfirmations,
   isActiveLiveReport,
   isUpcomingCommunitySchedule,
   isUpcomingExamPeriod,
@@ -462,13 +464,25 @@ describe('timeline bar (목록 공통 범위)', () => {
 
     expect(
       isUpcomingExamPeriod(
-        { id: 'e1', title: '지난 시험', startDate: '2026-10-15', endDate: '2026-10-21', sourceUrl: '' },
+        {
+          id: 'e1',
+          title: '지난 시험',
+          startDate: '2026-10-15',
+          endDate: '2026-10-21',
+          sourceUrl: '',
+        },
         now,
       ),
     ).toBe(false);
     expect(
       isUpcomingExamPeriod(
-        { id: 'e2', title: '다가오는 시험', startDate: '2026-12-15', endDate: '2026-12-21', sourceUrl: '' },
+        {
+          id: 'e2',
+          title: '다가오는 시험',
+          startDate: '2026-12-15',
+          endDate: '2026-12-21',
+          sourceUrl: '',
+        },
         now,
       ),
     ).toBe(true);
@@ -487,7 +501,13 @@ describe('timeline bar (목록 공통 범위)', () => {
       createdAt: '2026-11-29T00:00:00Z',
       creatorToken: 'tok-1',
     };
-    const weekly: CommunitySchedule = { ...pastOnce, id: 's2', scope: 'WEEKLY', date: undefined, day: 'wed' };
+    const weekly: CommunitySchedule = {
+      ...pastOnce,
+      id: 's2',
+      scope: 'WEEKLY',
+      date: undefined,
+      day: 'wed',
+    };
     expect(isUpcomingCommunitySchedule(pastOnce, now)).toBe(false);
     expect(isUpcomingCommunitySchedule(weekly, now)).toBe(true);
 
@@ -507,5 +527,99 @@ describe('timeline bar (목록 공통 범위)', () => {
     const activeRep: LiveReport = { ...expiredRep, id: 'r2', endMin: 1140 };
     expect(isActiveLiveReport(expiredRep, now)).toBe(false);
     expect(isActiveLiveReport(activeRep, now)).toBe(true);
+  });
+
+  it('enforces confirmation thresholds, HIDDEN/expired exclusions, and pending room lookup', () => {
+    const now = new Date('2026-12-01T12:00:00+09:00');
+    expect(getRequiredConfirmations('ONCE')).toBe(3);
+    expect(getRequiredConfirmations('WEEKLY')).toBe(4);
+
+    const baseRoom = makeRoom();
+    const baseSch: CommunitySchedule = {
+      id: 'sch-test-1',
+      roomId: baseRoom.id,
+      roomSnapshot: {
+        id: baseRoom.id,
+        buildingCode: baseRoom.buildingCode,
+        buildingName: baseRoom.buildingName,
+        shortName: baseRoom.shortName,
+        roomNumber: baseRoom.roomNumber,
+        shortCode: baseRoom.shortCode,
+        displayName: baseRoom.displayName,
+        floor: baseRoom.floor,
+        floorLabel: baseRoom.floorLabel,
+      },
+      category: 'CLUB',
+      organization: '테스트 동아리',
+      title: '정기 모임',
+      scope: 'ONCE',
+      date: '2026-12-01',
+      startMin: 1080,
+      endMin: 1200,
+      createdAt: '2026-12-01T00:00:00Z',
+      creatorToken: 'tok-1',
+    };
+
+    const pendingOnce: CommunitySchedule = { ...baseSch, confirmations: 2, status: 'PENDING' };
+    const approvedAi: CommunitySchedule = {
+      ...baseSch,
+      id: 'sch-ai',
+      confirmations: 1,
+      status: 'APPROVED',
+      verificationMethod: 'AI_PROOF',
+    };
+    const hiddenSch: CommunitySchedule = {
+      ...baseSch,
+      id: 'sch-hidden',
+      confirmations: 5,
+      status: 'HIDDEN',
+    };
+    const expiredSch: CommunitySchedule = {
+      ...baseSch,
+      id: 'sch-expired',
+      scope: 'WEEKLY',
+      date: undefined,
+      day: 'tue',
+      confirmations: 5,
+      status: 'APPROVED',
+      expiresAt: '2026-12-01T11:00:00+09:00',
+    };
+
+    expect(isVerifiedCommunitySchedule(pendingOnce, now)).toBe(false);
+    expect(isVerifiedCommunitySchedule(approvedAi, now)).toBe(true);
+    expect(isVerifiedCommunitySchedule(hiddenSch, now)).toBe(false);
+    expect(isVerifiedCommunitySchedule(expiredSch, now)).toBe(false);
+
+    expect(isUpcomingCommunitySchedule(hiddenSch, now)).toBe(false);
+    expect(isUpcomingCommunitySchedule(expiredSch, now)).toBe(false);
+
+    const pendingList = getPendingCommunitySchedulesForRoom(
+      [pendingOnce, approvedAi, hiddenSch, expiredSch],
+      baseRoom.id,
+      '2026-12-01',
+      'tue',
+      now,
+    );
+    expect(pendingList.map((s) => s.id)).toEqual(['sch-test-1']);
+
+    const merged = mergeRoomsWithExternalEvents(
+      [baseRoom],
+      [
+        {
+          code: baseRoom.buildingCode,
+          name: baseRoom.buildingName,
+          shortName: baseRoom.shortName,
+          roomCount: 1,
+        },
+      ],
+      '2026-12-01',
+      'tue',
+      [],
+      [pendingOnce, approvedAi, hiddenSch, expiredSch],
+      [],
+      now.getTime(),
+    );
+    const tueScheduleIds = merged.rooms[0].schedules.tue.map((s) => s.scheduleId).filter(Boolean);
+    expect(tueScheduleIds).toEqual(['sch-ai']);
   });
 });

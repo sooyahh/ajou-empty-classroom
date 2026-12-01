@@ -34,6 +34,7 @@ import {
   getDayKeyFromDate,
   getDayKeyFromYmd,
   getMinutesFromDate,
+  getPendingCommunitySchedulesForRoom,
   isActiveLiveReport,
   isUpcomingCommunitySchedule,
   isUpcomingExamPeriod,
@@ -56,11 +57,13 @@ import {
   fetchCommunityState,
   generateId,
   getClientToken,
+  reportCommunitySchedule,
   submitCommunitySchedule,
   submitLiveReport,
   upvoteLiveReport,
   type CommunityStorageMode,
 } from './lib/communityStore';
+import { getValidAjouSession, type AjouAuthSession } from './lib/ajouAuth';
 import { HeaderTimeBar, TimeSelector } from './components/HeaderTimeBar';
 import { BuildingRatioSummary, RatioRing } from './components/RatioRing';
 import { FloorChips, collectFloors } from './components/FloorChips';
@@ -117,6 +120,7 @@ export default function App() {
   const [liveReports, setLiveReports] = useState<LiveReport[]>([]);
   const [communitySchedules, setCommunitySchedules] = useState<CommunitySchedule[]>([]);
   const [storageMode, setStorageMode] = useState<CommunityStorageMode>('local-api');
+  const [ajouSession, setAjouSession] = useState<AjouAuthSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -196,30 +200,45 @@ export default function App() {
     }
   }, []);
 
-  const refreshCommunity = useCallback(async () => {
-    const state = await fetchCommunityState();
-    setLiveReports(state.reports);
-    setCommunitySchedules(state.schedules);
-    setStorageMode(state.mode);
-  }, []);
+  const refreshCommunity = useCallback(
+    async (userIdOverride?: string | null) => {
+      const targetUserId =
+        userIdOverride !== undefined ? userIdOverride : (ajouSession?.userId ?? null);
+      const state = await fetchCommunityState(targetUserId);
+      setLiveReports(state.reports);
+      setCommunitySchedules(state.schedules);
+      setStorageMode(state.mode);
+    },
+    [ajouSession?.userId],
+  );
 
-  // Load static timetable JSON, notice events JSON, and community state
+  // Load static timetable JSON, notice events JSON, auth session, and community state
   useEffect(() => {
     let active = true;
     const base = import.meta.env.BASE_URL;
 
-    Promise.all([
-      fetch(`${base}data/ajou-timetable.json`).then((res) => {
-        if (!res.ok) throw new Error(`시간표 데이터를 불러오지 못했습니다 (HTTP ${res.status})`);
-        return res.json() as Promise<TimetableDataset>;
-      }),
-      fetch(`${base}data/ajou-events.json`)
-        .then((res) => (res.ok ? (res.json() as Promise<NoticeEventsDataset>) : null))
-        .catch(() => null),
-      fetchCommunityState(),
-    ])
-      .then(([ttData, evData, commState]) => {
-        if (!active) return;
+    getValidAjouSession()
+      .then((session) => {
+        if (!active) return null;
+        setAjouSession(session);
+        return session;
+      })
+      .then((session) =>
+        Promise.all([
+          fetch(`${base}data/ajou-timetable.json`).then((res) => {
+            if (!res.ok)
+              throw new Error(`시간표 데이터를 불러오지 못했습니다 (HTTP ${res.status})`);
+            return res.json() as Promise<TimetableDataset>;
+          }),
+          fetch(`${base}data/ajou-events.json`)
+            .then((res) => (res.ok ? (res.json() as Promise<NoticeEventsDataset>) : null))
+            .catch(() => null),
+          fetchCommunityState(session?.userId ?? null),
+        ]),
+      )
+      .then((results) => {
+        if (!active || !results) return;
+        const [ttData, evData, commState] = results;
         setDataset(ttData);
         setNoticeEvents(evData?.events ?? []);
         setExamPeriods(evData?.examPeriods ?? []);
@@ -430,17 +449,41 @@ export default function App() {
   };
 
   const handleSubmitSchedule = async (schedule: CommunitySchedule) => {
-    await submitCommunitySchedule(schedule, storageMode);
+    await submitCommunitySchedule(
+      schedule,
+      storageMode,
+      ajouSession?.accessToken,
+      ajouSession?.userId,
+    );
     await refreshCommunity();
   };
 
   const handleDeleteSchedule = async (scheduleId: string) => {
-    await deleteCommunitySchedule(scheduleId, clientToken, storageMode);
+    await deleteCommunitySchedule(
+      scheduleId,
+      clientToken,
+      storageMode,
+      ajouSession?.accessToken,
+      ajouSession?.userId,
+    );
     await refreshCommunity();
   };
 
   const handleConfirmSchedule = async (scheduleId: string) => {
-    await confirmCommunitySchedule(scheduleId, storageMode);
+    const voterId = ajouSession?.userId || clientToken;
+    await confirmCommunitySchedule(scheduleId, storageMode, voterId, ajouSession?.accessToken);
+    await refreshCommunity();
+  };
+
+  const handleReportSchedule = async (scheduleId: string, reason: string) => {
+    const reporterId = ajouSession?.userId || clientToken;
+    await reportCommunitySchedule(
+      scheduleId,
+      reason,
+      storageMode,
+      reporterId,
+      ajouSession?.accessToken,
+    );
     await refreshCommunity();
   };
 
@@ -816,6 +859,19 @@ export default function App() {
   const activeLiveReports = useMemo(
     () => liveReports.filter((rep) => isActiveLiveReport(rep, nowDate)),
     [liveReports, nowDate],
+  );
+  const pendingSchedulesForSelectedRoom = useMemo(
+    () =>
+      selectedRoomId
+        ? getPendingCommunitySchedulesForRoom(
+            communitySchedules,
+            selectedRoomId,
+            activeDateYmd,
+            activeDay,
+            nowDate,
+          )
+        : [],
+    [communitySchedules, selectedRoomId, activeDateYmd, activeDay, nowDate],
   );
 
   if (loading) {
@@ -1399,6 +1455,7 @@ export default function App() {
           activeExamPeriod={activeExamPeriod}
           policySummary={selectedRoomItem?.policySummary}
           activeReports={mergedCampus.reportsByRoomOnDate[selectedRoom.id] ?? []}
+          pendingSchedules={pendingSchedulesForSelectedRoom}
           clientToken={clientToken}
           isFavorite={favoriteIdSet.has(selectedRoom.id)}
           onToggleFavorite={toggleFavorite}
@@ -1407,6 +1464,7 @@ export default function App() {
           onDeleteReport={handleDeleteReport}
           onDeleteSchedule={handleDeleteSchedule}
           onOpenRegisterForRoom={(r) => setRegisterModalRoom(r)}
+          onOpenEventsDrawer={() => setShowEventsDrawer(true)}
           onClose={() => setSelectedRoomId(null)}
         />
       )}
@@ -1419,9 +1477,15 @@ export default function App() {
           liveReports={activeLiveReports}
           roomNameMap={roomNameMap}
           clientToken={clientToken}
+          ajouSession={ajouSession}
+          onAuthChange={(next) => {
+            setAjouSession(next);
+            void refreshCommunity(next?.userId ?? null);
+          }}
           onJumpToEvent={handleJumpToEvent}
           onJumpToDate={handleSelectDate}
           onConfirmSchedule={handleConfirmSchedule}
+          onReportSchedule={handleReportSchedule}
           onDeleteSchedule={handleDeleteSchedule}
           onDeleteReport={handleDeleteReport}
           onOpenRegisterModal={() => setRegisterModalRoom(null)}
@@ -1436,6 +1500,11 @@ export default function App() {
           defaultDate={activeDateYmd}
           defaultDay={activeDay}
           clientToken={clientToken}
+          ajouSession={ajouSession}
+          onAuthChange={(next) => {
+            setAjouSession(next);
+            void refreshCommunity(next?.userId ?? null);
+          }}
           onSubmit={handleSubmitSchedule}
           onClose={() => setRegisterModalRoom(undefined)}
         />

@@ -3,6 +3,7 @@ import {
   type BuildingInfo,
   type Classroom,
   type CommunitySchedule,
+  type CommunityScheduleScope,
   type DayKey,
   type ExamPeriod,
   type LectureSession,
@@ -90,7 +91,39 @@ export function isUpcomingExamPeriod(ep: ExamPeriod, nowDate: Date): boolean {
   return ep.endDate >= todayYmd;
 }
 
+export const WEEKLY_SCHEDULE_TTL_DAYS = 28;
+export const REPORT_HIDE_THRESHOLD = 2;
+
+export function getRequiredConfirmations(scope: CommunityScheduleScope): number {
+  return scope === 'WEEKLY' ? 4 : 3;
+}
+
+export function computeScheduleExpiresAt(
+  scope: CommunityScheduleScope,
+  date?: string,
+  nowDate: Date = new Date(),
+): string {
+  if (scope === 'WEEKLY') {
+    return new Date(nowDate.getTime() + WEEKLY_SCHEDULE_TTL_DAYS * 24 * 60 * 60_000).toISOString();
+  }
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    const parsed = Date.parse(`${date}T23:59:59+09:00`);
+    if (!Number.isNaN(parsed)) {
+      return new Date(parsed).toISOString();
+    }
+  }
+  return new Date(nowDate.getTime() + 2 * 24 * 60 * 60_000).toISOString();
+}
+
+function isScheduleExpired(sch: CommunitySchedule, nowDate: Date): boolean {
+  if (!sch.expiresAt) return false;
+  const exp = Date.parse(sch.expiresAt);
+  return !Number.isNaN(exp) && exp <= nowDate.getTime();
+}
+
 export function isUpcomingCommunitySchedule(sch: CommunitySchedule, nowDate: Date): boolean {
+  if (sch.status === 'HIDDEN') return false;
+  if (isScheduleExpired(sch, nowDate)) return false;
   if (sch.scope === 'WEEKLY') return true;
   if (!sch.date) return false;
   const todayYmd = formatDateYmd(nowDate);
@@ -106,8 +139,32 @@ export function isActiveLiveReport(rep: LiveReport, nowDate: Date): boolean {
   return rep.date > todayYmd || (rep.date === todayYmd && rep.endMin > nowMin);
 }
 
-export function isVerifiedCommunitySchedule(sch: CommunitySchedule): boolean {
-  return sch.status === 'APPROVED' || (sch.confirmations ?? 1) >= 2;
+export function isVerifiedCommunitySchedule(
+  sch: CommunitySchedule,
+  nowDate: Date = new Date(),
+): boolean {
+  if (sch.status === 'HIDDEN') return false;
+  if (isScheduleExpired(sch, nowDate)) return false;
+  if (sch.status === 'APPROVED') return true;
+  if (sch.status === 'PENDING') return false;
+  return (sch.confirmations ?? 1) >= getRequiredConfirmations(sch.scope);
+}
+
+export function getPendingCommunitySchedulesForRoom(
+  schedules: CommunitySchedule[],
+  roomId: string,
+  targetDate: string,
+  targetDay: DayKey,
+  nowDate: Date = new Date(),
+): CommunitySchedule[] {
+  return schedules.filter((sch) => {
+    if (sch.roomId !== roomId) return false;
+    if (sch.status === 'HIDDEN' || isVerifiedCommunitySchedule(sch, nowDate)) return false;
+    if (isScheduleExpired(sch, nowDate)) return false;
+    const matchesOnce = sch.scope === 'ONCE' && sch.date === targetDate;
+    const matchesWeekly = sch.scope === 'WEEKLY' && sch.day === targetDay;
+    return matchesOnce || matchesWeekly;
+  });
 }
 
 export interface MergedCampusData {
@@ -220,8 +277,9 @@ export function mergeRoomsWithExternalEvents(
   }
 
   // 2. Overlay verified community schedules (CLUB / MAKEUP / SEMINAR)
+  const nowDate = new Date(nowMs);
   for (const sch of communitySchedules) {
-    if (!isVerifiedCommunitySchedule(sch)) continue;
+    if (!isVerifiedCommunitySchedule(sch, nowDate)) continue;
     const room = ensureRoom(sch.roomSnapshot);
     const matchesOnce = sch.scope === 'ONCE' && sch.date === targetDate;
     const matchesWeekly = sch.scope === 'WEEKLY' && sch.day === targetDay;

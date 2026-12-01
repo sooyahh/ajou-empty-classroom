@@ -6,6 +6,25 @@ import { loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import parseTimetableImageHandler from './api/parse-timetable-image';
+import verifyScheduleProofHandler from './api/verify-schedule-proof';
+
+interface LocalCommunitySchedule {
+  id: string;
+  creatorToken: string;
+  creatorUserId?: string;
+  scope?: string;
+  date?: string;
+  createdAt?: string;
+  expiresAt?: string;
+  confirmations?: number;
+  status?: 'PENDING' | 'APPROVED' | 'HIDDEN';
+  verificationMethod?: 'AI_PROOF' | 'PEER_CONFIRM';
+  proofSummary?: string;
+  reportCount?: number;
+  confirmedBy?: string[];
+  reportedBy?: string[];
+  [key: string]: unknown;
+}
 
 interface LocalCommunityDb {
   reports: Array<{
@@ -16,11 +35,7 @@ interface LocalCommunityDb {
     reporterToken: string;
     [key: string]: unknown;
   }>;
-  schedules: Array<{
-    id: string;
-    creatorToken: string;
-    [key: string]: unknown;
-  }>;
+  schedules: LocalCommunitySchedule[];
 }
 
 /** Same rule as the `char_length(token) between 16 and 128` check in supabase/schema.sql. */
@@ -30,6 +45,17 @@ function isValidOwnerToken(token: unknown): token is string {
 
 function localCommunityApiPlugin(): Plugin {
   const dbPath = path.resolve(__dirname, 'data', 'community-local.json');
+
+  const computeLocalExpiresAt = (scope?: string, date?: string, nowMs = Date.now()): string => {
+    if (scope === 'WEEKLY') {
+      return new Date(nowMs + 28 * 24 * 60 * 60_000).toISOString();
+    }
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      const parsed = Date.parse(`${date}T23:59:59+09:00`);
+      if (!Number.isNaN(parsed)) return new Date(parsed).toISOString();
+    }
+    return new Date(nowMs + 2 * 24 * 60 * 60_000).toISOString();
+  };
 
   const readDb = (): LocalCommunityDb => {
     try {
@@ -41,7 +67,12 @@ function localCommunityApiPlugin(): Plugin {
           const exp = Date.parse(r.expiresAt);
           return Number.isNaN(exp) || exp > now;
         }),
-        schedules: parsed.schedules ?? [],
+        schedules: (parsed.schedules ?? []).filter((s) => {
+          if (s.status === 'HIDDEN') return false;
+          if (!s.expiresAt) return true;
+          const exp = Date.parse(s.expiresAt);
+          return Number.isNaN(exp) || exp > now;
+        }),
       };
     } catch {
       return { reports: [], schedules: [] };
@@ -85,6 +116,12 @@ function localCommunityApiPlugin(): Plugin {
       if (!process.env.GEMINI_VISION_MODEL && env.GEMINI_VISION_MODEL) {
         process.env.GEMINI_VISION_MODEL = env.GEMINI_VISION_MODEL;
       }
+      if (!process.env.VITE_SUPABASE_URL && env.VITE_SUPABASE_URL) {
+        process.env.VITE_SUPABASE_URL = env.VITE_SUPABASE_URL;
+      }
+      if (!process.env.VITE_SUPABASE_ANON_KEY && env.VITE_SUPABASE_ANON_KEY) {
+        process.env.VITE_SUPABASE_ANON_KEY = env.VITE_SUPABASE_ANON_KEY;
+      }
 
       server.middlewares.use(async (req, res, next) => {
         const urlStr = req.url ?? '';
@@ -93,6 +130,10 @@ function localCommunityApiPlugin(): Plugin {
 
         if (pathname === '/api/parse-timetable-image') {
           await parseTimetableImageHandler(req, res);
+          return;
+        }
+        if (pathname === '/api/verify-schedule-proof') {
+          await verifyScheduleProofHandler(req, res);
           return;
         }
 
@@ -157,17 +198,47 @@ function localCommunityApiPlugin(): Plugin {
           }
 
           if (pathname === '/api/community/schedules' && method === 'POST') {
-            const body = (await readJsonBody(req)) as LocalCommunityDb['schedules'][number];
+            const body = (await readJsonBody(req)) as LocalCommunitySchedule;
             if (!isValidOwnerToken(body.creatorToken)) {
               return sendJson(res, 400, { error: 'Invalid schedule' });
             }
-            const payload = {
+            const nowMs = Date.now();
+            const ownerKey =
+              typeof body.creatorUserId === 'string' && body.creatorUserId.trim()
+                ? body.creatorUserId.trim()
+                : body.creatorToken;
+            const db = readDb();
+            const activeMine = db.schedules.filter(
+              (s) => (s.creatorUserId || s.creatorToken) === ownerKey && s.status !== 'HIDDEN',
+            );
+            if (activeMine.length >= 5) {
+              return sendJson(res, 429, {
+                error: '동시에 유지할 수 있는 일정은 최대 5건까지예요.',
+              });
+            }
+            const recentMine = activeMine.filter((s) => {
+              const createdMs = Date.parse(String(s.createdAt ?? ''));
+              return !Number.isNaN(createdMs) && nowMs - createdMs < 24 * 60 * 60_000;
+            });
+            if (recentMine.length >= 3) {
+              return sendJson(res, 429, {
+                error: '하루 최대 3건까지만 일정을 등록할 수 있어요.',
+              });
+            }
+            const verificationMethod =
+              body.verificationMethod === 'AI_PROOF' ? 'AI_PROOF' : 'PEER_CONFIRM';
+            const payload: LocalCommunitySchedule = {
               ...body,
               confirmations: 1,
-              status: 'PENDING' as const,
-              createdAt: new Date().toISOString(),
+              status: verificationMethod === 'AI_PROOF' ? 'APPROVED' : 'PENDING',
+              verificationMethod,
+              proofSummary: String(body.proofSummary ?? '').slice(0, 160),
+              reportCount: 0,
+              confirmedBy: [],
+              reportedBy: [],
+              expiresAt: computeLocalExpiresAt(body.scope, body.date, nowMs),
+              createdAt: new Date(nowMs).toISOString(),
             };
-            const db = readDb();
             db.schedules = [payload, ...db.schedules.filter((s) => s.id !== payload.id)];
             writeDb(db);
             return sendJson(res, 200, payload);
@@ -176,14 +247,65 @@ function localCommunityApiPlugin(): Plugin {
           if (pathname === '/api/community/schedules/confirm' && method === 'POST') {
             const payload = await readJsonBody(req);
             const id = String(payload.id ?? '');
+            const voterId = String(payload.voterId ?? '').trim();
             const db = readDb();
+            const target = db.schedules.find((s) => s.id === id);
+            if (!target || target.status === 'HIDDEN') {
+              return sendJson(res, 404, { error: '일정을 찾을 수 없어요.' });
+            }
+            if (voterId && (target.creatorUserId === voterId || target.creatorToken === voterId)) {
+              return sendJson(res, 403, { error: '본인이 등록한 일정은 직접 확인할 수 없어요.' });
+            }
+            const prevVoters = Array.isArray(target.confirmedBy) ? target.confirmedBy : [];
+            if (voterId && prevVoters.includes(voterId)) {
+              return sendJson(res, 200, { ok: true, confirmations: target.confirmations ?? 1 });
+            }
+            const required = target.scope === 'WEEKLY' ? 4 : 3;
             db.schedules = db.schedules.map((s) => {
               if (s.id !== id) return s;
-              const nextCount = Number((s as { confirmations?: number }).confirmations ?? 1) + 1;
+              const nextCount = Number(s.confirmations ?? 1) + 1;
               return {
                 ...s,
                 confirmations: nextCount,
-                status: nextCount >= 2 ? 'APPROVED' : 'PENDING',
+                confirmedBy: voterId ? [...prevVoters, voterId] : prevVoters,
+                status: s.status === 'APPROVED' || nextCount >= required ? 'APPROVED' : 'PENDING',
+              };
+            });
+            writeDb(db);
+            return sendJson(res, 200, { ok: true });
+          }
+
+          if (pathname === '/api/community/schedules/report' && method === 'POST') {
+            const payload = await readJsonBody(req);
+            const id = String(payload.id ?? '');
+            const reporterId = String(payload.reporterId ?? '').trim();
+            const db = readDb();
+            const target = db.schedules.find((s) => s.id === id);
+            if (!target) {
+              return sendJson(res, 404, { error: '일정을 찾을 수 없어요.' });
+            }
+            if (
+              reporterId &&
+              (target.creatorUserId === reporterId || target.creatorToken === reporterId)
+            ) {
+              return sendJson(res, 403, { error: '본인이 등록한 일정은 신고할 수 없어요.' });
+            }
+            const prevReporters = Array.isArray(target.reportedBy) ? target.reportedBy : [];
+            if (reporterId && prevReporters.includes(reporterId)) {
+              return sendJson(res, 200, {
+                ok: true,
+                reportCount: target.reportCount ?? 0,
+                status: target.status,
+              });
+            }
+            db.schedules = db.schedules.map((s) => {
+              if (s.id !== id) return s;
+              const nextReports = Number(s.reportCount ?? 0) + 1;
+              return {
+                ...s,
+                reportCount: nextReports,
+                reportedBy: reporterId ? [...prevReporters, reporterId] : prevReporters,
+                status: nextReports >= 2 ? 'HIDDEN' : s.status,
               };
             });
             writeDb(db);
@@ -193,11 +315,17 @@ function localCommunityApiPlugin(): Plugin {
           if (pathname.startsWith('/api/community/schedules/') && method === 'DELETE') {
             const id = decodeURIComponent(pathname.replace('/api/community/schedules/', ''));
             const token = parsedUrl.searchParams.get('token') ?? '';
-            if (!isValidOwnerToken(token)) {
+            const userId = parsedUrl.searchParams.get('userId') ?? '';
+            if (!isValidOwnerToken(token) && !userId) {
               return sendJson(res, 403, { error: 'Owner token required' });
             }
             const db = readDb();
-            db.schedules = db.schedules.filter((s) => !(s.id === id && s.creatorToken === token));
+            db.schedules = db.schedules.filter((s) => {
+              if (s.id !== id) return true;
+              const matchesToken = isValidOwnerToken(token) && s.creatorToken === token;
+              const matchesUser = Boolean(userId && s.creatorUserId && s.creatorUserId === userId);
+              return !(matchesToken || matchesUser);
+            });
             writeDb(db);
             return sendJson(res, 200, { ok: true });
           }

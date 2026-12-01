@@ -21,6 +21,7 @@ import {
   DAY_KEYS,
   DAY_LABELS,
   type Classroom,
+  type CommunitySchedule,
   type DayKey,
   type ExamPeriod,
   type LectureSession,
@@ -46,6 +47,7 @@ interface RoomDetailModalProps {
   activeExamPeriod: ExamPeriod | null;
   policySummary?: RoomPolicySummary;
   activeReports: LiveReport[];
+  pendingSchedules?: CommunitySchedule[];
   clientToken: string;
   isFavorite: boolean;
   onToggleFavorite: (roomId: string) => void;
@@ -59,6 +61,7 @@ interface RoomDetailModalProps {
   onDeleteReport: (reportId: string) => Promise<void>;
   onDeleteSchedule: (scheduleId: string) => Promise<void>;
   onOpenRegisterForRoom: (room: Classroom) => void;
+  onOpenEventsDrawer?: () => void;
   onClose: () => void;
 }
 
@@ -88,6 +91,7 @@ export function RoomDetailModal({
   activeExamPeriod,
   policySummary,
   activeReports,
+  pendingSchedules = [],
   clientToken,
   isFavorite,
   onToggleFavorite,
@@ -96,6 +100,7 @@ export function RoomDetailModal({
   onDeleteReport,
   onDeleteSchedule,
   onOpenRegisterForRoom,
+  onOpenEventsDrawer,
   onClose,
 }: RoomDetailModalProps) {
   const reservationGuide = resolveRoomReservationGuide(room);
@@ -280,6 +285,36 @@ export function RoomDetailModal({
               <span className="leading-snug">
                 {room.roomNote || '실습·특수 강의실이라 평시 출입문이 잠겨 있을 수 있어요.'}
               </span>
+            </div>
+          )}
+
+          {isSameDayAsQuery && pendingSchedules.length > 0 && (
+            <div className="mb-3 rounded-[12px] border border-ochre/25 bg-ochre-soft/70 px-3.5 py-2.5 text-[12.5px] text-grey-800">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold text-ochre">
+                  미확인 동아리·보강 제보 {pendingSchedules.length}건 (시간표 미반영)
+                </span>
+                {onOpenEventsDrawer && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenEventsDrawer();
+                    }}
+                    className="shrink-0 font-semibold text-brand hover:underline"
+                  >
+                    확인·신고하기
+                  </button>
+                )}
+              </div>
+              <ul className="mt-1.5 space-y-1 text-[12px] text-grey-700">
+                {pendingSchedules.map((sch) => (
+                  <li key={sch.id}>
+                    · {formatMinutes(sch.startMin)}–{formatMinutes(sch.endMin)} {sch.organization} (
+                    {sch.title})
+                  </li>
+                ))}
+              </ul>
             </div>
           )}
 

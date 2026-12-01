@@ -54,12 +54,26 @@ create table if not exists public.community_schedules (
   end_min integer not null,
   created_at timestamptz not null default now(),
   creator_token text not null,
+  creator_user_id uuid,
   confirmations integer not null default 1,
-  status text not null default 'PENDING' check (status in ('PENDING', 'APPROVED'))
+  status text not null default 'PENDING',
+  verification_method text not null default 'PEER_CONFIRM',
+  proof_summary text not null default '',
+  report_count integer not null default 0,
+  expires_at timestamptz
 );
 
 create index if not exists idx_community_schedules_room
   on public.community_schedules (room_id);
+
+create table if not exists public.community_schedule_votes (
+  schedule_id text not null references public.community_schedules(id) on delete cascade,
+  user_id uuid not null,
+  vote_type text not null check (vote_type in ('CONFIRM', 'REPORT')),
+  reason text not null default '',
+  created_at timestamptz not null default now(),
+  primary key (schedule_id, user_id, vote_type)
+);
 
 
 -- ---------------------------------------------------------------------------
@@ -68,13 +82,52 @@ create index if not exists idx_community_schedules_room
 -- ---------------------------------------------------------------------------
 
 do $$
+declare
+  c_name text;
 begin
   alter table public.community_schedules
     add column if not exists confirmations integer not null default 1;
 
   alter table public.community_schedules
-    add column if not exists status text not null default 'PENDING'
-      check (status in ('PENDING', 'APPROVED'));
+    add column if not exists status text not null default 'PENDING';
+
+  alter table public.community_schedules
+    add column if not exists creator_user_id uuid;
+
+  alter table public.community_schedules
+    add column if not exists verification_method text not null default 'PEER_CONFIRM';
+
+  alter table public.community_schedules
+    add column if not exists proof_summary text not null default '';
+
+  alter table public.community_schedules
+    add column if not exists report_count integer not null default 0;
+
+  alter table public.community_schedules
+    add column if not exists expires_at timestamptz;
+
+  for c_name in
+    select conname
+      from pg_constraint
+     where conrelid = 'public.community_schedules'::regclass
+       and contype = 'c'
+       and pg_get_constraintdef(oid) ilike '%status%'
+  loop
+    execute format('alter table public.community_schedules drop constraint %I', c_name);
+  end loop;
+
+  alter table public.community_schedules
+    add constraint community_schedules_status_chk
+    check (status in ('PENDING', 'APPROVED', 'HIDDEN'));
+
+  if not exists (select 1 from pg_constraint where conname = 'community_schedules_verification_chk') then
+    alter table public.community_schedules
+      add constraint community_schedules_verification_chk check (
+        verification_method in ('AI_PROOF', 'PEER_CONFIRM')
+        and char_length(proof_summary) <= 160
+        and report_count >= 0
+      ) not valid;
+  end if;
 
   if not exists (select 1 from pg_constraint where conname = 'live_reports_values_chk') then
     alter table public.live_reports add constraint live_reports_values_chk check (
@@ -111,6 +164,22 @@ end
 $$;
 
 -- ---------------------------------------------------------------------------
+-- Helper: verifies that caller is logged in with an @ajou.ac.kr email
+-- ---------------------------------------------------------------------------
+
+create or replace function public.is_ajou_authenticated()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select
+    auth.uid() is not null
+    and lower(coalesce(auth.jwt() ->> 'email', '')) like '%@ajou.ac.kr';
+$$;
+
+-- ---------------------------------------------------------------------------
 -- Public read views: expose a hex SHA-256 hash of the owner token instead of
 -- the token itself. The client hashes its own token the same way to detect
 -- "my" rows. These views intentionally run with the owner's privileges
@@ -130,16 +199,25 @@ with (security_invoker = false) as
 select
   id, room_id, room_snapshot, category, organization, title, scope,
   date, day, start_min, end_min, created_at, confirmations, status,
-  encode(sha256(convert_to(creator_token, 'UTF8')), 'hex') as creator_token_hash
-from public.community_schedules;
+  verification_method, proof_summary, report_count, expires_at,
+  encode(sha256(convert_to(creator_token, 'UTF8')), 'hex') as creator_token_hash,
+  case
+    when creator_user_id is not null
+      then encode(sha256(convert_to(creator_user_id::text, 'UTF8')), 'hex')
+    else null
+  end as creator_user_hash
+from public.community_schedules
+where status <> 'HIDDEN'
+  and (expires_at is null or expires_at > now());
 
 -- ---------------------------------------------------------------------------
--- Privileges: anon can only read the public views and insert allowed columns.
--- Raw tokens, upvotes/created_at writes and direct UPDATE/DELETE are blocked.
+-- Privileges: anon can only read the public views and insert live reports.
+-- Community schedules are mutated exclusively via authenticated RPCs.
 -- ---------------------------------------------------------------------------
 
 revoke all on public.live_reports from anon, authenticated;
 revoke all on public.community_schedules from anon, authenticated;
+revoke all on public.community_schedule_votes from anon, authenticated;
 revoke all on public.live_reports_public from anon, authenticated;
 revoke all on public.community_schedules_public from anon, authenticated;
 
@@ -151,17 +229,13 @@ grant insert (
   expires_at, reporter_token
 ) on public.live_reports to anon, authenticated;
 
-grant insert (
-  id, room_id, room_snapshot, category, organization, title, scope,
-  date, day, start_min, end_min, creator_token
-) on public.community_schedules to anon, authenticated;
-
 -- ---------------------------------------------------------------------------
 -- Row Level Security
 -- ---------------------------------------------------------------------------
 
 alter table public.live_reports enable row level security;
 alter table public.community_schedules enable row level security;
+alter table public.community_schedule_votes enable row level security;
 
 -- Remove the old permissive MVP policies.
 drop policy if exists "Anyone can read live reports" on public.live_reports;
@@ -187,12 +261,7 @@ create policy "Public insert live reports"
     and expires_at <= now() + interval '3 hours'
   );
 
-create policy "Public insert community schedules"
-  on public.community_schedules for insert
-  to anon, authenticated
-  with check (true);
-
--- No UPDATE or DELETE policies: direct mutation is denied for anon clients.
+-- No direct INSERT/UPDATE/DELETE policies on community_schedules or votes.
 
 -- ---------------------------------------------------------------------------
 -- RPC functions (SECURITY DEFINER, fixed search_path)
@@ -231,6 +300,82 @@ begin
 end;
 $$;
 
+create or replace function public.submit_community_schedule(
+  p_id text,
+  p_room_id text,
+  p_room_snapshot jsonb,
+  p_category text,
+  p_organization text,
+  p_title text,
+  p_scope text,
+  p_date text,
+  p_day text,
+  p_start_min integer,
+  p_end_min integer,
+  p_creator_token text,
+  p_verification_method text default 'PEER_CONFIRM',
+  p_proof_summary text default ''
+)
+returns table(id text, status text, expires_at timestamptz)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_active_count integer;
+  v_daily_count integer;
+  v_method text := case when p_verification_method = 'AI_PROOF' then 'AI_PROOF' else 'PEER_CONFIRM' end;
+  v_status text := case when p_verification_method = 'AI_PROOF' then 'APPROVED' else 'PENDING' end;
+  v_expires_at timestamptz;
+begin
+  if not public.is_ajou_authenticated() then
+    raise exception 'AJOU_AUTH_REQUIRED';
+  end if;
+
+  select count(*) into v_active_count
+    from public.community_schedules cs
+   where cs.creator_user_id = v_uid
+     and cs.status <> 'HIDDEN'
+     and (cs.expires_at is null or cs.expires_at > now());
+
+  if v_active_count >= 5 then
+    raise exception 'ACTIVE_SCHEDULE_LIMIT';
+  end if;
+
+  select count(*) into v_daily_count
+    from public.community_schedules cs
+   where cs.creator_user_id = v_uid
+     and cs.created_at >= now() - interval '24 hours';
+
+  if v_daily_count >= 3 then
+    raise exception 'DAILY_SCHEDULE_LIMIT';
+  end if;
+
+  if p_scope = 'WEEKLY' then
+    v_expires_at := now() + interval '28 days';
+  elsif p_date ~ '^\d{4}-\d{2}-\d{2}$' then
+    v_expires_at := (p_date || ' 23:59:59+09')::timestamptz;
+  else
+    v_expires_at := now() + interval '2 days';
+  end if;
+
+  insert into public.community_schedules (
+    id, room_id, room_snapshot, category, organization, title, scope,
+    date, day, start_min, end_min, creator_token, creator_user_id,
+    confirmations, status, verification_method, proof_summary, report_count, expires_at
+  ) values (
+    p_id, p_room_id, p_room_snapshot, p_category, trim(p_organization), trim(p_title), p_scope,
+    case when p_scope = 'ONCE' then p_date else null end,
+    case when p_scope = 'WEEKLY' then p_day else null end,
+    p_start_min, p_end_min, p_creator_token, v_uid,
+    1, v_status, v_method, left(coalesce(p_proof_summary, ''), 160), 0, v_expires_at
+  );
+
+  return query select p_id, v_status, v_expires_at;
+end;
+$$;
+
 create or replace function public.delete_community_schedule(p_id text, p_token text)
 returns boolean
 language plpgsql
@@ -239,13 +384,14 @@ set search_path = public
 as $$
 declare
   deleted_count integer;
+  v_uid uuid := auth.uid();
 begin
-  if p_token is null or char_length(p_token) < 16 then
-    return false;
-  end if;
   delete from public.community_schedules
    where id = p_id
-     and creator_token = p_token;
+     and (
+       (v_uid is not null and creator_user_id = v_uid)
+       or (p_token is not null and char_length(p_token) >= 16 and creator_token = p_token)
+     );
   get diagnostics deleted_count = row_count;
   return deleted_count > 0;
 end;
@@ -258,23 +404,112 @@ security definer
 set search_path = public
 as $$
 declare
-  next_count integer;
+  v_uid uuid := auth.uid();
+  v_row public.community_schedules%rowtype;
+  v_inserted integer;
+  v_next_count integer;
+  v_required integer;
 begin
+  if not public.is_ajou_authenticated() then
+    raise exception 'AJOU_AUTH_REQUIRED';
+  end if;
+
+  select * into v_row
+    from public.community_schedules
+   where id = p_id;
+
+  if not found or v_row.status = 'HIDDEN' then
+    raise exception 'SCHEDULE_NOT_FOUND';
+  end if;
+
+  if v_row.creator_user_id = v_uid then
+    raise exception 'SELF_CONFIRM_FORBIDDEN';
+  end if;
+
+  insert into public.community_schedule_votes (schedule_id, user_id, vote_type, reason)
+  values (p_id, v_uid, 'CONFIRM', '')
+  on conflict (schedule_id, user_id, vote_type) do nothing;
+
+  get diagnostics v_inserted = row_count;
+  if v_inserted = 0 then
+    return v_row.confirmations;
+  end if;
+
+  v_required := case when v_row.scope = 'WEEKLY' then 4 else 3 end;
+
   update public.community_schedules
      set confirmations = confirmations + 1,
-         status = case when confirmations + 1 >= 2 then 'APPROVED' else 'PENDING' end
+         status = case
+           when status = 'APPROVED' or confirmations + 1 >= v_required then 'APPROVED'
+           else 'PENDING'
+         end
    where id = p_id
-  returning confirmations into next_count;
-  return next_count;
+  returning confirmations into v_next_count;
+
+  return v_next_count;
+end;
+$$;
+
+create or replace function public.report_community_schedule(p_id text, p_reason text default '')
+returns table(report_count integer, status text)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_row public.community_schedules%rowtype;
+  v_inserted integer;
+begin
+  if not public.is_ajou_authenticated() then
+    raise exception 'AJOU_AUTH_REQUIRED';
+  end if;
+
+  select * into v_row
+    from public.community_schedules
+   where id = p_id;
+
+  if not found then
+    raise exception 'SCHEDULE_NOT_FOUND';
+  end if;
+
+  if v_row.creator_user_id = v_uid then
+    raise exception 'SELF_REPORT_FORBIDDEN';
+  end if;
+
+  insert into public.community_schedule_votes (schedule_id, user_id, vote_type, reason)
+  values (p_id, v_uid, 'REPORT', left(coalesce(p_reason, ''), 100))
+  on conflict (schedule_id, user_id, vote_type) do nothing;
+
+  get diagnostics v_inserted = row_count;
+  if v_inserted = 0 then
+    return query select v_row.report_count, v_row.status;
+    return;
+  end if;
+
+  return query
+  update public.community_schedules cs
+     set report_count = cs.report_count + 1,
+         status = case when cs.report_count + 1 >= 2 then 'HIDDEN' else cs.status end
+   where cs.id = p_id
+  returning cs.report_count, cs.status;
 end;
 $$;
 
 revoke all on function public.upvote_live_report(text) from public;
 revoke all on function public.delete_live_report(text, text) from public;
+revoke all on function public.submit_community_schedule(
+  text, text, jsonb, text, text, text, text, text, text, integer, integer, text, text, text
+) from public, anon;
 revoke all on function public.delete_community_schedule(text, text) from public;
-revoke all on function public.confirm_community_schedule(text) from public;
+revoke all on function public.confirm_community_schedule(text) from public, anon;
+revoke all on function public.report_community_schedule(text, text) from public, anon;
 
 grant execute on function public.upvote_live_report(text) to anon, authenticated;
 grant execute on function public.delete_live_report(text, text) to anon, authenticated;
+grant execute on function public.submit_community_schedule(
+  text, text, jsonb, text, text, text, text, text, text, integer, integer, text, text, text
+) to authenticated;
 grant execute on function public.delete_community_schedule(text, text) to anon, authenticated;
-grant execute on function public.confirm_community_schedule(text) to anon, authenticated;
+grant execute on function public.confirm_community_schedule(text) to authenticated;
+grant execute on function public.report_community_schedule(text, text) to authenticated;
