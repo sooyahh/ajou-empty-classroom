@@ -22,20 +22,12 @@ export function MyTimetableStrip({
   if (totalItems === 0) {
     return (
       <div className="px-5 pt-4">
-        <div className="flex items-center justify-between gap-3 rounded-[14px] bg-grey-50 px-4 py-3">
-          <div className="min-w-0">
-            <p className="truncate text-[14px] font-bold text-grey-900">공강마다 빈 강의실 보기</p>
-            <p className="mt-0.5 truncate text-[12.5px] text-grey-500">
-              내 시간표를 넣으면 공강 시간에 빈 곳을 바로 보여 줘요
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onOpenModal}
-            className="h-9 shrink-0 rounded-[10px] bg-brand px-3.5 text-[13.5px] font-bold text-on-color transition-colors hover:bg-brand-hover"
-          >
-            내 시간표 넣기
-          </button>
+        {/* 상단 '내 시간표' 버튼과 중복되지 않도록 안내 문구만 보여 줍니다 */}
+        <div className="rounded-[14px] bg-grey-50 px-4 py-3">
+          <p className="text-[14px] font-bold text-grey-900">공강마다 빈 강의실 보기</p>
+          <p className="mt-0.5 text-[12.5px] text-grey-500">
+            상단의 &lsquo;내 시간표&rsquo;를 넣으면 공강 시간에 빈 곳을 바로 보여 줘요
+          </p>
         </div>
       </div>
     );
