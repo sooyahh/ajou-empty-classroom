@@ -11,3 +11,6 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
+
+# 개인 개발 서버 실행 설정
+.claude/launch.json
