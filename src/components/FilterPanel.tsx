@@ -56,7 +56,7 @@ export function FilterPanel({
     : '전체 층';
 
   return (
-    <div className="flex gap-2 overflow-x-auto px-5 py-3 no-scrollbar">
+    <div className="flex gap-2 overflow-x-auto px-5 pt-0 pb-3 no-scrollbar">
       {/* 건물 선택 칩 */}
       <div
         className={`relative inline-flex shrink-0 items-center gap-1 ${CHIP_BASE} ${

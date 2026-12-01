@@ -1,3 +1,10 @@
+import {
+  applySheetRubberBand,
+  computeMobileMapMetrics,
+  computeSheetSnapPoints,
+  resolveNextSheetMode,
+  type MobileSheetMode,
+} from './lib/mobileSheet';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, ArrowLeft, ChevronRight, ShieldAlert } from 'lucide-react';
 import type {
@@ -34,6 +41,7 @@ import {
   getDayKeyFromDate,
   getDayKeyFromYmd,
   getMinutesFromDate,
+  getPendingCommunitySchedulesForRoom,
   isActiveLiveReport,
   isUpcomingCommunitySchedule,
   isUpcomingExamPeriod,
@@ -56,11 +64,13 @@ import {
   fetchCommunityState,
   generateId,
   getClientToken,
+  reportCommunitySchedule,
   submitCommunitySchedule,
   submitLiveReport,
   upvoteLiveReport,
   type CommunityStorageMode,
 } from './lib/communityStore';
+import { getValidAjouSession, type AjouAuthSession } from './lib/ajouAuth';
 import { HeaderTimeBar, TimeSelector } from './components/HeaderTimeBar';
 import { BuildingRatioSummary, RatioRing } from './components/RatioRing';
 import { FloorChips, collectFloors } from './components/FloorChips';
@@ -117,6 +127,7 @@ export default function App() {
   const [liveReports, setLiveReports] = useState<LiveReport[]>([]);
   const [communitySchedules, setCommunitySchedules] = useState<CommunitySchedule[]>([]);
   const [storageMode, setStorageMode] = useState<CommunityStorageMode>('local-api');
+  const [ajouSession, setAjouSession] = useState<AjouAuthSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -149,45 +160,240 @@ export default function App() {
   const [registerModalRoom, setRegisterModalRoom] = useState<Classroom | null | undefined>(
     undefined,
   );
-  const [mobileSheetMode, setMobileSheetMode] = useState<'default' | 'collapsed' | 'expanded'>(
-    'default',
-  );
+  const [mobileSheetMode, setMobileSheetMode] = useState<MobileSheetMode>('default');
   const [isDraggingSheetHandle, setIsDraggingSheetHandle] = useState(false);
-  const sheetDragStartYRef = useRef<number | null>(null);
-  const sheetDragMovedRef = useRef(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false,
+  );
+  const [stageHeight, setStageHeight] = useState(() =>
+    typeof window !== 'undefined' ? Math.max(420, window.innerHeight - 84) : 640,
+  );
 
-  const handleSheetHandlePointerDown = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
-    sheetDragStartYRef.current = e.clientY;
-    sheetDragMovedRef.current = false;
-    setIsDraggingSheetHandle(true);
-    e.currentTarget.setPointerCapture(e.pointerId);
+  const mobileStageRef = useRef<HTMLDivElement | null>(null);
+  const sheetRef = useRef<HTMLElement | null>(null);
+  const listScrollRef = useRef<HTMLDivElement | null>(null);
+  const sheetYRef = useRef(0);
+  const mobileSheetModeRef = useRef<MobileSheetMode>(mobileSheetMode);
+  mobileSheetModeRef.current = mobileSheetMode;
+
+  const sheetDragRef = useRef<{
+    active: boolean;
+    pointerId: number | null;
+    source: 'handle' | 'header';
+    startX: number;
+    startY: number;
+    startSheetY: number;
+    lockedAxis: 'x' | 'y' | null;
+    moved: boolean;
+    lastY: number;
+    lastTime: number;
+    velocityY: number;
+    startMode: MobileSheetMode;
+  }>({
+    active: false,
+    pointerId: null,
+    source: 'handle',
+    startX: 0,
+    startY: 0,
+    startSheetY: 0,
+    lockedAxis: null,
+    moved: false,
+    lastY: 0,
+    lastTime: 0,
+    velocityY: 0,
+    startMode: 'default',
+  });
+
+  const sheetSnapPoints = useMemo(() => computeSheetSnapPoints(stageHeight), [stageHeight]);
+
+  const applySheetYToDom = useCallback(
+    (y: number) => {
+      if (!isMobileViewport) return;
+      if (sheetRef.current) {
+        sheetRef.current.style.transform = `translate3d(0, ${y}px, 0)`;
+      }
+      if (mobileStageRef.current) {
+        const { coveredPx, mapShiftPx, controlsOpacity } = computeMobileMapMetrics(stageHeight, y);
+        mobileStageRef.current.style.setProperty('--mobile-sheet-covered', `${coveredPx}px`);
+        mobileStageRef.current.style.setProperty('--mobile-map-shift', `${mapShiftPx}px`);
+        mobileStageRef.current.style.setProperty('--mobile-controls-opacity', `${controlsOpacity}`);
+      }
+    },
+    [isMobileViewport, stageHeight],
+  );
+
+  useEffect(() => {
+    const mql = window.matchMedia('(max-width: 1023px)');
+    const onChange = () => setIsMobileViewport(mql.matches);
+    onChange();
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
   }, []);
 
-  const handleSheetHandlePointerMove = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
-    if (sheetDragStartYRef.current === null) return;
-    if (Math.abs(e.clientY - sheetDragStartYRef.current) > 8) {
-      sheetDragMovedRef.current = true;
-    }
-  }, []);
+  useEffect(() => {
+    if (!isMobileViewport || loading) return;
+    const el = mobileStageRef.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.clientHeight > 0) setStageHeight(el.clientHeight);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isMobileViewport, loading]);
 
-  const handleSheetHandlePointerEnd = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
-    const startY = sheetDragStartYRef.current;
-    sheetDragStartYRef.current = null;
-    setIsDraggingSheetHandle(false);
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+  useEffect(() => {
+    if (!isMobileViewport) {
+      sheetRef.current?.style.removeProperty('transform');
+      if (mobileStageRef.current) {
+        mobileStageRef.current.style.removeProperty('--mobile-sheet-covered');
+        mobileStageRef.current.style.removeProperty('--mobile-map-shift');
+        mobileStageRef.current.style.removeProperty('--mobile-controls-opacity');
+      }
+      return;
     }
-    if (startY === null) return;
+    if (!isDraggingSheetHandle) {
+      const targetY = sheetSnapPoints[mobileSheetMode];
+      sheetYRef.current = targetY;
+      applySheetYToDom(targetY);
+    }
+  }, [isMobileViewport, mobileSheetMode, sheetSnapPoints, isDraggingSheetHandle, applySheetYToDom]);
 
-    const deltaY = e.clientY - startY;
-    if (deltaY > 24) {
-      setMobileSheetMode((prev) => (prev === 'expanded' ? 'default' : 'collapsed'));
-    } else if (deltaY < -24) {
-      setMobileSheetMode((prev) => (prev === 'collapsed' ? 'default' : 'expanded'));
-    } else if (!sheetDragMovedRef.current) {
-      setMobileSheetMode((prev) => (prev === 'default' ? 'collapsed' : 'default'));
-    }
-  }, []);
+  const handleSheetHandlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (!isMobileViewport || e.button !== 0) return;
+      sheetDragRef.current = {
+        active: true,
+        pointerId: e.pointerId,
+        source: 'handle',
+        startX: e.clientX,
+        startY: e.clientY,
+        startSheetY: sheetYRef.current,
+        lockedAxis: 'y',
+        moved: false,
+        lastY: e.clientY,
+        lastTime: performance.now(),
+        velocityY: 0,
+        startMode: mobileSheetModeRef.current,
+      };
+      setIsDraggingSheetHandle(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    },
+    [isMobileViewport],
+  );
+
+  const handleSheetHeaderPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isMobileViewport || e.button !== 0) return;
+      sheetDragRef.current = {
+        active: true,
+        pointerId: e.pointerId,
+        source: 'header',
+        startX: e.clientX,
+        startY: e.clientY,
+        startSheetY: sheetYRef.current,
+        lockedAxis: null,
+        moved: false,
+        lastY: e.clientY,
+        lastTime: performance.now(),
+        velocityY: 0,
+        startMode: mobileSheetModeRef.current,
+      };
+    },
+    [isMobileViewport],
+  );
+
+  const handleSheetPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      const drag = sheetDragRef.current;
+      if (!drag.active || drag.pointerId !== e.pointerId) return;
+
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+
+      if (drag.lockedAxis === null) {
+        if (Math.hypot(dx, dy) < 6) return;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          drag.lockedAxis = 'x';
+          drag.active = false;
+          return;
+        }
+        drag.lockedAxis = 'y';
+        drag.startY = e.clientY;
+        drag.startSheetY = sheetYRef.current;
+        drag.lastY = e.clientY;
+        drag.lastTime = performance.now();
+        setIsDraggingSheetHandle(true);
+        if (dy > 0 && document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+      }
+
+      if (drag.lockedAxis !== 'y') return;
+      if (Math.abs(e.clientY - drag.startY) > 6) {
+        drag.moved = true;
+      }
+
+      const now = performance.now();
+      const dt = Math.max(1, now - drag.lastTime);
+      const instantV = (e.clientY - drag.lastY) / dt;
+      drag.velocityY = drag.velocityY * 0.35 + instantV * 0.65;
+      drag.lastY = e.clientY;
+      drag.lastTime = now;
+
+      const rawY = drag.startSheetY + (e.clientY - drag.startY);
+      const nextY = applySheetRubberBand(rawY, sheetSnapPoints.expanded, sheetSnapPoints.collapsed);
+      sheetYRef.current = nextY;
+      applySheetYToDom(nextY);
+    },
+    [applySheetYToDom, sheetSnapPoints],
+  );
+
+  const handleSheetPointerEnd = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      const drag = sheetDragRef.current;
+      if (!drag.active || drag.pointerId !== e.pointerId) return;
+      drag.active = false;
+
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+
+      if (drag.lockedAxis !== 'y') return;
+
+      setIsDraggingSheetHandle(false);
+      let nextMode: MobileSheetMode;
+      if (drag.source === 'handle' && !drag.moved) {
+        nextMode = drag.startMode === 'default' ? 'collapsed' : 'default';
+      } else {
+        nextMode = resolveNextSheetMode({
+          currentY: sheetYRef.current,
+          startMode: drag.startMode,
+          velocityY: drag.velocityY,
+          snapPoints: sheetSnapPoints,
+        });
+      }
+      setMobileSheetMode(nextMode);
+      sheetYRef.current = sheetSnapPoints[nextMode];
+      applySheetYToDom(sheetYRef.current);
+    },
+    [applySheetYToDom, sheetSnapPoints],
+  );
 
   const handleSheetHandleKeyDown = useCallback((e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -196,30 +402,153 @@ export default function App() {
     }
   }, []);
 
-  const refreshCommunity = useCallback(async () => {
-    const state = await fetchCommunityState();
-    setLiveReports(state.reports);
-    setCommunitySchedules(state.schedules);
-    setStorageMode(state.mode);
-  }, []);
+  useEffect(() => {
+    if (!isMobileViewport || loading) return;
+    const el = listScrollRef.current;
+    if (!el) return;
 
-  // Load static timetable JSON, notice events JSON, and community state
+    const touchState = {
+      active: false,
+      startX: 0,
+      startY: 0,
+      startSheetY: 0,
+      locked: null as 'scroll' | 'sheet' | null,
+      lastY: 0,
+      lastTime: 0,
+      velocityY: 0,
+      startMode: 'default' as MobileSheetMode,
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      touchState.active = true;
+      touchState.startX = t.clientX;
+      touchState.startY = t.clientY;
+      touchState.startSheetY = sheetYRef.current;
+      touchState.locked = null;
+      touchState.lastY = t.clientY;
+      touchState.lastTime = performance.now();
+      touchState.velocityY = 0;
+      touchState.startMode = mobileSheetModeRef.current;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!touchState.active || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - touchState.startX;
+      const dy = t.clientY - touchState.startY;
+
+      if (touchState.locked === null) {
+        if (Math.hypot(dx, dy) < 8) return;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          touchState.locked = 'scroll';
+          return;
+        }
+        const pullingDownAtTop = el.scrollTop <= 0 && dy > 0;
+        const pullingUpWhenNotExpanded = mobileSheetModeRef.current !== 'expanded' && dy < 0;
+        if (pullingDownAtTop || pullingUpWhenNotExpanded) {
+          touchState.locked = 'sheet';
+          touchState.startY = t.clientY;
+          touchState.startSheetY = sheetYRef.current;
+          touchState.lastY = t.clientY;
+          touchState.lastTime = performance.now();
+          setIsDraggingSheetHandle(true);
+        } else {
+          touchState.locked = 'scroll';
+          return;
+        }
+      }
+
+      if (touchState.locked === 'sheet') {
+        e.preventDefault();
+        const now = performance.now();
+        const dt = Math.max(1, now - touchState.lastTime);
+        const instantV = (t.clientY - touchState.lastY) / dt;
+        touchState.velocityY = touchState.velocityY * 0.35 + instantV * 0.65;
+        touchState.lastY = t.clientY;
+        touchState.lastTime = now;
+
+        const rawY = touchState.startSheetY + (t.clientY - touchState.startY);
+        const nextY = applySheetRubberBand(
+          rawY,
+          sheetSnapPoints.expanded,
+          sheetSnapPoints.collapsed,
+        );
+        sheetYRef.current = nextY;
+        applySheetYToDom(nextY);
+      }
+    };
+
+    const onTouchEnd = () => {
+      if (!touchState.active) return;
+      touchState.active = false;
+      if (touchState.locked === 'sheet') {
+        setIsDraggingSheetHandle(false);
+        const nextMode = resolveNextSheetMode({
+          currentY: sheetYRef.current,
+          startMode: touchState.startMode,
+          velocityY: touchState.velocityY,
+          snapPoints: sheetSnapPoints,
+        });
+        setMobileSheetMode(nextMode);
+        sheetYRef.current = sheetSnapPoints[nextMode];
+        applySheetYToDom(sheetYRef.current);
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [isMobileViewport, loading, sheetSnapPoints, applySheetYToDom]);
+
+  const refreshCommunity = useCallback(
+    async (userIdOverride?: string | null) => {
+      const targetUserId =
+        userIdOverride !== undefined ? userIdOverride : (ajouSession?.userId ?? null);
+      const state = await fetchCommunityState(targetUserId);
+      setLiveReports(state.reports);
+      setCommunitySchedules(state.schedules);
+      setStorageMode(state.mode);
+    },
+    [ajouSession?.userId],
+  );
+
+  // Load static timetable JSON, notice events JSON, auth session, and community state
   useEffect(() => {
     let active = true;
     const base = import.meta.env.BASE_URL;
 
-    Promise.all([
-      fetch(`${base}data/ajou-timetable.json`).then((res) => {
-        if (!res.ok) throw new Error(`시간표 데이터를 불러오지 못했습니다 (HTTP ${res.status})`);
-        return res.json() as Promise<TimetableDataset>;
-      }),
-      fetch(`${base}data/ajou-events.json`)
-        .then((res) => (res.ok ? (res.json() as Promise<NoticeEventsDataset>) : null))
-        .catch(() => null),
-      fetchCommunityState(),
-    ])
-      .then(([ttData, evData, commState]) => {
-        if (!active) return;
+    getValidAjouSession()
+      .then((session) => {
+        if (!active) return null;
+        setAjouSession(session);
+        return session;
+      })
+      .then((session) =>
+        Promise.all([
+          fetch(`${base}data/ajou-timetable.json`).then((res) => {
+            if (!res.ok)
+              throw new Error(`시간표 데이터를 불러오지 못했습니다 (HTTP ${res.status})`);
+            return res.json() as Promise<TimetableDataset>;
+          }),
+          fetch(`${base}data/ajou-events.json`)
+            .then((res) => (res.ok ? (res.json() as Promise<NoticeEventsDataset>) : null))
+            .catch(() => null),
+          fetchCommunityState(session?.userId ?? null),
+        ]),
+      )
+      .then((results) => {
+        if (!active || !results) return;
+        const [ttData, evData, commState] = results;
         setDataset(ttData);
         setNoticeEvents(evData?.events ?? []);
         setExamPeriods(evData?.examPeriods ?? []);
@@ -430,17 +759,41 @@ export default function App() {
   };
 
   const handleSubmitSchedule = async (schedule: CommunitySchedule) => {
-    await submitCommunitySchedule(schedule, storageMode);
+    await submitCommunitySchedule(
+      schedule,
+      storageMode,
+      ajouSession?.accessToken,
+      ajouSession?.userId,
+    );
     await refreshCommunity();
   };
 
   const handleDeleteSchedule = async (scheduleId: string) => {
-    await deleteCommunitySchedule(scheduleId, clientToken, storageMode);
+    await deleteCommunitySchedule(
+      scheduleId,
+      clientToken,
+      storageMode,
+      ajouSession?.accessToken,
+      ajouSession?.userId,
+    );
     await refreshCommunity();
   };
 
   const handleConfirmSchedule = async (scheduleId: string) => {
-    await confirmCommunitySchedule(scheduleId, storageMode);
+    const voterId = ajouSession?.userId || clientToken;
+    await confirmCommunitySchedule(scheduleId, storageMode, voterId, ajouSession?.accessToken);
+    await refreshCommunity();
+  };
+
+  const handleReportSchedule = async (scheduleId: string, reason: string) => {
+    const reporterId = ajouSession?.userId || clientToken;
+    await reportCommunitySchedule(
+      scheduleId,
+      reason,
+      storageMode,
+      reporterId,
+      ajouSession?.accessToken,
+    );
     await refreshCommunity();
   };
 
@@ -659,6 +1012,9 @@ export default function App() {
         setSelectedFloor('all');
         return;
       }
+      if (isMobileViewport && mobileSheetModeRef.current === 'collapsed') {
+        setMobileSheetMode('default');
+      }
       const floorMap = new Map<number, string>();
       for (const { room: r, policySummary } of evaluatedRooms) {
         if (r.buildingCode === code) {
@@ -674,7 +1030,7 @@ export default function App() {
         setSelectedFloor('all');
       }
     },
-    [evaluatedRooms, excludeSpecial, excludeRestricted, groupFloors],
+    [evaluatedRooms, excludeSpecial, excludeRestricted, groupFloors, isMobileViewport],
   );
 
   const favoriteIdSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
@@ -817,6 +1173,19 @@ export default function App() {
     () => liveReports.filter((rep) => isActiveLiveReport(rep, nowDate)),
     [liveReports, nowDate],
   );
+  const pendingSchedulesForSelectedRoom = useMemo(
+    () =>
+      selectedRoomId
+        ? getPendingCommunitySchedulesForRoom(
+            communitySchedules,
+            selectedRoomId,
+            activeDateYmd,
+            activeDay,
+            nowDate,
+          )
+        : [],
+    [communitySchedules, selectedRoomId, activeDateYmd, activeDay, nowDate],
+  );
 
   if (loading) {
     return (
@@ -883,17 +1252,10 @@ export default function App() {
     onResetLive: handleResetLive,
   };
 
-  const mobileMapHeightClass =
-    mobileSheetMode === 'collapsed'
-      ? 'h-[56dvh] min-h-[320px] max-h-[520px]'
-      : mobileSheetMode === 'expanded'
-        ? 'h-0 min-h-0 max-h-0 overflow-hidden'
-        : 'h-[34dvh] min-h-[220px] max-h-[320px]';
-
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-white lg:h-screen lg:flex-row">
+    <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-white lg:h-screen lg:flex-row">
       {/* Left / Center Stage: 3D Isometric Campus Miniature Map */}
-      <div className="relative flex shrink-0 flex-col lg:h-full lg:min-w-0 lg:flex-1 lg:shrink">
+      <div className="relative flex min-h-0 flex-1 flex-col lg:h-full lg:min-w-0 lg:flex-1">
         <HeaderTimeBar
           irregularCount={totalIrregularCount}
           myTimetableCount={myTimetable.courses.length + myTimetable.customBlocks.length}
@@ -904,12 +1266,15 @@ export default function App() {
         />
 
         <div
-          className={`relative w-full transition-[height,min-height,max-height] duration-200 ease-out lg:h-full lg:max-h-none lg:min-h-0 lg:flex-1 lg:overflow-visible ${mobileMapHeightClass}`}
+          ref={mobileStageRef}
+          className="relative min-h-0 w-full flex-1 lg:h-full lg:overflow-visible"
         >
           <CampusMapStage
             buildingStats={buildingStats}
             selectedBuilding={selectedBuilding}
             onSelectBuilding={handleSelectBuilding}
+            isSheetDragging={isDraggingSheetHandle}
+            hideMobileControls={mobileSheetMode === 'expanded'}
           />
 
           {/* Desktop Map Legend (Bottom-Left) */}
@@ -931,17 +1296,28 @@ export default function App() {
 
       {/* Right Explorer Panel (Desktop) / Bottom Sheet (Mobile) */}
       <main
-        className={`relative z-20 flex min-h-0 flex-1 flex-col rounded-t-[20px] bg-white shadow-[0_-6px_24px_rgba(25,31,40,0.07)] lg:mt-0 lg:h-full lg:w-[400px] lg:flex-none lg:shrink-0 lg:rounded-none lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px] ${
-          mobileSheetMode === 'expanded' ? 'mt-0' : '-mt-3'
+        ref={sheetRef}
+        style={
+          isMobileViewport
+            ? {
+                height: `${stageHeight}px`,
+                willChange: 'transform',
+              }
+            : undefined
+        }
+        className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[20px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.12)] lg:static lg:inset-auto lg:h-full lg:w-[400px] lg:flex-none lg:shrink-0 lg:transform-none lg:rounded-none lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px] ${
+          isDraggingSheetHandle
+            ? 'transition-none'
+            : 'transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
         }`}
       >
         {/* Mobile Sheet Handle */}
         <button
           type="button"
           onPointerDown={handleSheetHandlePointerDown}
-          onPointerMove={handleSheetHandlePointerMove}
-          onPointerUp={handleSheetHandlePointerEnd}
-          onPointerCancel={handleSheetHandlePointerEnd}
+          onPointerMove={handleSheetPointerMove}
+          onPointerUp={handleSheetPointerEnd}
+          onPointerCancel={handleSheetPointerEnd}
           onKeyDown={handleSheetHandleKeyDown}
           aria-label={
             mobileSheetMode === 'collapsed'
@@ -949,22 +1325,35 @@ export default function App() {
               : '강의실 목록 시트 내리거나 올리기'
           }
           aria-expanded={mobileSheetMode !== 'collapsed'}
-          className="flex w-full shrink-0 touch-none items-center justify-center pt-2.5 pb-2.5 select-none lg:hidden"
+          className="flex h-8 w-full shrink-0 touch-none items-center justify-center select-none lg:hidden"
         >
           <span
             className={`h-1 rounded-full transition-all ${
-              isDraggingSheetHandle ? 'w-12 bg-grey-400' : 'w-9 bg-grey-200'
+              isDraggingSheetHandle ? 'w-12 bg-grey-400' : 'w-10 bg-grey-300'
             }`}
             aria-hidden="true"
           />
         </button>
 
         {/* Top Sticky Search & Contextual Header */}
-        <div className="shrink-0 bg-white pt-1 shadow-[0_1px_0_var(--color-grey-100)] lg:pt-4">
+        <div
+          onPointerDown={handleSheetHeaderPointerDown}
+          onPointerMove={handleSheetPointerMove}
+          onPointerUp={handleSheetPointerEnd}
+          onPointerCancel={handleSheetPointerEnd}
+          className="shrink-0 bg-white shadow-[0_1px_0_var(--color-grey-100)] lg:pt-4"
+        >
           <div className="hidden px-5 pb-3.5 lg:block">
             <TimeSelector variant="desktop" {...timeSelectorProps} />
           </div>
-          <div className="px-5 lg:pb-3">
+          <div
+            onFocus={() => {
+              if (isMobileViewport && mobileSheetMode === 'collapsed') {
+                setMobileSheetMode('default');
+              }
+            }}
+            className="px-5 pb-4 lg:pb-3"
+          >
             <SearchBar value={searchQuery} onChange={setSearchQuery} />
           </div>
 
@@ -1083,7 +1472,10 @@ export default function App() {
         </div>
 
         {/* Scrollable Room List Body */}
-        <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain pb-16 lg:pb-0">
+        <div
+          ref={listScrollRef}
+          className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain pb-16 lg:pb-0"
+        >
           {activeGap && gapRanked && gapTimeline ? (
             <GapRecommendationPanel
               gap={activeGap}
@@ -1114,13 +1506,13 @@ export default function App() {
 
               {campusInfoPolicies.length > 0 && !activeBuildingMeta && (
                 <div className="px-5 pt-3">
-                  <div className="flex items-start gap-3 rounded-[14px] bg-grey-50 py-3 pr-4 pl-3 text-[13px] leading-relaxed text-grey-700">
+                  <div className="flex items-center gap-3 rounded-[14px] bg-grey-50 py-2.5 pr-3.5 pl-2.5 text-[12.5px] leading-snug text-grey-700">
                     <img
                       src={`${import.meta.env.BASE_URL}illustrations/night-closed.webp`}
                       alt=""
                       width={240}
                       height={240}
-                      className="h-[72px] w-[72px] shrink-0 select-none"
+                      className="h-14 w-14 shrink-0 select-none"
                       draggable={false}
                     />
                     <div className="min-w-0 space-y-1">
@@ -1162,9 +1554,6 @@ export default function App() {
                     onSelectRoom={(r) => setSelectedRoomId(r.id)}
                     timeline={favoritesTimeline}
                   />
-                  <div className="hidden px-5 pt-4 pb-0.5 text-[13px] text-grey-500 lg:block">
-                    지도에서 건물을 눌러 선택하거나 아래에서 바로 확인하세요
-                  </div>
                 </>
               )}
 
@@ -1399,6 +1788,7 @@ export default function App() {
           activeExamPeriod={activeExamPeriod}
           policySummary={selectedRoomItem?.policySummary}
           activeReports={mergedCampus.reportsByRoomOnDate[selectedRoom.id] ?? []}
+          pendingSchedules={pendingSchedulesForSelectedRoom}
           clientToken={clientToken}
           isFavorite={favoriteIdSet.has(selectedRoom.id)}
           onToggleFavorite={toggleFavorite}
@@ -1407,6 +1797,7 @@ export default function App() {
           onDeleteReport={handleDeleteReport}
           onDeleteSchedule={handleDeleteSchedule}
           onOpenRegisterForRoom={(r) => setRegisterModalRoom(r)}
+          onOpenEventsDrawer={() => setShowEventsDrawer(true)}
           onClose={() => setSelectedRoomId(null)}
         />
       )}
@@ -1419,9 +1810,15 @@ export default function App() {
           liveReports={activeLiveReports}
           roomNameMap={roomNameMap}
           clientToken={clientToken}
+          ajouSession={ajouSession}
+          onAuthChange={(next) => {
+            setAjouSession(next);
+            void refreshCommunity(next?.userId ?? null);
+          }}
           onJumpToEvent={handleJumpToEvent}
           onJumpToDate={handleSelectDate}
           onConfirmSchedule={handleConfirmSchedule}
+          onReportSchedule={handleReportSchedule}
           onDeleteSchedule={handleDeleteSchedule}
           onDeleteReport={handleDeleteReport}
           onOpenRegisterModal={() => setRegisterModalRoom(null)}
@@ -1436,6 +1833,11 @@ export default function App() {
           defaultDate={activeDateYmd}
           defaultDay={activeDay}
           clientToken={clientToken}
+          ajouSession={ajouSession}
+          onAuthChange={(next) => {
+            setAjouSession(next);
+            void refreshCommunity(next?.userId ?? null);
+          }}
           onSubmit={handleSubmitSchedule}
           onClose={() => setRegisterModalRoom(undefined)}
         />

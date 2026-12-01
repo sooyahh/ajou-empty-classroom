@@ -1,4 +1,5 @@
 import type { CommunitySchedule, LiveReport } from '../types/timetable';
+import { computeScheduleExpiresAt, getRequiredConfirmations } from './availability';
 
 const CLIENT_TOKEN_KEY = 'ajou_client_token_v1';
 const LOCAL_STORAGE_COMMUNITY_KEY = 'ajou_community_fallback_v1';
@@ -48,6 +49,16 @@ function filterActiveReports(reports: LiveReport[]): LiveReport[] {
   });
 }
 
+function filterActiveSchedules(schedules: CommunitySchedule[]): CommunitySchedule[] {
+  const nowMs = Date.now();
+  return schedules.filter((s) => {
+    if (s.status === 'HIDDEN') return false;
+    if (!s.expiresAt) return true;
+    const exp = Date.parse(s.expiresAt);
+    return Number.isNaN(exp) || exp > nowMs;
+  });
+}
+
 function readLocalStorageState(): { reports: LiveReport[]; schedules: CommunitySchedule[] } {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_COMMUNITY_KEY);
@@ -55,7 +66,7 @@ function readLocalStorageState(): { reports: LiveReport[]; schedules: CommunityS
     const parsed = JSON.parse(raw);
     return {
       reports: filterActiveReports(Array.isArray(parsed.reports) ? parsed.reports : []),
-      schedules: Array.isArray(parsed.schedules) ? parsed.schedules : [],
+      schedules: filterActiveSchedules(Array.isArray(parsed.schedules) ? parsed.schedules : []),
     };
   } catch {
     return { reports: [], schedules: [] };
@@ -73,22 +84,56 @@ function writeLocalStorageState(data: {
   }
 }
 
-function supabaseHeaders(): HeadersInit {
+function supabaseHeaders(accessToken?: string): HeadersInit {
   return {
     'Content-Type': 'application/json',
     apikey: SUPABASE_ANON_KEY || '',
-    Authorization: `Bearer ${SUPABASE_ANON_KEY || ''}`,
+    Authorization: `Bearer ${accessToken || SUPABASE_ANON_KEY || ''}`,
     // anon has no SELECT on the base tables, so inserts must not ask for the row back.
     Prefer: 'return=minimal',
   };
 }
 
-async function callSupabaseRpc(fn: string, args: Record<string, unknown>): Promise<Response> {
+async function callSupabaseRpc(
+  fn: string,
+  args: Record<string, unknown>,
+  accessToken?: string,
+): Promise<Response> {
   return fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
     method: 'POST',
-    headers: supabaseHeaders(),
+    headers: supabaseHeaders(accessToken),
     body: JSON.stringify(args),
   });
+}
+
+async function parseRpcErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const text = await res.text();
+    if (text.includes('AJOU_AUTH_REQUIRED')) {
+      return '아주대학교 이메일(@ajou.ac.kr) 인증이 필요해요.';
+    }
+    if (text.includes('INVALID_PROOF_TOKEN')) {
+      return 'AI 증빙 검수 결과가 만료됐거나 입력 내용과 달라요. 증빙을 다시 확인해 주세요.';
+    }
+    if (text.includes('PROOF_SECRET_MISSING')) {
+      return 'AI 증빙 검수 설정이 아직 완료되지 않았어요. 관리자에게 문의해 주세요.';
+    }
+    if (text.includes('ACTIVE_SCHEDULE_LIMIT')) {
+      return '동시에 유지할 수 있는 일정은 최대 5건까지예요.';
+    }
+    if (text.includes('DAILY_SCHEDULE_LIMIT')) {
+      return '하루 최대 3건까지만 일정을 등록할 수 있어요.';
+    }
+    if (text.includes('SELF_CONFIRM_FORBIDDEN')) {
+      return '본인이 등록한 일정은 직접 확인할 수 없어요.';
+    }
+    if (text.includes('SELF_REPORT_FORBIDDEN')) {
+      return '본인이 등록한 일정은 신고할 수 없어요.';
+    }
+  } catch {
+    // ignore parse failure
+  }
+  return fallback;
 }
 
 /** Hex SHA-256 of the UTF-8 token; must match `encode(sha256(convert_to(token,'UTF8')),'hex')` in schema.sql. */
@@ -126,13 +171,33 @@ function mapSupabaseReport(
   };
 }
 
+function resolveScheduleOwnerToken(
+  rowTokenHash: unknown,
+  rowUserHash: unknown,
+  myTokenHash: string | null,
+  myUserHash: string | null,
+  myToken: string,
+): string {
+  if (myTokenHash !== null && rowTokenHash === myTokenHash) return myToken;
+  if (myUserHash !== null && rowUserHash === myUserHash) return myToken;
+  return '';
+}
+
 function mapSupabaseSchedule(
   row: Record<string, unknown>,
   myHash: string | null,
+  myUserHash: string | null,
   myToken: string,
 ): CommunitySchedule {
   const confirmations = Number(row.confirmations ?? 1);
-  const status = row.status === 'APPROVED' || confirmations >= 2 ? 'APPROVED' : 'PENDING';
+  const scope = row.scope === 'WEEKLY' ? 'WEEKLY' : 'ONCE';
+  const rawStatus = String(row.status ?? '');
+  const status: CommunitySchedule['status'] =
+    rawStatus === 'HIDDEN'
+      ? 'HIDDEN'
+      : rawStatus === 'APPROVED' || confirmations >= getRequiredConfirmations(scope)
+        ? 'APPROVED'
+        : 'PENDING';
   return {
     id: String(row.id),
     roomId: String(row.room_id),
@@ -140,24 +205,34 @@ function mapSupabaseSchedule(
     category: row.category as CommunitySchedule['category'],
     organization: String(row.organization ?? ''),
     title: String(row.title ?? ''),
-    scope: row.scope === 'WEEKLY' ? 'WEEKLY' : 'ONCE',
+    scope,
     date: row.date ? String(row.date) : undefined,
     day: row.day ? (String(row.day) as CommunitySchedule['day']) : undefined,
     startMin: Number(row.start_min),
     endMin: Number(row.end_min),
     createdAt: String(row.created_at),
-    creatorToken: resolveOwnerToken(row.creator_token_hash, myHash, myToken),
+    creatorToken: resolveScheduleOwnerToken(
+      row.creator_token_hash,
+      row.creator_user_hash,
+      myHash,
+      myUserHash,
+      myToken,
+    ),
     confirmations,
     status,
+    verificationMethod: row.verification_method === 'AI_PROOF' ? 'AI_PROOF' : 'PEER_CONFIRM',
+    proofSummary: row.proof_summary ? String(row.proof_summary) : undefined,
+    reportCount: Number(row.report_count ?? 0),
+    expiresAt: row.expires_at ? String(row.expires_at) : undefined,
   };
 }
 
-export async function fetchCommunityState(): Promise<CommunityState> {
+export async function fetchCommunityState(userId?: string | null): Promise<CommunityState> {
   // 1. Supabase mode (reads go through the token-hiding *_public views)
   if (isSupabaseConfigured()) {
     const nowIso = encodeURIComponent(new Date().toISOString());
     const myToken = getClientToken();
-    const [repRes, schRes, myHash] = await Promise.all([
+    const [repRes, schRes, myHash, myUserHash] = await Promise.all([
       fetch(
         `${SUPABASE_URL}/rest/v1/live_reports_public?expires_at=gt.${nowIso}&order=created_at.desc`,
         { headers: supabaseHeaders() },
@@ -166,13 +241,14 @@ export async function fetchCommunityState(): Promise<CommunityState> {
         headers: supabaseHeaders(),
       }),
       hashClientToken(myToken).catch(() => null),
+      userId ? hashClientToken(userId).catch(() => null) : Promise.resolve(null),
     ]);
     if (repRes.ok && schRes.ok) {
       const repRows = (await repRes.json()) as Record<string, unknown>[];
       const schRows = (await schRes.json()) as Record<string, unknown>[];
       return {
         reports: repRows.map((row) => mapSupabaseReport(row, myHash, myToken)),
-        schedules: schRows.map((row) => mapSupabaseSchedule(row, myHash, myToken)),
+        schedules: schRows.map((row) => mapSupabaseSchedule(row, myHash, myUserHash, myToken)),
         mode: 'supabase',
       };
     }
@@ -188,7 +264,7 @@ export async function fetchCommunityState(): Promise<CommunityState> {
       };
       return {
         reports: filterActiveReports(data.reports ?? []),
-        schedules: data.schedules ?? [],
+        schedules: filterActiveSchedules(data.schedules ?? []),
         mode: 'local-api',
       };
     }
@@ -301,34 +377,51 @@ export async function deleteLiveReport(
 export async function submitCommunitySchedule(
   schedule: CommunitySchedule,
   mode: CommunityStorageMode,
+  accessToken?: string,
+  userId?: string,
 ): Promise<CommunitySchedule> {
+  const verificationMethod =
+    schedule.verificationMethod === 'AI_PROOF' ? 'AI_PROOF' : 'PEER_CONFIRM';
+  // 서명 토큰은 등록 요청에만 쓰고 저장되는 일정 객체에는 넣지 않습니다.
+  const { proofToken, ...scheduleWithoutToken } = schedule;
   const normalized: CommunitySchedule = {
-    ...schedule,
+    ...scheduleWithoutToken,
     confirmations: 1,
-    status: 'PENDING',
+    verificationMethod,
+    status: verificationMethod === 'AI_PROOF' ? 'APPROVED' : 'PENDING',
+    reportCount: 0,
+    expiresAt:
+      schedule.expiresAt ?? computeScheduleExpiresAt(schedule.scope, schedule.date, new Date()),
   };
 
   if (mode === 'supabase' && isSupabaseConfigured()) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/community_schedules`, {
-      method: 'POST',
-      headers: supabaseHeaders(),
-      body: JSON.stringify({
-        id: normalized.id,
-        room_id: normalized.roomId,
-        room_snapshot: normalized.roomSnapshot,
-        category: normalized.category,
-        organization: normalized.organization,
-        title: normalized.title,
-        scope: normalized.scope,
-        date: normalized.date ?? null,
-        day: normalized.day ?? null,
-        start_min: normalized.startMin,
-        end_min: normalized.endMin,
-        // created_at, confirmations, status are server-controlled defaults.
-        creator_token: normalized.creatorToken,
-      }),
-    });
-    if (!res.ok) throw new Error('일정 등록에 실패했습니다.');
+    if (!accessToken) {
+      throw new Error('아주대학교 이메일(@ajou.ac.kr) 인증 후 일정을 등록할 수 있어요.');
+    }
+    const res = await callSupabaseRpc(
+      'submit_community_schedule',
+      {
+        p_id: normalized.id,
+        p_room_id: normalized.roomId,
+        p_room_snapshot: normalized.roomSnapshot,
+        p_category: normalized.category,
+        p_organization: normalized.organization,
+        p_title: normalized.title,
+        p_scope: normalized.scope,
+        p_date: normalized.date ?? null,
+        p_day: normalized.day ?? null,
+        p_start_min: normalized.startMin,
+        p_end_min: normalized.endMin,
+        p_creator_token: normalized.creatorToken,
+        p_verification_method: verificationMethod,
+        p_proof_summary: normalized.proofSummary ?? '',
+        p_proof_token: proofToken ?? '',
+      },
+      accessToken,
+    );
+    if (!res.ok) {
+      throw new Error(await parseRpcErrorMessage(res, '일정 등록에 실패했습니다.'));
+    }
     return normalized;
   }
 
@@ -336,9 +429,13 @@ export async function submitCommunitySchedule(
     const res = await fetch('/api/community/schedules', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(normalized),
+      body: JSON.stringify({ ...normalized, creatorUserId: userId, proofToken }),
     });
-    if (res.ok) return (await res.json()) as CommunitySchedule;
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errBody.error || '일정 등록에 실패했습니다.');
+    }
+    return (await res.json()) as CommunitySchedule;
   }
 
   const state = readLocalStorageState();
@@ -349,10 +446,21 @@ export async function submitCommunitySchedule(
 export async function confirmCommunitySchedule(
   scheduleId: string,
   mode: CommunityStorageMode,
+  voterId: string,
+  accessToken?: string,
 ): Promise<void> {
   if (mode === 'supabase' && isSupabaseConfigured()) {
-    const res = await callSupabaseRpc('confirm_community_schedule', { p_id: scheduleId });
-    if (!res.ok) throw new Error('일정 확인 처리에 실패했습니다.');
+    if (!accessToken) {
+      throw new Error('아주대학교 이메일(@ajou.ac.kr) 인증 후 일정을 확인할 수 있어요.');
+    }
+    const res = await callSupabaseRpc(
+      'confirm_community_schedule',
+      { p_id: scheduleId },
+      accessToken,
+    );
+    if (!res.ok) {
+      throw new Error(await parseRpcErrorMessage(res, '일정 확인 처리에 실패했습니다.'));
+    }
     return;
   }
 
@@ -360,9 +468,13 @@ export async function confirmCommunitySchedule(
     const res = await fetch('/api/community/schedules/confirm', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: scheduleId }),
+      body: JSON.stringify({ id: scheduleId, voterId }),
     });
-    if (res.ok) return;
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errBody.error || '일정 확인 처리에 실패했습니다.');
+    }
+    return;
   }
 
   const state = readLocalStorageState();
@@ -371,10 +483,61 @@ export async function confirmCommunitySchedule(
     schedules: state.schedules.map((s) => {
       if (s.id !== scheduleId) return s;
       const nextCount = (s.confirmations ?? 1) + 1;
+      const required = getRequiredConfirmations(s.scope);
       return {
         ...s,
         confirmations: nextCount,
-        status: nextCount >= 2 ? 'APPROVED' : 'PENDING',
+        status: s.status === 'APPROVED' || nextCount >= required ? 'APPROVED' : 'PENDING',
+      };
+    }),
+  });
+}
+
+export async function reportCommunitySchedule(
+  scheduleId: string,
+  reason: string,
+  mode: CommunityStorageMode,
+  reporterId: string,
+  accessToken?: string,
+): Promise<void> {
+  if (mode === 'supabase' && isSupabaseConfigured()) {
+    if (!accessToken) {
+      throw new Error('아주대학교 이메일(@ajou.ac.kr) 인증 후 허위 일정을 신고할 수 있어요.');
+    }
+    const res = await callSupabaseRpc(
+      'report_community_schedule',
+      { p_id: scheduleId, p_reason: reason },
+      accessToken,
+    );
+    if (!res.ok) {
+      throw new Error(await parseRpcErrorMessage(res, '일정 신고 처리에 실패했습니다.'));
+    }
+    return;
+  }
+
+  if (mode === 'local-api') {
+    const res = await fetch('/api/community/schedules/report', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: scheduleId, reporterId, reason }),
+    });
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errBody.error || '일정 신고 처리에 실패했습니다.');
+    }
+    return;
+  }
+
+  const state = readLocalStorageState();
+  writeLocalStorageState({
+    ...state,
+    schedules: state.schedules.map((s) => {
+      if (s.id !== scheduleId) return s;
+      const nextReports = (s.reportCount ?? 0) + 1;
+      return {
+        ...s,
+        reportCount: nextReports,
+        status: nextReports >= 2 ? 'HIDDEN' : s.status,
       };
     }),
   });
@@ -384,19 +547,27 @@ export async function deleteCommunitySchedule(
   scheduleId: string,
   creatorToken: string,
   mode: CommunityStorageMode,
+  accessToken?: string,
+  userId?: string,
 ): Promise<void> {
   if (mode === 'supabase' && isSupabaseConfigured()) {
-    const res = await callSupabaseRpc('delete_community_schedule', {
-      p_id: scheduleId,
-      p_token: creatorToken,
-    });
+    const res = await callSupabaseRpc(
+      'delete_community_schedule',
+      {
+        p_id: scheduleId,
+        p_token: creatorToken,
+      },
+      accessToken,
+    );
     if (!res.ok) throw new Error('일정 삭제에 실패했습니다.');
     return;
   }
 
   if (mode === 'local-api') {
+    const query = new URLSearchParams({ token: creatorToken });
+    if (userId) query.set('userId', userId);
     const res = await fetch(
-      `/api/community/schedules/${encodeURIComponent(scheduleId)}?token=${encodeURIComponent(creatorToken)}`,
+      `/api/community/schedules/${encodeURIComponent(scheduleId)}?${query.toString()}`,
       { method: 'DELETE' },
     );
     if (res.ok) return;

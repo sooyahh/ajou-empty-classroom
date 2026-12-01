@@ -120,6 +120,8 @@ export interface LiveReport {
 export type CommunityScheduleCategory = 'CLUB' | 'MAKEUP' | 'SEMINAR';
 export type CommunityScheduleScope = 'ONCE' | 'WEEKLY';
 
+export type CommunityScheduleVerificationMethod = 'AI_PROOF' | 'PEER_CONFIRM';
+
 export interface CommunitySchedule {
   id: string;
   roomId: string;
@@ -135,7 +137,13 @@ export interface CommunitySchedule {
   createdAt: string;
   creatorToken: string;
   confirmations?: number;
-  status?: 'PENDING' | 'APPROVED';
+  status?: 'PENDING' | 'APPROVED' | 'HIDDEN';
+  verificationMethod?: CommunityScheduleVerificationMethod;
+  proofSummary?: string;
+  /** AI 검수 통과 서명 토큰(등록 요청에만 사용, 저장·표시하지 않음) */
+  proofToken?: string;
+  reportCount?: number;
+  expiresAt?: string;
 }
 
 export type AvailabilityStatus = 'EMPTY' | 'SOON_OCCUPIED' | 'OCCUPIED' | 'LOCKED';

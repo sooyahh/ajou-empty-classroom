@@ -4,9 +4,11 @@ import {
   Calendar,
   CheckCircle2,
   ExternalLink,
+  Flag,
   Hand,
   Lock,
   Plus,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -20,20 +22,34 @@ import {
 import {
   formatMinutes,
   getDayKeyFromYmd,
+  getRequiredConfirmations,
   isVerifiedCommunitySchedule,
 } from '../lib/availability';
+import type { AjouAuthSession } from '../lib/ajouAuth';
+import { AjouAuthInlineBox } from './AjouAuthInlineBox';
 
 const CONFIRMED_SCHEDULES_KEY = 'ajou_confirmed_schedules_v1';
+const REPORTED_SCHEDULES_KEY = 'ajou_reported_schedules_v1';
+const REPORT_REASON_CHIPS = ['강의실 비어있음', '시간·장소 다름', '허위·장난 일정'];
 
-function loadConfirmedScheduleIds(): string[] {
+function loadStoredScheduleIds(key: string): string[] {
   try {
-    const raw = localStorage.getItem(CONFIRMED_SCHEDULES_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
   } catch {
     return [];
   }
+}
+
+function formatExpiryMmDd(iso?: string): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${m}/${day}까지 유효`;
 }
 
 interface IrregularEventsDrawerProps {
@@ -43,9 +59,12 @@ interface IrregularEventsDrawerProps {
   liveReports: LiveReport[];
   roomNameMap: Record<string, string>;
   clientToken: string;
+  ajouSession: AjouAuthSession | null;
+  onAuthChange: (session: AjouAuthSession | null) => void;
   onJumpToEvent: (date: string, startMin: number, roomId: string) => void;
   onJumpToDate: (date: string) => void;
-  onConfirmSchedule: (scheduleId: string) => void;
+  onConfirmSchedule: (scheduleId: string) => Promise<void> | void;
+  onReportSchedule: (scheduleId: string, reason: string) => Promise<void>;
   onDeleteSchedule: (scheduleId: string) => void;
   onDeleteReport: (reportId: string) => void;
   onOpenRegisterModal: () => void;
@@ -61,27 +80,70 @@ export function IrregularEventsDrawer({
   liveReports,
   roomNameMap,
   clientToken,
+  ajouSession,
+  onAuthChange,
   onJumpToEvent,
   onJumpToDate,
   onConfirmSchedule,
+  onReportSchedule,
   onDeleteSchedule,
   onDeleteReport,
   onOpenRegisterModal,
   onClose,
 }: IrregularEventsDrawerProps) {
   const [tab, setTab] = useState<DrawerTab>('notice');
-  const [confirmedIds, setConfirmedIds] = useState<string[]>(() => loadConfirmedScheduleIds());
+  const [confirmedIds, setConfirmedIds] = useState<string[]>(() =>
+    loadStoredScheduleIds(CONFIRMED_SCHEDULES_KEY),
+  );
+  const [reportedIds, setReportedIds] = useState<string[]>(() =>
+    loadStoredScheduleIds(REPORTED_SCHEDULES_KEY),
+  );
+  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
+  const [reportingId, setReportingId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState(REPORT_REASON_CHIPS[0]);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const handleConfirmClick = (scheduleId: string) => {
-    if (confirmedIds.includes(scheduleId)) return;
-    const next = [...confirmedIds, scheduleId];
-    setConfirmedIds(next);
-    try {
-      localStorage.setItem(CONFIRMED_SCHEDULES_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage errors
+  const handleConfirmClick = async (scheduleId: string) => {
+    setActionError(null);
+    if (!ajouSession) {
+      setShowAuthPrompt(true);
+      return;
     }
-    onConfirmSchedule(scheduleId);
+    if (confirmedIds.includes(scheduleId)) return;
+    try {
+      await onConfirmSchedule(scheduleId);
+      const next = [...confirmedIds, scheduleId];
+      setConfirmedIds(next);
+      try {
+        localStorage.setItem(CONFIRMED_SCHEDULES_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : '일정 확인에 실패했어요.');
+    }
+  };
+
+  const handleReportSubmit = async (scheduleId: string) => {
+    setActionError(null);
+    if (!ajouSession) {
+      setShowAuthPrompt(true);
+      return;
+    }
+    if (reportedIds.includes(scheduleId)) return;
+    try {
+      await onReportSchedule(scheduleId, reportReason);
+      const next = [...reportedIds, scheduleId];
+      setReportedIds(next);
+      setReportingId(null);
+      try {
+        localStorage.setItem(REPORTED_SCHEDULES_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : '허위 일정 신고에 실패했어요.');
+    }
   };
 
   useEffect(() => {
@@ -276,6 +338,24 @@ export function IrregularEventsDrawer({
                 </button>
               </div>
 
+              {(showAuthPrompt || !ajouSession) && showAuthPrompt && (
+                <AjouAuthInlineBox
+                  session={ajouSession}
+                  onAuthChange={(next) => {
+                    onAuthChange(next);
+                    if (next) setShowAuthPrompt(false);
+                  }}
+                  title="일정 확인·신고를 위해 아주대 인증이 필요해요"
+                  description="중복 투표와 허위 신고를 막기 위해 @ajou.ac.kr 메일로 1회 인증해 주세요."
+                />
+              )}
+
+              {actionError && (
+                <p className="rounded-[10px] bg-vermilion-soft px-3.5 py-2 text-[12.5px] font-medium text-vermilion">
+                  {actionError}
+                </p>
+              )}
+
               {communitySchedules.length === 0 ? (
                 <p className="py-16 text-center text-[14px] text-grey-400">
                   등록된 동아리·보강 일정이 없어요.
@@ -286,7 +366,12 @@ export function IrregularEventsDrawer({
                     const isMine = sch.creatorToken === clientToken;
                     const isVerified = isVerifiedCommunitySchedule(sch);
                     const confirmCount = sch.confirmations ?? 1;
+                    const requiredCount = getRequiredConfirmations(sch.scope);
                     const alreadyConfirmedByMe = confirmedIds.includes(sch.id);
+                    const alreadyReportedByMe = reportedIds.includes(sch.id);
+                    const isAiProof = sch.verificationMethod === 'AI_PROOF';
+                    const expiryLabel =
+                      sch.scope === 'WEEKLY' ? formatExpiryMmDd(sch.expiresAt) : null;
                     const catLabel =
                       sch.category === 'CLUB'
                         ? '동아리'
@@ -312,7 +397,12 @@ export function IrregularEventsDrawer({
                             </span>
                             {!isVerified && (
                               <span className="rounded-full bg-ochre-soft px-2 py-0.5 text-[11px] font-semibold text-ochre">
-                                확인 대기 ({confirmCount}/2)
+                                확인 대기 ({confirmCount}/{requiredCount})
+                              </span>
+                            )}
+                            {expiryLabel && (
+                              <span className="rounded-full bg-grey-100 px-2 py-0.5 text-[11px] font-medium text-grey-600">
+                                {expiryLabel}
                               </span>
                             )}
                           </div>
@@ -332,30 +422,59 @@ export function IrregularEventsDrawer({
                         <div className="mt-1 text-[15px] font-semibold text-grey-900">
                           {sch.organization} · {sch.title}
                         </div>
+                        {sch.proofSummary && (
+                          <div className="mt-0.5 text-[12px] text-grey-500">{sch.proofSummary}</div>
+                        )}
 
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                          {!isVerified ? (
-                            isMine ? (
-                              <span className="text-[11.5px] text-grey-500">
-                                다른 학생 1명 이상이 확인하면 시간표에 반영돼요.
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {!isVerified ? (
+                              isMine ? (
+                                <span className="text-[11.5px] text-grey-500">
+                                  다른 아주대 인증 학생 {requiredCount - 1}명이 확인하면 시간표에
+                                  반영돼요.
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={alreadyConfirmedByMe}
+                                  onClick={() => void handleConfirmClick(sch.id)}
+                                  className="inline-flex items-center gap-1 rounded-full bg-ochre-soft px-3 py-1 text-[12px] font-semibold text-ochre hover:bg-ochre/15 disabled:opacity-60"
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                  {alreadyConfirmedByMe ? '확인 완료' : '이 일정 맞아요 (확인)'}
+                                </button>
+                              )
+                            ) : isAiProof ? (
+                              <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-sage">
+                                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                AI 증빙 확인됨
                               </span>
                             ) : (
+                              <span className="inline-flex items-center gap-1 text-[11.5px] text-sage">
+                                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                시간표 반영됨 ({confirmCount}명 확인)
+                              </span>
+                            )}
+
+                            {!isMine && (
                               <button
                                 type="button"
-                                disabled={alreadyConfirmedByMe}
-                                onClick={() => handleConfirmClick(sch.id)}
-                                className="inline-flex items-center gap-1 rounded-full bg-ochre-soft px-3 py-1 text-[12px] font-semibold text-ochre hover:bg-ochre/15 disabled:opacity-60"
+                                disabled={alreadyReportedByMe}
+                                onClick={() => {
+                                  if (!ajouSession) {
+                                    setShowAuthPrompt(true);
+                                    return;
+                                  }
+                                  setReportingId(reportingId === sch.id ? null : sch.id);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-full bg-grey-100 px-2.5 py-1 text-[11.5px] font-medium text-grey-600 hover:bg-vermilion-soft hover:text-vermilion disabled:opacity-50"
                               >
-                                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                {alreadyConfirmedByMe ? '확인 완료' : '이 일정 맞아요 (확인)'}
+                                <Flag className="h-3 w-3" strokeWidth={1.75} />
+                                {alreadyReportedByMe ? '신고 완료' : '비어있어요 · 허위 신고'}
                               </button>
-                            )
-                          ) : (
-                            <span className="inline-flex items-center gap-1 text-[11.5px] text-sage">
-                              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                              시간표 반영됨 ({confirmCount}명 확인)
-                            </span>
-                          )}
+                            )}
+                          </div>
 
                           {sch.scope === 'ONCE' && sch.date && (
                             <button
@@ -368,6 +487,46 @@ export function IrregularEventsDrawer({
                             </button>
                           )}
                         </div>
+
+                        {reportingId === sch.id && (
+                          <div className="mt-2.5 space-y-2 rounded-[12px] bg-grey-50 p-3">
+                            <div className="text-[12px] font-semibold text-grey-700">
+                              신고 사유 선택 (2명 이상 신고 시 자동 숨김)
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {REPORT_REASON_CHIPS.map((chip) => (
+                                <button
+                                  key={chip}
+                                  type="button"
+                                  onClick={() => setReportReason(chip)}
+                                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${
+                                    reportReason === chip
+                                      ? 'bg-vermilion text-white'
+                                      : 'bg-white text-grey-700 hover:bg-grey-100'
+                                  }`}
+                                >
+                                  {chip}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setReportingId(null)}
+                                className="rounded-full bg-white px-3 py-1 text-[11.5px] font-medium text-grey-600 hover:bg-grey-100"
+                              >
+                                취소
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleReportSubmit(sch.id)}
+                                className="rounded-full bg-vermilion px-3 py-1 text-[11.5px] font-semibold text-white hover:opacity-90"
+                              >
+                                신고 접수
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   })}

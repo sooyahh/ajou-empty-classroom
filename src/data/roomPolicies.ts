@@ -128,9 +128,8 @@ export const ROOM_ACCESS_POLICIES: RoomAccessPolicy[] = [
     level: 'INFO',
     scope: {},
     condition: { type: 'TIME_WINDOW', startMin: 19 * 60, endMin: 7 * 60 },
-    title: '19시 이후 건물 주출입구 안내',
-    description:
-      '19시 이후에는 건물 주출입구가 잠겨 학생증(모바일 학생증) 태그가 필요할 수 있어요.',
+    title: '19시 이후 주출입구',
+    description: '학생증(모바일 포함) 태그가 필요해요.',
     sourceLabel: '총무팀 공지',
     sourceUrl: 'https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=196721',
   },
@@ -139,8 +138,7 @@ export const ROOM_ACCESS_POLICIES: RoomAccessPolicy[] = [
     level: 'INFO',
     scope: {},
     condition: { type: 'TIME_WINDOW', startMin: 21 * 60 + 30, endMin: 7 * 60 },
-    title: '야간 강의실 순차 시건 안내',
-    description:
-      '경비 순찰에 따라 22시 전후부터 건물·강의실 문이 순차적으로 닫힐 수 있어요. 방문 전 현장 상황을 함께 확인해 주세요.',
+    title: '22시 전후 순차 잠금',
+    description: '경비 순찰에 따라 건물·강의실 문이 닫힐 수 있어요.',
   },
 ];
