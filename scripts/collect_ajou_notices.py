@@ -142,6 +142,13 @@ def main() -> int:
 
     all_events.sort(key=lambda e: (e["date"], e["startMin"], e["room"]["displayName"]))
 
+    if scanned == 0:
+        print(
+            "[error] Scanned 0 notices (Ajou notice board fetch failed). Preserving existing dataset.",
+            file=sys.stderr,
+        )
+        return 1
+
     # Collect official exam periods from Ajou academic calendar
     academic_year = date.today().year if date.today().month >= 3 else date.today().year - 1
     exam_periods: list[dict[str, Any]] = []
@@ -152,6 +159,16 @@ def main() -> int:
         exam_periods = parse_academic_calendar_exam_periods(cal_html, base_year=academic_year)
     except Exception as err:
         print(f"  [warn] academic calendar fetch failed: {err}", file=sys.stderr)
+
+    if not exam_periods and args.out.exists():
+        try:
+            prev_data = json.loads(args.out.read_text(encoding="utf-8-sig"))
+            prev_exams = prev_data.get("examPeriods")
+            if isinstance(prev_exams, list) and prev_exams:
+                exam_periods = prev_exams
+                print(f"  [warn] Preserved {len(exam_periods)} existing examPeriods.", file=sys.stderr)
+        except Exception:
+            pass
 
     output = {
         "updatedAt": datetime.now(timezone.utc).isoformat(),

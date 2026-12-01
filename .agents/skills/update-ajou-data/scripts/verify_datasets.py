@@ -54,6 +54,11 @@ def verify_events(path: Path) -> list[str]:
     data = json.loads(path.read_text(encoding="utf-8"))
     events = data.get("events", [])
     exam_periods = data.get("examPeriods", [])
+    scanned = int(data.get("scannedNotices") or 0)
+    if scanned < 1:
+        errors.append(
+            f"Suspiciously low scannedNotices: {scanned} (notice fetch likely failed)"
+        )
 
     for ev in events:
         start_min = ev.get("startMin", -1)
