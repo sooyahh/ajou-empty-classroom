@@ -33,8 +33,11 @@ describe('resolveRoomReservationGuide', () => {
       resolveRoomReservationGuide({ id: 'woncheon-201', buildingCode: 'woncheon' }).officePhone,
     ).toBe('031-219-2552');
     expect(resolveRoomReservationGuide({ id: 'dasan-101', buildingCode: 'dasan' }).officeName).toBe(
-      '인문대학(국문·영문·불문·사학·문화콘텐츠)·경영대학 교학팀',
+      '인문대(국문·영문·불문·사학·문콘) · 경영대 교학팀',
     );
+    const hyegang = resolveRoomReservationGuide({ id: 'hyegang-103', buildingCode: 'hyegang' });
+    expect(hyegang.officeName).toContain('응화생');
+    expect(hyegang.officeName).toContain('지반공');
     expect(
       resolveRoomReservationGuide({ id: 'songjae-101', buildingCode: 'songjae' }).channelType,
     ).toBe('RESTRICTED');
