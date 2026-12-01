@@ -342,6 +342,22 @@ export default function App() {
     [activeDateYmd, activeDay, activeMin, activeExamPeriod],
   );
 
+  // 내 시간표 공강 칸에 보여 줄 '그 시간 빈 강의실 수' (정규 수업·공지·일정 반영된 강의실 기준)
+  const getGapRoomStats = useCallback(
+    (day: DayKey, startMin: number, endMin: number) => {
+      if (!mergedCampus) return null;
+      let free = 0;
+      for (const room of mergedCampus.rooms) {
+        const busy = (room.schedules[day] ?? []).some(
+          (s) => s.startMin < endMin && startMin < s.endMin,
+        );
+        if (!busy) free += 1;
+      }
+      return { free, total: mergedCampus.rooms.length };
+    },
+    [mergedCampus],
+  );
+
   const evaluatedRooms = useMemo(() => {
     if (!mergedCampus) return [];
     return mergedCampus.rooms.map((room) => {
@@ -935,7 +951,7 @@ export default function App() {
                   onClick={() => setMinFree(active ? 'all' : val)}
                   className={`h-8 shrink-0 rounded-[10px] px-3 text-[13.5px] font-semibold ${
                     active
-                      ? 'bg-grey-900 text-white'
+                      ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
                       : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
                   }`}
                 >
@@ -948,7 +964,7 @@ export default function App() {
               onClick={() => setExcludeSpecial((v) => !v)}
               className={`h-8 shrink-0 rounded-[10px] px-3 text-[13.5px] font-semibold ${
                 excludeSpecial
-                  ? 'bg-grey-900 text-white'
+                  ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
                   : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
               }`}
             >
@@ -959,7 +975,7 @@ export default function App() {
               onClick={() => setExcludeRestricted((v) => !v)}
               className={`h-8 shrink-0 rounded-[10px] px-3 text-[13.5px] font-semibold ${
                 excludeRestricted
-                  ? 'bg-grey-900 text-white'
+                  ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
                   : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
               }`}
             >
@@ -1392,6 +1408,7 @@ export default function App() {
           onApplyImported={handleApplyImportedTimetable}
           onSyncCatalog={handleSyncCatalog}
           onSelectGap={handleSelectGap}
+          getGapRoomStats={getGapRoomStats}
           onClose={() => setShowMyTimetableModal(false)}
         />
       )}

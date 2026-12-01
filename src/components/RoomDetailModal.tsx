@@ -446,7 +446,7 @@ export function RoomDetailModal({
                         onClick={() => setSelectedReason(r)}
                         className={`rounded-full px-3 py-1 text-[12px] font-medium ${
                           selectedReason === r
-                            ? 'bg-grey-900 text-white'
+                            ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
                             : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
                         }`}
                       >
@@ -464,7 +464,7 @@ export function RoomDetailModal({
                           onClick={() => setDurationMin(m)}
                           className={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${
                             durationMin === m
-                              ? 'bg-grey-900 text-white'
+                              ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
                               : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
                           }`}
                         >

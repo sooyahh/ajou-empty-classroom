@@ -36,12 +36,29 @@
   --color-on-color: #ffffff; /* 브랜드·상태 색 버튼 위 글자 */
   --color-scrim: #000000; /* 모달 뒤 어둡게 */
   --color-map-bg: #ede6d8;
+
+  /* 내 시간표 수업 블록: 브랜드 파랑 계열 5단계 (bg 바탕 / bar 왼쪽 띠 / ink 글자) */
+  --color-course-1-bg: #e3effc;
+  --color-course-1-bar: #0072ce;
+  --color-course-1-ink: #0b3d6b;
+  --color-course-2-bg: #e6eef7;
+  --color-course-2-bar: #4a6a8c;
+  --color-course-2-ink: #26384c;
+  --color-course-3-bg: #e4f0f6;
+  --color-course-3-bar: #2b8ab0;
+  --color-course-3-ink: #123f52;
+  --color-course-4-bg: #ecebf8;
+  --color-course-4-bar: #5b5fb8;
+  --color-course-4-ink: #2a2c5e;
+  --color-course-5-bg: #eef1f4;
+  --color-course-5-bar: #6b7684;
+  --color-course-5-ink: #333d4b;
 }
 
 /*
  * 다크 모드: 시스템 설정(prefers-color-scheme)을 따릅니다.
  * 클래스 이름은 그대로 두고 토큰 값만 바꿉니다. white/grey 단계가 뒤집히므로
- * `bg-grey-900 text-white` 같은 선택 칩은 자동으로 밝은 칩+어두운 글자가 됩니다.
+ * 선택 상태는 브랜드 파랑(bg-brand-soft·text-brand)을 쓰므로 다크 모드에서도 같은 규칙으로 보입니다.
  */
 @media (prefers-color-scheme: dark) {
   :root {
@@ -88,6 +105,22 @@
     --color-vermilion-border: #5e2b2e;
 
     --color-map-bg: #827f77; /* 지도 이미지 바탕(#EDE6D8)에 아래 필터를 적용한 색 */
+
+    --color-course-1-bg: #16304d;
+    --color-course-1-bar: #4a9bea;
+    --color-course-1-ink: #cfe4fa;
+    --color-course-2-bg: #1f2b3a;
+    --color-course-2-bar: #7c9bbd;
+    --color-course-2-ink: #d3deea;
+    --color-course-3-bg: #143440;
+    --color-course-3-bar: #4fb0d4;
+    --color-course-3-ink: #cdeaf4;
+    --color-course-4-bg: #262848;
+    --color-course-4-bar: #8c90e0;
+    --color-course-4-ink: #dadbf7;
+    --color-course-5-bg: #262a31;
+    --color-course-5-bar: #8b95a1;
+    --color-course-5-ink: #dadde2;
   }
 
   .map-image {

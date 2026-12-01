@@ -235,7 +235,7 @@ export function GapRecommendationPanel({
             onClick={() => onToggleExcludeSpecial(!excludeSpecial)}
             className={`h-7 rounded-full px-2.5 text-[12px] font-medium ${
               excludeSpecial
-                ? 'bg-grey-900 text-white'
+                ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
                 : 'bg-white text-grey-700 ring-1 ring-grey-200 hover:bg-grey-100'
             }`}
           >
@@ -246,7 +246,7 @@ export function GapRecommendationPanel({
             onClick={() => onToggleExcludeRestricted(!excludeRestricted)}
             className={`h-7 rounded-full px-2.5 text-[12px] font-medium ${
               excludeRestricted
-                ? 'bg-grey-900 text-white'
+                ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
                 : 'bg-white text-grey-700 ring-1 ring-grey-200 hover:bg-grey-100'
             }`}
           >

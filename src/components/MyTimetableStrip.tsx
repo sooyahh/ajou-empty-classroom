@@ -1,4 +1,4 @@
-import { CalendarClock, ChevronRight, Sparkles } from 'lucide-react';
+import { CalendarClock, ChevronRight } from 'lucide-react';
 import { DAY_LABELS, type DayKey, type MyFreeGap, type MyTimetableState } from '../types/timetable';
 import { formatDurationKo, formatMinutes } from '../lib/availability';
 
@@ -22,22 +22,19 @@ export function MyTimetableStrip({
   if (totalItems === 0) {
     return (
       <div className="px-5 pt-4">
-        <div className="flex items-center justify-between gap-3 rounded-[14px] border border-grey-200/80 bg-grey-50 px-4 py-3">
+        <div className="flex items-center justify-between gap-3 rounded-[14px] bg-grey-50 px-4 py-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[13.5px] font-semibold text-grey-900">
-              <Sparkles className="h-4 w-4 shrink-0 text-brand" strokeWidth={1.75} />
-              <span className="truncate">내 공강에 맞는 빈 강의실 찾기</span>
-            </div>
+            <p className="truncate text-[14px] font-bold text-grey-900">공강마다 빈 강의실 보기</p>
             <p className="mt-0.5 truncate text-[12.5px] text-grey-500">
-              과목 검색이나 에브리타임 캡처 한 장으로 공강 빈 곳을 찾아드려요
+              내 시간표를 넣으면 공강 시간에 빈 곳을 바로 보여 줘요
             </p>
           </div>
           <button
             type="button"
             onClick={onOpenModal}
-            className="shrink-0 rounded-full bg-brand px-3 py-1.5 text-[12.5px] font-semibold text-on-color transition-colors hover:bg-brand-hover"
+            className="h-9 shrink-0 rounded-[10px] bg-brand px-3.5 text-[13.5px] font-bold text-on-color transition-colors hover:bg-brand-hover"
           >
-            내 시간표 만들기
+            내 시간표 넣기
           </button>
         </div>
       </div>
@@ -46,7 +43,7 @@ export function MyTimetableStrip({
 
   return (
     <div className="px-5 pt-4">
-      <div className="rounded-[14px] border border-grey-200/80 bg-grey-50 px-3.5 py-3">
+      <div className="rounded-[14px] bg-grey-50 px-3.5 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-grey-800">
             <CalendarClock className="h-4 w-4 shrink-0 text-brand" strokeWidth={1.75} />
@@ -82,7 +79,7 @@ export function MyTimetableStrip({
                   onClick={() => onSelectGap(gap)}
                   className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors ${
                     isBetween
-                      ? 'border-sage-border bg-sage-soft text-sage hover:brightness-95'
+                      ? 'border-dashed border-sage-border bg-white text-grey-800 hover:border-sage hover:bg-sage-soft/60'
                       : 'border-grey-200 bg-white text-grey-700 hover:bg-grey-100'
                   }`}
                 >

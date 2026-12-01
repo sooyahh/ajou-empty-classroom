@@ -218,7 +218,7 @@ export function ScheduleRegisterModal({
                   onClick={() => setCategory(val)}
                   className={`h-9 rounded-[10px] text-[13px] font-medium ${
                     category === val
-                      ? 'bg-grey-900 text-white'
+                      ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
                       : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
                   }`}
                 >
@@ -284,7 +284,7 @@ export function ScheduleRegisterModal({
                       onClick={() => setDay(d)}
                       className={`h-9 flex-1 rounded-[8px] text-[12px] font-medium ${
                         day === d
-                          ? 'bg-grey-900 text-white'
+                          ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
                           : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
                       }`}
                     >
