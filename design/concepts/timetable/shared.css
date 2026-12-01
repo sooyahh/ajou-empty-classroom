@@ -1,0 +1,47 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Pretendard Variable', Pretendard, sans-serif;
+  letter-spacing: -0.015em;
+  color: #191f28;
+  font-variant-numeric: tabular-nums;
+}
+button { font: inherit; border: 0; background: none; cursor: pointer; color: inherit; }
+
+/* 격자 */
+.g-head { display: grid; grid-template-columns: 28px repeat(5, 1fr); font-size: 13px; color: #8b95a1; font-weight: 600; padding-bottom: 8px; }
+.g-head span { text-align: center; }
+.g-head .today { color: #0072ce; }
+.g-body { position: relative; display: grid; grid-template-columns: 28px repeat(5, 1fr); }
+.g-hours { position: relative; }
+.g-hours span { position: absolute; left: 0; font-size: 11px; color: #b0b8c1; transform: translateY(-6px); }
+.g-col { position: relative; border-left: 1px solid #f2f4f6; }
+.g-col.today { background: #f7fafe; }
+.g-line { position: absolute; left: 0; right: 0; height: 1px; background: #f2f4f6; }
+.blk {
+  position: absolute; left: 3px; right: 3px; border-radius: 8px; border-left: 3px solid;
+  padding: 6px 7px; font-size: 12.5px; line-height: 1.3; overflow: hidden;
+}
+.blk b { display: block; font-weight: 700; }
+.blk small { font-size: 11.5px; opacity: 0.75; }
+.gap {
+  position: absolute; left: 6px; right: 6px; border-radius: 8px; border: 1.5px dashed #9ed6b8;
+  background: #fff; display: flex; flex-direction: column; justify-content: center; gap: 3px; padding: 0 8px; text-align: left;
+}
+.gap:hover { background: #f3faf6; border-color: #0a8f55; }
+.gap-t { font-size: 12px; color: #6b7684; font-weight: 600; }
+.gap-n { font-size: 12.5px; color: #333d4b; display: flex; align-items: center; gap: 5px; }
+.gap-n b { color: #0a8f55; font-weight: 800; }
+.ring { width: 13px; height: 13px; border-radius: 50%; background: conic-gradient(#0a8f55 calc(var(--p) * 1%), #e5e8eb 0); -webkit-mask: radial-gradient(circle, transparent 3.5px, #000 4px); mask: radial-gradient(circle, transparent 3.5px, #000 4px); }
+.now { position: absolute; left: -1px; right: 0; height: 2px; background: #191f28; z-index: 3; }
+.now::before { content: ''; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: #191f28; }
+
+/* 과목 목록 */
+.clist { list-style: none; }
+.clist li { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-top: 1px solid #f2f4f6; }
+.clist li:first-child { border-top: 0; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.ci { flex: 1; min-width: 0; }
+.ci b { display: block; font-size: 14.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ci span { display: block; font-size: 12.5px; color: #8b95a1; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.x { width: 26px; height: 26px; border-radius: 50%; color: #b0b8c1; font-size: 18px; line-height: 1; }
+.x:hover { background: #f2f4f6; color: #4e5968; }

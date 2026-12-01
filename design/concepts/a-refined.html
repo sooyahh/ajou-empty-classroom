@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<title>시안 A · 정돈된 유틸리티</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1440px;height:900px;overflow:hidden}
+body{font-family:'Pretendard Variable',Pretendard,sans-serif;letter-spacing:-.015em;color:#191f28;background:#f2f4f6;display:flex;font-variant-numeric:tabular-nums}
+.map{flex:1;position:relative;background:#ede6d8;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.stage{position:relative;width:96%;aspect-ratio:1800/1005}
+.stage img{width:100%;height:100%;display:block}
+.pin{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:6px;background:#fff;border-radius:12px;padding:5px 9px 5px 6px;box-shadow:0 4px 14px rgba(25,31,40,.16);font-size:13px;font-weight:600;white-space:nowrap}
+.pin .ring{width:22px;height:22px;border-radius:50%;display:grid;place-items:center}
+.pin .ring::after{content:'';width:14px;height:14px;border-radius:50%;background:#fff}
+.pin b{font-weight:800;font-size:13px}
+.pin.sel{background:#0072ce;color:#fff;box-shadow:0 8px 22px rgba(0,114,206,.4)}
+.pin.sel b{color:#fff}
+.many b{color:#0a8f55}.few b{color:#c2570c}
+.topbar{position:absolute;top:20px;left:20px;right:20px;display:flex;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;background:#fff;border-radius:14px;padding:9px 14px 9px 10px;box-shadow:0 4px 18px rgba(25,31,40,.08);font-weight:800;font-size:16px}
+.brand img{width:26px;height:26px}
+.acts{display:flex;gap:8px}
+.btn{background:#fff;border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;box-shadow:0 4px 18px rgba(25,31,40,.08);color:#4e5968}
+.btn.p{background:#0072ce;color:#fff}
+.legend{position:absolute;left:20px;bottom:20px;background:#fff;border-radius:12px;padding:9px 13px;display:flex;gap:14px;font-size:12.5px;color:#4e5968;box-shadow:0 4px 18px rgba(25,31,40,.08)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+aside>*{flex-shrink:0}
+aside{width:440px;background:#fff;display:flex;flex-direction:column;border-left:1px solid #e5e8eb}
+.hero{padding:24px 24px 18px}
+.when{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:#4e5968;background:#f2f4f6;border-radius:999px;padding:6px 12px}
+.when b{color:#191f28}
+.big{margin-top:16px;display:flex;align-items:flex-end;gap:10px}
+.big strong{font-size:56px;font-weight:800;line-height:.95;letter-spacing:-.04em;color:#0a8f55}
+.big span{font-size:17px;color:#6b7684;font-weight:600;padding-bottom:4px}
+.sub{margin-top:8px;font-size:14px;color:#8b95a1}
+.search{margin:2px 24px 0;height:46px;border-radius:14px;background:#f2f4f6;display:flex;align-items:center;padding:0 16px;color:#8b95a1;font-size:15px}
+.chips{display:flex;gap:6px;padding:12px 24px 16px;border-bottom:1px solid #f2f4f6}
+.chip{padding:8px 13px;border-radius:10px;background:#f2f4f6;font-size:13.5px;font-weight:600;color:#4e5968}
+.chip.on{background:#191f28;color:#fff}
+.bhead{padding:18px 24px 6px;display:flex;justify-content:space-between;align-items:flex-end}
+.bhead h2{font-size:22px;font-weight:800}
+.bhead .r{font-size:13.5px;color:#6b7684;text-align:right}
+.bhead .r b{color:#0a8f55;font-weight:800;font-size:15px}
+.ratio{margin:8px 24px 4px;height:6px;border-radius:3px;background:#f2f4f6;overflow:hidden}
+.ratio i{display:block;height:100%;background:#0a8f55;border-radius:3px}
+.ticks{position:relative;height:16px;margin:10px 24px 0;font-size:11px;color:#b0b8c1}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}.ticks span:last-child{transform:translateX(-100%)}
+.row{padding:12px 24px 14px}
+.row+.row{border-top:1px solid #f9fafb}
+.top{display:flex;justify-content:space-between;align-items:center}
+.nm{font-size:16px;font-weight:700}
+.st{font-size:13.5px;color:#6b7684;margin-top:2px}
+.st b{font-weight:700}
+.rt{font-size:15px;font-weight:700}
+.free-t{color:#0a8f55}.soon-t{color:#c2570c}.occ-t{color:#8b95a1}
+.bar{position:relative;height:6px;border-radius:3px;background:#f2f4f6;margin-top:10px}
+.seg{position:absolute;top:0;height:6px;border-radius:2px}
+.past{background:#e5e8eb}.lec{background:#b0b8c1}.soon{background:#f08a24}.free{background:#0a8f55}
+.now{position:absolute;top:-4px;width:2px;height:14px;background:#191f28;border-radius:1px;transform:translateX(-50%)}
+</style>
+</head>
+<body>
+<div class="map">
+  <div class="stage" id="stage"><img src="../../public/campus-map-official-3d.webp" alt="" /></div>
+  <div class="topbar">
+    <div class="brand"><img src="icon.svg" alt="" />아주 빈강의실</div>
+    <div class="acts"><div class="btn">공지·제보 7</div><div class="btn p">일정 등록</div></div>
+  </div>
+  <div class="legend"><span><i style="background:#0a8f55"></i>절반 이상 빔</span><span><i style="background:#f08a24"></i>일부만 빔</span><span><i style="background:#e03e3e"></i>꽉 참</span></div>
+</div>
+<aside>
+  <div class="hero">
+    <span class="when"><b>11월 30일 월요일 14:50</b> 기준 ▾</span>
+    <div class="big"><strong id="total"></strong><span id="totalOf"></span></div>
+    <p class="sub">지금 바로 들어갈 수 있는 강의실이에요</p>
+  </div>
+  <div class="search">강의실 검색 (예: 팔409)</div>
+  <div class="chips"><span class="chip on">지금 빈 곳</span><span class="chip">1시간 이상</span><span class="chip">2시간 이상</span><span class="chip">오늘 계속</span></div>
+  <div class="bhead"><h2>팔달관</h2><div class="r">빈 곳 <b>28</b> / 31</div></div>
+  <div class="ratio"><i style="width:90%"></i></div>
+  <div class="ticks" id="ticks"></div>
+  <div id="rows"></div>
+</aside>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+const {D,info,bar,tone,pct,ticks}=C;
+document.getElementById('total').textContent=D.totalEmpty;
+document.getElementById('totalOf').textContent=`/ ${D.total}곳`;
+const deg=(b)=>Math.round(b.empty/b.total*360);
+const col={many:'#0a8f55',few:'#f08a24',none:'#e03e3e'};
+document.getElementById('stage').insertAdjacentHTML('beforeend',D.buildings.map(b=>`<div class="pin ${tone(b)} ${b.code==='paldal'?'sel':''}" style="left:${b.x}%;top:${b.y}%"><span class="ring" style="background:conic-gradient(${b.code==='paldal'?'#fff':col[tone(b)]} ${deg(b)}deg,${b.code==='paldal'?'rgba(255,255,255,.35)':'#e5e8eb'} 0)"></span>${b.name}<b>${b.empty}</b></div>`).join(''));
+document.getElementById('ticks').innerHTML=ticks.map(t=>`<span style="left:${pct(t*60)}%">${t}시</span>`).join('');
+document.getElementById('rows').innerHTML=D.paldal.map(r=>{const i=info(r);return `<div class="row"><div class="top"><div><div class="nm">${r.n}호</div><div class="st"><b class="${i.tone}-t">${i.label}</b> · ${i.detail}</div></div><div class="rt ${i.tone==='free'&&i.right==='오늘 계속'?'free-t':i.tone==='soon'?'soon-t':i.tone==='occ'?'occ-t':''}">${i.right}</div></div><div class="bar">${bar(r)}</div></div>`}).join('');
+</script>
+</body>
+</html>

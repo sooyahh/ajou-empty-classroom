@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<title>시안 · 내 시간표 (데스크톱)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<link rel="stylesheet" href="shared.css" />
+<style>
+html, body { width: 1440px; height: 900px; overflow: hidden; }
+body { background: #ede6d8 url(../../../public/campus-map-official-3d.webp) center 45% / 70% no-repeat; }
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.32); }
+.modal {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 1180px; height: 820px; background: #fff; border-radius: 20px;
+  box-shadow: 0 24px 64px rgba(25, 31, 40, 0.24); display: flex; flex-direction: column; overflow: hidden;
+}
+header { display: flex; align-items: center; gap: 14px; padding: 20px 24px 16px; border-bottom: 1px solid #f2f4f6; }
+header h1 { font-size: 21px; font-weight: 800; }
+header .meta { font-size: 14px; color: #8b95a1; }
+header .meta b { color: #4e5968; font-weight: 600; }
+header .sp { flex: 1; }
+.btn2 { height: 38px; padding: 0 14px; border-radius: 10px; background: #e8f3ff; color: #0072ce; font-size: 14px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.btn2 svg { width: 16px; height: 16px; }
+.close { width: 36px; height: 36px; border-radius: 10px; color: #8b95a1; font-size: 22px; }
+.body { flex: 1; display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+.left { padding: 18px 20px 14px 18px; display: flex; flex-direction: column; min-height: 0; }
+.legend { display: flex; gap: 16px; font-size: 12.5px; color: #8b95a1; margin-top: 10px; }
+.legend i { display: inline-block; vertical-align: -1px; margin-right: 5px; }
+.right { border-left: 1px solid #f2f4f6; display: flex; flex-direction: column; min-height: 0; }
+.sec { padding: 16px 20px 6px; }
+.sec h2 { font-size: 15px; font-weight: 800; display: flex; justify-content: space-between; align-items: baseline; }
+.sec h2 span { font-size: 13px; color: #8b95a1; font-weight: 500; }
+.search { margin: 12px 20px 0; height: 44px; border-radius: 12px; background: #f2f4f6; display: flex; align-items: center; gap: 8px; padding: 0 14px; font-size: 14.5px; color: #191f28; }
+.search svg { width: 17px; height: 17px; color: #8b95a1; }
+.results { padding: 4px 20px 0; overflow: hidden; }
+.res { display: flex; gap: 10px; align-items: flex-start; padding: 12px 0; border-top: 1px solid #f2f4f6; }
+.res:first-child { border-top: 0; }
+.res .ci span { white-space: normal; }
+.add { height: 30px; padding: 0 12px; border-radius: 8px; background: #0072ce; color: #fff; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.add.dis { background: #f2f4f6; color: #b0b8c1; }
+.warn { margin-top: 5px; font-size: 12.5px; color: #c2570c; font-weight: 600; }
+.ci .code { display: inline; font-size: 12px; color: #8b95a1; font-weight: 500; margin-left: 4px; }
+.divider { height: 8px; background: #f9fafb; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="scrim"></div>
+<div class="modal" role="dialog">
+  <header>
+    <h1>내 시간표</h1>
+    <span class="meta">2026학년도 2학기 · <b id="sum"></b></span>
+    <span class="sp"></span>
+    <button class="btn2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></svg>에타 캡처로 불러오기</button>
+    <button class="close" aria-label="닫기">×</button>
+  </header>
+  <div class="body">
+    <div class="left">
+      <div id="grid"></div>
+      <div class="legend">
+        <span><i style="width:12px;height:12px;border-radius:3px;background:#E3EFFC;border-left:3px solid #0072CE"></i>수업</span>
+        <span><i style="width:12px;height:12px;border-radius:3px;border:1.5px dashed #9ed6b8"></i>공강 · 누르면 그 시간 빈 강의실</span>
+        <span>빈 칸을 끌어서 개인 일정 추가</span>
+      </div>
+    </div>
+    <div class="right">
+      <div class="sec"><h2>담은 과목 <span id="cnt"></span></h2></div>
+      <ul class="clist" id="list" style="padding:0 20px"></ul>
+      <div class="divider"></div>
+      <div class="sec" style="padding-bottom:0"><h2>과목 추가</h2></div>
+      <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>캡스톤</div>
+      <div class="results" id="res"></div>
+    </div>
+  </div>
+</div>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+const { D, grid, courseList, credits, DAY_KO, fmt } = TTC;
+document.getElementById('sum').textContent = `${D.courses.length}과목 ${credits}학점`;
+document.getElementById('cnt').textContent = `${D.courses.length}`;
+grid(document.getElementById('grid'), { rowH: 64, nowMin: 728 });
+courseList(document.getElementById('list'));
+const c = D.conflict;
+const when = (x) => x.slots.map((s) => `${DAY_KO[s.day]} ${fmt(s.startMin)}–${fmt(s.endMin)}`).join(', ');
+document.getElementById('res').innerHTML = `
+<div class="res"><div class="ci"><b>${c.title}<span class="code">${c.id}</span></b><span>${when(c)} · ${c.slots[0].roomShortCode} · ${c.professor}</span><div class="warn">수 15:00 AI리터러시와 시간이 겹쳐요</div></div><button class="add dis">추가</button></div>
+<div class="res"><div class="ci"><b>${D.extra.title}<span class="code">${D.extra.id}</span></b><span>${when(D.extra)} · ${D.extra.slots[0].roomShortCode} · ${D.extra.professor}</span></div><button class="add">추가</button></div>`;
+</script>
+</body>
+</html>

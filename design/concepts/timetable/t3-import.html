@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<title>시안 · 캡처로 불러오기 (확인 단계)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<link rel="stylesheet" href="shared.css" />
+<style>
+html, body { width: 1440px; height: 900px; overflow: hidden; background: #9c9a94; }
+.modal { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 1180px; height: 820px; background: #fff; border-radius: 20px; box-shadow: 0 24px 64px rgba(25, 31, 40, 0.24); display: flex; flex-direction: column; overflow: hidden; }
+header { display: flex; align-items: center; gap: 12px; padding: 20px 24px 16px; border-bottom: 1px solid #f2f4f6; }
+.back { font-size: 14px; color: #6b7684; font-weight: 600; }
+header h1 { font-size: 21px; font-weight: 800; }
+.sp { flex: 1; }
+.steps { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #b0b8c1; font-weight: 600; }
+.steps .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #f2f4f6; font-size: 12px; margin-right: 5px; }
+.steps .done { color: #6b7684; } .steps .done .n { background: #e8f3ff; color: #0072ce; }
+.steps .cur { color: #191f28; } .steps .cur .n { background: #0072ce; color: #fff; }
+.steps .bar { width: 22px; height: 1px; background: #e5e8eb; }
+.close { width: 36px; height: 36px; color: #8b95a1; font-size: 22px; }
+.body { flex: 1; display: grid; grid-template-columns: 440px 1fr; min-height: 0; }
+.shot { background: #f9fafb; border-right: 1px solid #f2f4f6; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.shot p { font-size: 13px; color: #8b95a1; }
+.img { flex: 1; border-radius: 12px; background: #fff; border: 1px solid #e5e8eb; padding: 14px; position: relative; overflow: hidden; }
+.img .g { position: absolute; inset: 40px 14px 14px 34px; display: grid; grid-template-columns: repeat(5, 1fr); }
+.img .g div { border-left: 1px solid #eef0f3; position: relative; }
+.img .hd { display: grid; grid-template-columns: repeat(5, 1fr); margin-left: 20px; font-size: 11px; color: #8b95a1; text-align: center; }
+.img i { position: absolute; left: 2px; right: 2px; border-radius: 4px; }
+.img .hl { outline: 2px solid #f08a24; outline-offset: 1px; }
+.list { padding: 20px 24px; overflow: hidden; display: flex; flex-direction: column; }
+.list h2 { font-size: 16px; font-weight: 800; }
+.list h2 span { color: #8b95a1; font-weight: 500; font-size: 14px; margin-left: 6px; }
+.row { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-top: 1px solid #f2f4f6; }
+.row:first-of-type { border-top: 0; }
+.chk { width: 20px; height: 20px; border-radius: 6px; background: #0072ce; color: #fff; font-size: 13px; display: grid; place-items: center; flex-shrink: 0; margin-top: 1px; }
+.chk.off { background: #fff; border: 1.5px solid #d1d6db; }
+.st { font-size: 12.5px; font-weight: 700; flex-shrink: 0; }
+.ok { color: #0a8f55; } .pick { color: #c2570c; } .miss { color: #8b95a1; }
+.opts { display: flex; gap: 6px; margin-top: 8px; }
+.opt { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid #e5e8eb; font-size: 12.5px; color: #4e5968; }
+.opt.on { border-color: #0072ce; background: #e8f3ff; color: #0072ce; font-weight: 700; }
+.link { font-size: 12.5px; color: #0072ce; font-weight: 600; margin-top: 6px; display: inline-block; }
+footer { display: flex; align-items: center; gap: 10px; padding: 14px 24px; border-top: 1px solid #f2f4f6; }
+footer p { flex: 1; font-size: 13.5px; color: #6b7684; }
+.b1 { height: 44px; padding: 0 18px; border-radius: 12px; background: #f2f4f6; color: #4e5968; font-weight: 700; font-size: 14.5px; }
+.b2 { height: 44px; padding: 0 22px; border-radius: 12px; background: #0072ce; color: #fff; font-weight: 700; font-size: 14.5px; }
+</style>
+</head>
+<body>
+<div class="modal">
+  <header>
+    <button class="back">← 시간표</button>
+    <h1>캡처로 불러오기</h1>
+    <span class="sp"></span>
+    <div class="steps">
+      <span class="done"><span class="n">✓</span>캡처 올리기</span><i class="bar"></i>
+      <span class="done"><span class="n">✓</span>과목 찾기</span><i class="bar"></i>
+      <span class="cur"><span class="n">3</span>확인하고 담기</span>
+    </div>
+    <button class="close" aria-label="닫기">×</button>
+  </header>
+  <div class="body">
+    <div class="shot">
+      <p>올린 캡처 · 분석 후 바로 지워집니다</p>
+      <div class="img" id="img"><div class="hd"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span></div><div class="g" id="g"></div></div>
+    </div>
+    <div class="list">
+      <h2>찾은 과목<span>6개 중 5개 확인됨</span></h2>
+      <div id="rows" style="margin-top:8px"></div>
+    </div>
+  </div>
+  <footer>
+    <p>체크한 과목만 내 시간표에 담깁니다. 이미 담긴 과목은 건너뜁니다.</p>
+    <button class="b1">다시 올리기</button>
+    <button class="b2">5과목 담기</button>
+  </footer>
+</div>
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script>
+const { D, TINTS, DAY_KO, fmt } = TTC;
+const days = ['mon', 'tue', 'wed', 'thu', 'fri'];
+const y = (m) => ((m - 540) / 600) * 100;
+document.getElementById('g').innerHTML = days.map((d) => {
+  let h = '';
+  D.courses.forEach((c, i) => c.slots.filter((s) => s.day === d).forEach((s) => {
+    const pick = c.id === D.courses[3].id;
+    h += `<i class="${pick ? 'hl' : ''}" style="top:${y(s.startMin)}%;height:${y(s.endMin) - y(s.startMin)}%;background:${TINTS[i].bg};border-left:3px solid ${TINTS[i].bar}"></i>`;
+  }));
+  if (d === 'tue') h += `<i class="hl" style="top:${y(900)}%;height:${y(975) - y(900)}%;background:#eef1f4"></i>`;
+  return `<div>${h}</div>`;
+}).join('');
+const when = (c) => c.slots.map((s) => `${DAY_KO[s.day]} ${fmt(s.startMin)}`).join(', ');
+const rows = D.courses.map((c, i) => {
+  if (i === 3) return `<div class="row"><span class="chk">✓</span><div class="ci"><b>${c.title}</b><span>${when(c)} · 캡처에서 강의실이 안 보여요</span><div class="opts"><button class="opt on">${c.id} · ${c.professor}</button><button class="opt">다른 분반 보기</button></div></div><span class="st pick">분반 확인</span></div>`;
+  return `<div class="row"><span class="chk">✓</span><div class="ci"><b>${c.title} <span style="display:inline;color:#8b95a1;font-weight:500;font-size:12.5px">${c.id}</span></b><span>${when(c)} · ${c.slots[0].roomShortCode} · ${c.professor}</span></div><span class="st ok">찾음</span></div>`;
+}).join('') + `<div class="row"><span class="chk off"></span><div class="ci"><b>화 15:00 블록</b><span>글자를 읽지 못했어요</span><a class="link">과목 직접 검색하기</a></div><span class="st miss">못 찾음</span></div>`;
+document.getElementById('rows').innerHTML = rows;
+</script>
+</body>
+</html>
