@@ -56,12 +56,16 @@
 }
 
 /*
- * 다크 모드: 시스템 설정(prefers-color-scheme)을 따릅니다.
- * 클래스 이름은 그대로 두고 토큰 값만 바꿉니다. white/grey 단계가 뒤집히므로
- * 선택 상태는 브랜드 파랑(bg-brand-soft·text-brand)을 쓰므로 다크 모드에서도 같은 규칙으로 보입니다.
+ * 다크 모드 (현재 꺼 둠): 사이트는 기기 설정과 관계없이 항상 라이트로 보입니다.
+ * <html data-theme="dark"> 일 때만 아래 토큰이 적용되므로, 나중에 다크 전환 버튼을 붙이면 바로 쓸 수 있습니다.
+ * 클래스 이름은 그대로 두고 토큰 값만 바꾸며, 선택 상태는 브랜드 파랑을 씁니다.
  */
-@media (prefers-color-scheme: dark) {
-  :root {
+:root {
+  color-scheme: light;
+}
+
+@layer base {
+  :root[data-theme='dark'] {
     color-scheme: dark;
 
     --color-white: #17171c;
@@ -123,7 +127,7 @@
     --color-course-5-ink: #dadde2;
   }
 
-  .map-image {
+  :root[data-theme='dark'] .map-image {
     filter: brightness(0.55) saturate(0.9);
   }
 }
