@@ -7,10 +7,17 @@ export type MobileSheetMode = 'collapsed' | 'default' | 'expanded';
  */
 export const MOBILE_SHEET_COLLAPSED_PEEK_PX = 128;
 
+/**
+ * expanded 시 시트 상단이 멈추는 Y(px).
+ * 상단 알약(≈44px) + pt(12px) + 여백(12px) ≈ 68px — 검색창·핸들이 헤더에 가려지지 않게 한다.
+ */
+export const MOBILE_SHEET_EXPANDED_TOP_PX = 68;
+
 export function computeSheetSnapPoints(stageHeight: number): Record<MobileSheetMode, number> {
   const safeHeight = stageHeight > 0 ? stageHeight : 600;
+  const expandedY = Math.min(MOBILE_SHEET_EXPANDED_TOP_PX, Math.max(0, safeHeight - 160));
   const defaultY = Math.max(
-    0,
+    expandedY + 80,
     Math.round(
       Math.max(
         190,
@@ -24,7 +31,7 @@ export function computeSheetSnapPoints(stageHeight: number): Record<MobileSheetM
   );
 
   return {
-    expanded: 0,
+    expanded: expandedY,
     default: defaultY,
     collapsed: collapsedY,
   };

@@ -367,9 +367,15 @@ describe('timeline bar (목록 공통 범위)', () => {
     ]);
   });
 
-  it('getTimelineTicks: 양 끝과 3시간 간격 눈금', () => {
+  it('getTimelineTicks: 3시간 등간격 눈금만 표시한다', () => {
     expect(getTimelineTicks({ startMin: 540, endMin: 1080 })).toEqual([540, 720, 900, 1080]);
-    expect(getTimelineTicks({ startMin: 540, endMin: 1320 })).toEqual([540, 720, 900, 1080, 1320]);
+    // 22시(1320)로 끝나도 마지막 눈금은 21시(1260)
+    expect(getTimelineTicks({ startMin: 540, endMin: 1320 })).toEqual([
+      540, 720, 900, 1080, 1260,
+    ]);
+    expect(getTimelineTicks({ startMin: 0, endMin: 1320 })).toEqual([
+      0, 180, 360, 540, 720, 900, 1080, 1260,
+    ]);
   });
 
   it('ignores unverified PENDING community schedules when merging occupancy', () => {

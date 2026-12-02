@@ -1299,6 +1299,7 @@ export default function App() {
           onOpenRegisterModal={() => setRegisterModalRoom(null)}
           onOpenMyTimetable={() => setShowMyTimetableModal(true)}
           mobileTimeSelector={<TimeSelector variant="mobile" {...timeSelectorProps} />}
+          hideMobileTimeChip={mobileSheetMode !== 'collapsed'}
         />
       </div>
 

@@ -644,13 +644,17 @@ export function buildTimelineBar(
   return blocks;
 }
 
-/** 축 눈금: 양 끝 정시와 그 사이 3시간 간격(양 끝과 2시간 미만으로 붙는 눈금은 생략). */
+/** 축 눈금: 3시간 등간격(0·3·6·…·21·24시). 범위 안의 배수만 표시한다. */
 export function getTimelineTicks(range: TimelineRange): number[] {
-  const ticks = [range.startMin];
-  const firstMultiple = Math.ceil(range.startMin / 180) * 180;
-  for (let t = firstMultiple; t < range.endMin; t += 180) {
-    if (t - range.startMin >= 120 && range.endMin - t >= 120) ticks.push(t);
+  const step = 180;
+  const first = Math.ceil(range.startMin / step) * step;
+  const ticks: number[] = [];
+  for (let t = first; t <= range.endMin; t += step) {
+    ticks.push(t);
   }
-  ticks.push(range.endMin);
+  // 범위가 3시간보다 짧아 배수가 하나도 없으면 양 끝만 표기
+  if (ticks.length === 0) {
+    return [range.startMin, range.endMin];
+  }
   return ticks;
 }

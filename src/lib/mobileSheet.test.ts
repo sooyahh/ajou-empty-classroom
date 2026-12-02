@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MOBILE_SHEET_COLLAPSED_PEEK_PX,
+  MOBILE_SHEET_EXPANDED_TOP_PX,
   applySheetRubberBand,
   computeMobileMapMetrics,
   computeSheetSnapPoints,
@@ -11,7 +12,7 @@ describe('mobileSheet helpers', () => {
   it('computes ordered snap points across typical mobile stage heights', () => {
     for (const height of [560, 660, 800]) {
       const pts = computeSheetSnapPoints(height);
-      expect(pts.expanded).toBe(0);
+      expect(pts.expanded).toBe(MOBILE_SHEET_EXPANDED_TOP_PX);
       expect(pts.default).toBeGreaterThan(pts.expanded);
       expect(pts.collapsed).toBeGreaterThan(pts.default);
       expect(height - pts.collapsed).toBe(MOBILE_SHEET_COLLAPSED_PEEK_PX);
@@ -20,8 +21,8 @@ describe('mobileSheet helpers', () => {
 
   it('handles zero or negative stage height safely', () => {
     const pts = computeSheetSnapPoints(0);
-    expect(pts.expanded).toBe(0);
-    expect(pts.default).toBeGreaterThan(0);
+    expect(pts.expanded).toBeGreaterThanOrEqual(0);
+    expect(pts.default).toBeGreaterThan(pts.expanded);
     expect(pts.collapsed).toBeGreaterThan(pts.default);
   });
 
@@ -117,7 +118,7 @@ describe('mobileSheet helpers', () => {
     expect(collapsed.controlsOpacity).toBe(1);
 
     const expanded = computeMobileMapMetrics(stageH, pts.expanded);
-    expect(expanded.coveredPx).toBe(stageH);
+    expect(expanded.coveredPx).toBe(stageH - MOBILE_SHEET_EXPANDED_TOP_PX);
     expect(expanded.controlsOpacity).toBe(0);
   });
 });

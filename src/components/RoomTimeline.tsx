@@ -67,7 +67,7 @@ export function TimelineBar({
   );
 }
 
-/** 막대 바로 아래 시간 눈금 (양 끝 정시 + 3시간 간격) */
+/** 막대 바로 아래 시간 눈금 (3시간 등간격) */
 function TimelineTicks({ range }: { range: TimelineRange }) {
   const ticks = getTimelineTicks(range);
   return (
