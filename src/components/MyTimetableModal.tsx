@@ -551,26 +551,28 @@ export function MyTimetableModal({
             <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
               {/* Left: Weekly Grid */}
               <div
-                className={`min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-4 pb-4 sm:px-5 lg:flex ${
+                className={`min-h-0 flex-1 flex-col overflow-y-auto px-3 pb-4 sm:px-5 lg:flex ${
                   mobileTab === 'grid' ? 'flex' : 'hidden'
                 }`}
               >
-                {/* Day Header — 본문과 동일 컬럼 정의로 1:1 정렬 */}
-                <div
-                  className="timetable-week-grid mb-2"
-                  style={{ '--timetable-day-count': visibleDays.length } as CSSProperties}
-                >
-                  <div aria-hidden="true" />
-                  {visibleDays.map((day) => (
-                    <div
-                      key={day}
-                      className={`min-w-0 max-w-full overflow-hidden text-center text-[13px] font-semibold ${
-                        day === nowInfo.day ? 'text-brand' : 'text-grey-500'
-                      }`}
-                    >
-                      {DAY_LABELS[day]}
-                    </div>
-                  ))}
+                {/* Day Header — sticky(스크롤 상단 밀착). 상단 여백은 헤더 안에 두어 틈으로 본문이 비치지 않게 함 */}
+                <div className="timetable-day-header-sticky -mx-3 mb-2 px-3 pt-3 pb-2 sm:-mx-5 sm:px-5">
+                  <div
+                    className="timetable-week-grid"
+                    style={{ '--timetable-day-count': visibleDays.length } as CSSProperties}
+                  >
+                    <div aria-hidden="true" />
+                    {visibleDays.map((day) => (
+                      <div
+                        key={day}
+                        className={`min-w-0 max-w-full overflow-hidden text-center text-[13px] font-semibold ${
+                          day === nowInfo.day ? 'text-brand' : 'text-grey-500'
+                        }`}
+                      >
+                        {DAY_LABELS[day]}
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 {/* Time Grid */}
@@ -682,16 +684,21 @@ export function MyTimetableModal({
                           );
                         })}
 
-                        {/* Draft Selection */}
+                        {/* Draft Selection — 두 줄 시간 + 불투명 배경으로 수업 후 라벨 가림 */}
                         {daySel && (
                           <div
                             style={{
                               top: `${minToTopPx(daySel.startMin) + 1}px`,
                               height: `${Math.max(18, minToHeightPx(daySel.startMin, daySel.endMin) - 2)}px`,
+                              left: 4,
+                              right: 4,
                             }}
-                            className="pointer-events-none absolute inset-x-1 z-20 flex min-w-0 max-w-full items-center justify-center overflow-hidden rounded-[8px] border-2 border-brand bg-brand-soft/90 px-1 text-center text-[11px] font-bold text-brand"
+                            className="timetable-selection-box"
                           >
-                            {formatMinutes(daySel.startMin)}~{formatMinutes(daySel.endMin)}
+                            <span>
+                              <span className="tabular-nums">{formatMinutes(daySel.startMin)}</span>
+                              <span className="tabular-nums">~{formatMinutes(daySel.endMin)}</span>
+                            </span>
                           </div>
                         )}
 
@@ -714,8 +721,9 @@ export function MyTimetableModal({
                                   '--course-accent': accent,
                                 } as CSSProperties
                               }
-                              className={`timetable-course-card group absolute inset-x-0.5 z-10 px-[5px] py-1 text-left ${tone}`}
+                              className={`timetable-course-card group absolute inset-x-0.5 z-10 py-1 pr-[5px] pl-2 text-left ${tone}`}
                             >
+                              <span className="timetable-course-bar" aria-hidden="true" />
                               <button
                                 type="button"
                                 aria-label={`${block.title} 빼기`}
@@ -827,7 +835,9 @@ export function MyTimetableModal({
                       <i
                         className="timetable-course-card relative inline-block h-3 w-3 bg-course-1-bg"
                         style={{ '--course-accent': 'var(--color-course-1-bar)' } as CSSProperties}
-                      />
+                      >
+                        <span className="timetable-course-bar" aria-hidden="true" />
+                      </i>
                       수업
                     </span>
                     <span className="inline-flex items-center gap-1.5">

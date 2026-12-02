@@ -64,22 +64,24 @@ body {
   mask-image: linear-gradient(to right, #000 88%, transparent 100%);
 }
 
-/* 시간표 과목 카드: border-left 갈고리 현상 방지
+/* 시간표 과목 카드: border-left 금지 · 직선 액센트 바만 사용
  * position은 유틸리티로만 지정 (absolute 카드를 relative가 덮어쓰면 세로 붕괴) */
 .timetable-course-card {
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
   border-radius: 8px;
+  border-left: none !important;
   box-sizing: border-box;
 }
 
-.timetable-course-card::before {
-  content: '';
+.timetable-course-card > .timetable-course-bar {
   position: absolute;
   inset: 0 auto 0 0;
   width: 3px;
+  border-radius: 0;
   background-color: var(--course-accent, var(--color-cta));
+  pointer-events: none;
 }
 
 /* 좁은 요일 칸에서 keep-all 예외 — 과목명만 강제 줄바꿈 */
@@ -103,6 +105,49 @@ body {
 .timetable-week-grid > * {
   min-width: 0;
   max-width: 100%;
+}
+
+/* 스크롤해도 요일 헤더 고정 */
+.timetable-day-header-sticky {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #ffffff;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+/* 빈 칸 선택 박스: 좁은 칸에서도 시간 텍스트가 잘리지 않게 */
+.timetable-selection-box {
+  pointer-events: none;
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 2px solid var(--color-cta);
+  background: #eff6ff;
+  padding: 2px 3px;
+  text-align: center;
+  color: var(--color-cta);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+}
+
+.timetable-selection-box > span {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 /* 인터랙션 촉감 */
