@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, LogOut, Mail, ShieldCheck } from 'lucide-react';
 import {
+  AJOU_OTP_LENGTH,
   isAjouEmail,
   maskAjouEmail,
   sendAjouOtp,
@@ -73,8 +74,8 @@ export function AjouAuthInlineBox({
       setStep('code');
       setInfoMsg(
         res.isLocalMock
-          ? '로컬 개발 모드에서는 아무 6자리 숫자(예: 123456)로 바로 인증할 수 있어요.'
-          : '입력한 @ajou.ac.kr 메일로 6자리 인증코드를 보냈어요.',
+          ? `로컬 개발 모드에서는 아무 ${AJOU_OTP_LENGTH}자리 숫자(예: 12345678)로 바로 인증할 수 있어요.`
+          : `입력한 @ajou.ac.kr 메일로 ${AJOU_OTP_LENGTH}자리 인증코드를 보냈어요.`,
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '인증코드 발송에 실패했어요.');
@@ -158,22 +159,26 @@ export function AjouAuthInlineBox({
           <input
             type="text"
             inputMode="numeric"
-            maxLength={6}
+            maxLength={AJOU_OTP_LENGTH}
             value={code}
             disabled={busy}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, AJOU_OTP_LENGTH))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
                 void handleVerifyOtp();
               }
             }}
-            placeholder={isLocalMock ? '6자리 숫자 (예: 123456)' : '메일로 받은 6자리 코드'}
+            placeholder={
+              isLocalMock
+                ? `${AJOU_OTP_LENGTH}자리 숫자 (예: 12345678)`
+                : `메일로 받은 ${AJOU_OTP_LENGTH}자리 코드`
+            }
             className="h-9 flex-1 rounded-[10px] bg-white px-3 text-[13px] font-medium tracking-widest text-grey-900 placeholder:tracking-normal placeholder:text-grey-400 focus:outline-none focus:ring-2 focus:ring-brand/30"
           />
           <button
             type="button"
-            disabled={busy || code.length !== 6}
+            disabled={busy || code.length !== AJOU_OTP_LENGTH}
             onClick={() => void handleVerifyOtp()}
             className="shrink-0 rounded-[10px] bg-grey-900 px-3.5 text-[12.5px] font-semibold text-white hover:bg-grey-800 disabled:opacity-50"
           >

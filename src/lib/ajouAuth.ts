@@ -13,8 +13,15 @@ export interface AjouAuthSession {
   isLocalMock?: boolean;
 }
 
+/** 수파베이스 메일 템플릿이 보내는 숫자 코드 길이. */
+export const AJOU_OTP_LENGTH = 8;
+
 export function isAjouEmail(email: string): boolean {
   return /^[^\s@]+@ajou\.ac\.kr$/i.test(email.trim());
+}
+
+export function isAjouOtpCode(code: string): boolean {
+  return new RegExp(`^\\d{${AJOU_OTP_LENGTH}}$`).test(code.trim());
 }
 
 export function normalizeAjouEmail(email: string): string {
@@ -193,8 +200,8 @@ export async function verifyAjouOtp(email: string, code: string): Promise<AjouAu
   if (!isAjouEmail(normalized)) {
     throw new Error('아주대학교 이메일(@ajou.ac.kr)만 인증할 수 있어요.');
   }
-  if (!/^\d{6}$/.test(cleanCode)) {
-    throw new Error('이메일로 받은 6자리 숫자 코드를 입력해 주세요.');
+  if (!isAjouOtpCode(cleanCode)) {
+    throw new Error(`이메일로 받은 ${AJOU_OTP_LENGTH}자리 숫자 코드를 입력해 주세요.`);
   }
 
   if (!isSupabaseConfigured()) {
