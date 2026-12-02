@@ -1,0 +1,166 @@
+name: Daily Code Efficiency
+
+on:
+  schedule:
+    # 매일 09:00 KST (00:00 UTC). 08:30 서비스 점검 다음에 실행한다.
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: daily-code-efficiency
+  cancel-in-progress: false
+
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Test the cleanup script before it edits anything
+        run: python -m unittest discover -s scripts -p "test_code_efficiency.py"
+
+      - name: Skip when a previous cleanup is still open
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OPEN=$(gh pr list --state open --search "\"chore: 자동 정리\" in:title" --json number,url --jq '.[0].number // empty')
+          OPEN_URL=$(gh pr list --state open --search "\"chore: 자동 정리\" in:title" --json url --jq '.[0].url // empty')
+          if [ -n "$OPEN" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "open_pr=${OPEN} ${OPEN_URL}" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Scan without editing
+        if: steps.gate.outputs.skip == 'true'
+        run: python scripts/code_efficiency.py --report report.md --result efficiency-result.json
+
+      - name: Apply one safe fix
+        if: steps.gate.outputs.skip != 'true'
+        run: python scripts/code_efficiency.py --apply-one --report report.md --result efficiency-result.json
+
+      - name: See whether code changed
+        id: diff
+        run: |
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node.js
+        if: steps.diff.outputs.changed == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.diff.outputs.changed == 'true'
+        run: npm ci
+
+      - name: Run full project check
+        id: check
+        if: steps.diff.outputs.changed == 'true'
+        run: npm run check
+
+      - name: Publish the fix to main
+        id: publish
+        if: steps.diff.outputs.changed == 'true' && steps.check.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python scripts/code_efficiency.py --check-result efficiency-result.json
+          DATE=$(TZ=Asia/Seoul date +%Y%m%d)
+          BRANCH="bot/chore-daily-efficiency-$DATE"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            echo "branch-exists" > publish-state.txt
+            exit 1
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          payload = json.loads(Path("efficiency-result.json").read_text(encoding="utf-8"))
+          Path("commit-msg.txt").write_text(payload["subject"] + "\n\n" + payload["body"] + "\n", encoding="utf-8")
+          PY
+          git switch -c "$BRANCH"
+          python - <<'PY'
+          import json, subprocess, sys
+          from pathlib import Path
+          files = json.loads(Path("efficiency-result.json").read_text(encoding="utf-8"))["files"]
+          if not files:
+              sys.exit("고친 파일이 없습니다.")
+          subprocess.check_call(["git", "add", "--", *files])
+          PY
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -F commit-msg.txt
+          git push -u origin HEAD
+          if git push origin HEAD:main; then
+            echo "merged" > publish-state.txt
+            git push origin --delete "$BRANCH" || true
+          else
+            PR_URL=$(gh pr create --title "chore: 자동 정리 $DATE" --body-file report.md)
+            echo "pr" > publish-state.txt
+            echo "$PR_URL" > pr-url.txt
+          fi
+
+      - name: Update the daily issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SKIP: ${{ steps.gate.outputs.skip }}
+          OPEN_PR: ${{ steps.gate.outputs.open_pr }}
+          CHANGED: ${{ steps.diff.outputs.changed }}
+          CHECK_OUTCOME: ${{ steps.check.outcome }}
+          PUBLISH_OUTCOME: ${{ steps.publish.outcome }}
+        run: |
+          set -eu
+          if [ ! -f report.md ]; then
+            echo "정리 스크립트가 보고서를 만들지 못했습니다." > report.md
+          fi
+          {
+            cat report.md
+            echo
+            if [ "$SKIP" = "true" ]; then
+              echo "이전에 올린 정리가 아직 열려 있어 오늘은 코드를 더 고치지 않았습니다."
+              echo "열린 정리: ${OPEN_PR}"
+            elif [ "$CHECK_OUTCOME" = "failure" ]; then
+              echo "자동 검사를 통과하지 못해 코드는 올리지 않았습니다."
+            elif [ "$PUBLISH_OUTCOME" = "failure" ]; then
+              echo "코드는 고쳤지만 원격 저장소에 올리지 못했습니다."
+            elif [ -f publish-state.txt ] && [ "$(cat publish-state.txt)" = "merged" ]; then
+              echo "main 반영: 완료"
+            elif [ -f pr-url.txt ]; then
+              echo "main에 바로 반영하지 못해 풀 리퀘스트로 남겨 두었습니다."
+              echo "풀 리퀘스트: $(cat pr-url.txt)"
+            elif [ "$CHANGED" = "false" ]; then
+              echo "오늘은 자동으로 고칠 코드가 없어 main도 그대로입니다."
+            fi
+            echo
+            echo "실행 기록: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          } > issue-body.md
+          cat issue-body.md >> "$GITHUB_STEP_SUMMARY"
+
+          TITLE="[자동 정리] 오늘의 코드 정리"
+          OPEN_ISSUE=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$OPEN_ISSUE" ]; then
+            gh issue edit "$OPEN_ISSUE" --body-file issue-body.md
+          else
+            gh issue create --title "$TITLE" --body-file issue-body.md
+          fi
