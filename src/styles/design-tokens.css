@@ -84,9 +84,9 @@ body {
   pointer-events: none;
 }
 
-/* 좁은 요일 칸에서 keep-all 예외 — 과목명만 강제 줄바꿈 */
+/* 과목명 줄바꿈: 띄어쓰기 있으면 단어 단위, 없으면 칸 안에서만 안전하게 끊김 */
 .timetable-course-title {
-  word-break: break-all;
+  word-break: keep-all;
   overflow-wrap: anywhere;
   font-size: 11px;
   line-height: 1.25;
