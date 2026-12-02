@@ -166,7 +166,7 @@ export default function App() {
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false,
   );
   const [stageHeight, setStageHeight] = useState(() =>
-    typeof window !== 'undefined' ? Math.max(420, window.innerHeight - 84) : 640,
+    typeof window !== 'undefined' ? Math.max(420, window.innerHeight) : 640,
   );
 
   const mobileStageRef = useRef<HTMLDivElement | null>(null);
@@ -254,12 +254,20 @@ export default function App() {
       }
       return;
     }
-    if (!isDraggingSheetHandle) {
-      const targetY = sheetSnapPoints[mobileSheetMode];
-      sheetYRef.current = targetY;
-      applySheetYToDom(targetY);
-    }
-  }, [isMobileViewport, mobileSheetMode, sheetSnapPoints, isDraggingSheetHandle, applySheetYToDom]);
+    // 로딩이 끝나 시트가 마운트된 뒤에 스냅을 적용해야 한다.
+    // (풀블리드 전환 후 stageHeight가 초기값과 같아도 이 effect가 다시 돌도록 loading을 deps에 포함한다.)
+    if (loading || isDraggingSheetHandle) return;
+    const targetY = sheetSnapPoints[mobileSheetMode];
+    sheetYRef.current = targetY;
+    applySheetYToDom(targetY);
+  }, [
+    isMobileViewport,
+    loading,
+    mobileSheetMode,
+    sheetSnapPoints,
+    isDraggingSheetHandle,
+    applySheetYToDom,
+  ]);
 
   const handleSheetHandlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -1255,19 +1263,10 @@ export default function App() {
   return (
     <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-canvas lg:h-screen lg:flex-row">
       {/* Left / Center Stage: 3D Isometric Campus Miniature Map */}
-      <div className="relative flex min-h-0 flex-1 flex-col lg:h-full lg:min-w-0 lg:flex-1">
-        <HeaderTimeBar
-          irregularCount={totalIrregularCount}
-          myTimetableCount={myTimetable.courses.length + myTimetable.customBlocks.length}
-          onOpenEventsDrawer={() => setShowEventsDrawer(true)}
-          onOpenRegisterModal={() => setRegisterModalRoom(null)}
-          onOpenMyTimetable={() => setShowMyTimetableModal(true)}
-          mobileTimeSelector={<TimeSelector variant="mobile" {...timeSelectorProps} />}
-        />
-
+      <div className="relative min-h-0 flex-1 lg:h-full lg:min-w-0 lg:flex-1">
         <div
           ref={mobileStageRef}
-          className="relative min-h-0 w-full flex-1 lg:h-full lg:overflow-visible"
+          className="absolute inset-0 min-h-0 w-full lg:overflow-visible"
         >
           <CampusMapStage
             buildingStats={buildingStats}
@@ -1292,6 +1291,15 @@ export default function App() {
             </span>
           </div>
         </div>
+
+        <HeaderTimeBar
+          irregularCount={totalIrregularCount}
+          myTimetableCount={myTimetable.courses.length + myTimetable.customBlocks.length}
+          onOpenEventsDrawer={() => setShowEventsDrawer(true)}
+          onOpenRegisterModal={() => setRegisterModalRoom(null)}
+          onOpenMyTimetable={() => setShowMyTimetableModal(true)}
+          mobileTimeSelector={<TimeSelector variant="mobile" {...timeSelectorProps} />}
+        />
       </div>
 
       {/* Right Explorer Panel (Desktop) / Bottom Sheet (Mobile) */}
