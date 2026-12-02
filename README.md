@@ -284,7 +284,9 @@ Copy-Item .env.example .env.local
 
 - `AGENTS.md`: 프로젝트 규칙과 자동 커밋 정책
 - `.agents/`: Antigravity용 안전 훅과 데이터 갱신 스킬
-- `.claude/`: Claude Code용 안전 훅. `.env` 파일 수정이나 `git reset --hard`, `git push --force`, `git clean -f` 실행 전에 확인을 요청합니다.
+- `.claude/`: Claude Code용 안전 훅
+- `.codex/`, `.grok/`, `.cursor/`: Codex / Grok Build / Cursor용 안전 훅
+- 공통 가드: `tools/pre_tool_guard.py` (엔트리 `tools/run_pre_tool_guard.py`). `.env` 수정이나 `git reset --hard`, `git push --force`, `git clean -f` 실행 전에 확인을 요청합니다. 훅 실행 폴더가 프로젝트 루트가 아니어도 가드를 찾도록 되어 있습니다.
 
 ## 데이터 출처
 

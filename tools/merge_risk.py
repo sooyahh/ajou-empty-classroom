@@ -34,7 +34,7 @@ RULES = [
     ("red", "환경변수·배포 설정", "Vercel/Supabase 설정도 함께 바꿔야 할 수 있음",
      [".env*", "vercel.json"]),
     ("red", "에이전트 규칙·안전장치", "AI가 따르는 규칙이나 안전 훅이 바뀜",
-     ["AGENTS.md", "CLAUDE.md", ".claude/*", ".agents/*", ".codex/*", ".grok/*", ".grokignore", ".github/*", "tools/pre_tool_guard.py", "tools/merge_risk.py"]),
+     ["AGENTS.md", "CLAUDE.md", ".claude/*", ".agents/*", ".codex/*", ".grok/*", ".cursor/*", ".grokignore", ".github/*", "tools/pre_tool_guard.py", "tools/run_pre_tool_guard.py", "tools/merge_risk.py"]),
     ("yellow", "서버 함수 (api/, supabase/functions/)", "시간표 이미지 분석 등 서버 쪽 기능이 바뀜",
      ["api/*", "supabase/functions/*"]),
     ("yellow", "제보·일정 저장 로직", "제보/일정이 저장·표시되는 방식이 바뀜",

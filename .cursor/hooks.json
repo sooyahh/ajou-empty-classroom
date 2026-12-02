@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [
+      {
+        "command": "python .cursor/hooks/safety_guard.py",
+        "timeout": 10
+      }
+    ],
+    "preToolUse": [
+      {
+        "command": "python .cursor/hooks/safety_guard.py",
+        "matcher": "Write|Shell|Read",
+        "timeout": 10
+      }
+    ],
+    "beforeReadFile": [
+      {
+        "command": "python .cursor/hooks/safety_guard.py",
+        "matcher": "Read|TabRead",
+        "timeout": 10
+      }
+    ]
+  }
+}
