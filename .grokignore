@@ -1,0 +1,24 @@
+# 의존성 및 빌드 산출물
+node_modules/
+dist/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+*.log
+
+# 대용량 생성 데이터
+public/data/ajou-timetable.json
+public/data/ajou-courses.json
+public/data/ajou-events.json
+data/raw/
+data/community-local.json
+
+# 비밀 및 개인 설정
+.env
+.env.local
+.env.*.local
+.claude/launch.json
+
+# 잠금 및 세션 인수인계 파일
+package-lock.json
+HANDOFF.md

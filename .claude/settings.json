@@ -42,7 +42,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre_tool_guard.py\"",
+            "command": "python \"$CLAUDE_PROJECT_DIR/tools/pre_tool_guard.py\" --format claude",
             "timeout": 5,
             "statusMessage": "안전 규칙 확인 중"
           }

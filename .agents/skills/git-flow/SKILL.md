@@ -7,13 +7,13 @@ description: ajou-empty-classroom 프로젝트의 작업 브랜치 생성, 검�
 
 사용자가 "커밋하지 마", "분석만" 등으로 요청한 경우가 아니라면, 하나의 작업 단위를 마칠 때 아래 절차를 따릅니다.
 
-> 이 파일은 `.claude/skills/git-flow/SKILL.md`와 `.agents/skills/git-flow/SKILL.md` 두 곳에 같은 내용으로 있습니다. 한쪽을 고치면 다른 쪽도 똑같이 고칩니다.
+> 이 파일은 `.claude/skills/git-flow/SKILL.md`, `.agents/skills/git-flow/SKILL.md`, `.grok/skills/git-flow/SKILL.md` 세 곳에 같은 내용으로 있습니다. 한쪽을 고치면 다른 곳도 똑같이 고칩니다.
 
 ## 1. 작업 시작 및 브랜치 생성
 1. `git status`로 상태를 확인합니다. 이미 남아 있던 미커밋 변경은 건드리지도, 커밋하지도 말고 사용자에게 보고만 합니다.
 2. 미커밋 변경이 없을 때만 `main`을 최신화(`git pull --ff-only`)한 뒤 작업 브랜치를 만듭니다. 미커밋 변경이 있으면 브랜치를 전환하지 말고 보고 후 지시를 기다립니다.
 3. 브랜치 이름은 `<에이전트>/<타입>-<짧은-요약>` 형식입니다.
-   - 예: `claude/feat-building-sort`, `antigravity/fix-parser-gap`
+   - 예: `claude/feat-building-sort`, `antigravity/fix-parser-gap`, `grok/chore-docs-sync`
    - 다른 에이전트 접두사의 브랜치에는 커밋·push하지 않습니다.
 4. 여러 에이전트가 동시에 작업할 때는 같은 폴더에서 브랜치를 바꾸지 말고 `git worktree add`로 별도 폴더에서 작업합니다.
 
@@ -26,6 +26,7 @@ description: ajou-empty-classroom 프로젝트의 작업 브랜치 생성, 검�
 - **작성자 트레일러**: 메시지 끝에 해당 트레일러를 붙입니다.
   - Claude: `Co-Authored-By: Claude <noreply@anthropic.com>`
   - Antigravity: `Co-Authored-By: Antigravity <noreply@google.com>`
+  - Grok Build: `Co-Authored-By: Grok <noreply@x.ai>`
 
 ## 3. Push → 위험 신호 판정 → main 반영
 1. 작업 브랜치를 push합니다: `git push -u origin <브랜치>`

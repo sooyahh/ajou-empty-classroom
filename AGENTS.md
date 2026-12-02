@@ -1,7 +1,7 @@
 # Project Agent Guidelines (`ajou-empty-classroom`)
 
 아주대학교 캠퍼스 빈 강의실 실시간 탐색 및 비정기 행사/현장 제보 통합 웹 서비스입니다.
-이 문서는 Claude Code, Antigravity 등 모든 에이전트에 적용됩니다.
+이 문서는 Claude Code, Antigravity, Codex, Grok Build 등 모든 에이전트에 적용됩니다.
 
 ## 1. Architecture & Data Contracts
 
@@ -29,6 +29,7 @@
 4. **생성 산출물 보호**
    - `public/data/*.json`은 스크립트 생성 결과물이므로 **직접 수동 편집 금지**. 데이터 오류는 `scripts/` 수집·파서 코드를 고치고 다시 실행해 갱신합니다.
    - 데이터 수집·갱신 작업은 `update-ajou-data` 스킬 절차를 따릅니다.
+   - **대용량 파일 통째 열람 금지**: `public/data/*.json`, `package-lock.json`, `data/raw/` 등 대용량 파일은 통째로 읽지 않습니다. 구조나 검증은 `scripts/` 파서·`src/types/timetable.ts`·`verify_datasets.py` 또는 필요한 일부만 검색·열람합니다.
 
 ## 2. Domain & Coding Conventions
 - **시간 표현 (`startMin` / `endMin`)**: 모든 시각은 자정 기준 분 단위 정수(`0`~`1440`, 예: `09:00`=`540`, `10:15`=`615`)로 계산·비교합니다 (`src/lib/availability.ts` 참고).
@@ -46,4 +47,5 @@
 ## 4. Git Workflow Summary
 - 코드·설정·데이터 변경을 마치면 **`git-flow` 스킬** 절차를 따릅니다: 작업 브랜치 → `npm run check` 통과 → 커밋 → push → `npm run risk` → 🔴 없으면 main 자동 머지 / 🔴 있으면 **승인 대기**. ("커밋하지 마", "분석만" 요청 시 제외)
 - **절대 금지**: `git add -A`/`git add .`, `--force`/`--force-with-lease`, `--no-verify`, 검증 실패 상태의 커밋·push, 다른 에이전트 브랜치 커밋·`--amend`, 충돌을 임의로 해결해 남의 변경 덮어쓰기.
+- **세션 인수인계 (`HANDOFF.md`)**: 세션이 길어지거나 다른 에이전트로 이어서 작업할 때는 루트에 10줄 이내로 `HANDOFF.md`를 작성합니다(현재 브랜치·완료 항목·남은 항목·주의점). `HANDOFF.md`는 `.gitignore`에 포함되어 있으므로 커밋하지 않습니다.
 - 작업이 끝나면 git-flow 스킬의 **최종 보고 양식**으로 보고합니다.

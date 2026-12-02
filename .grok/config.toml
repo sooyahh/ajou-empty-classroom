@@ -1,0 +1,39 @@
+[permission]
+rules = [
+  # 허용 (검증·조회 명령)
+  { action = "allow", tool = "bash", pattern = "npm run check*" },
+  { action = "allow", tool = "bash", pattern = "npm run risk*" },
+  { action = "allow", tool = "bash", pattern = "npm run test:run*" },
+  { action = "allow", tool = "bash", pattern = "npm run test:py*" },
+  { action = "allow", tool = "bash", pattern = "npm run lint*" },
+  { action = "allow", tool = "bash", pattern = "npm run format*" },
+  { action = "allow", tool = "bash", pattern = "npm run build*" },
+  { action = "allow", tool = "bash", pattern = "git status*" },
+  { action = "allow", tool = "bash", pattern = "git diff*" },
+  { action = "allow", tool = "bash", pattern = "git log*" },
+
+  # 확인 필요 (원격/이력 변경)
+  { action = "ask", tool = "bash", pattern = "git push*" },
+  { action = "ask", tool = "bash", pattern = "git merge*" },
+  { action = "ask", tool = "bash", pattern = "git rebase*" },
+
+  # 차단 (위험한 git 옵션 및 전체 스테이징)
+  { action = "deny", tool = "bash", pattern = "git push --force*" },
+  { action = "deny", tool = "bash", pattern = "git push -f*" },
+  { action = "deny", tool = "bash", pattern = "git push *--force*" },
+  { action = "deny", tool = "bash", pattern = "git add -A*" },
+  { action = "deny", tool = "bash", pattern = "git add --all*" },
+  { action = "deny", tool = "bash", pattern = "git add ." },
+  { action = "deny", tool = "bash", pattern = "*--no-verify*" },
+
+  # 차단 (비밀 환경 변수 파일)
+  { action = "deny", tool = "read", pattern = ".env" },
+  { action = "deny", tool = "read", pattern = ".env.local" },
+  { action = "deny", tool = "read", pattern = ".env.*.local" },
+  { action = "deny", tool = "edit", pattern = ".env" },
+  { action = "deny", tool = "edit", pattern = ".env.local" },
+  { action = "deny", tool = "edit", pattern = ".env.*.local" },
+  { action = "deny", tool = "write", pattern = ".env" },
+  { action = "deny", tool = "write", pattern = ".env.local" },
+  { action = "deny", tool = "write", pattern = ".env.*.local" }
+]

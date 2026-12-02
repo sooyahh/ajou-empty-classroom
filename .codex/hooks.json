@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python tools/pre_tool_guard.py --format claude",
+            "timeout": 5,
+            "statusMessage": "안전 규칙 확인 중"
+          }
+        ]
+      }
+    ]
+  }
+}
