@@ -15,8 +15,22 @@ export interface CommunityState {
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '');
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
+/** 예시 주소 그대로면 서버가 없는 것으로 보고, 지도 로딩을 막지 않는다. */
+export function isUsableSupabaseConfig(
+  url: string | undefined,
+  anonKey: string | undefined,
+): boolean {
+  if (!url || !anonKey) return false;
+  try {
+    if (new URL(url).host === 'your-project-id.supabase.co') return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 export function isSupabaseConfigured(): boolean {
-  return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+  return isUsableSupabaseConfig(SUPABASE_URL, SUPABASE_ANON_KEY);
 }
 
 export function getClientToken(): string {
@@ -230,27 +244,31 @@ function mapSupabaseSchedule(
 export async function fetchCommunityState(userId?: string | null): Promise<CommunityState> {
   // 1. Supabase mode (reads go through the token-hiding *_public views)
   if (isSupabaseConfigured()) {
-    const nowIso = encodeURIComponent(new Date().toISOString());
-    const myToken = getClientToken();
-    const [repRes, schRes, myHash, myUserHash] = await Promise.all([
-      fetch(
-        `${SUPABASE_URL}/rest/v1/live_reports_public?expires_at=gt.${nowIso}&order=created_at.desc`,
-        { headers: supabaseHeaders() },
-      ),
-      fetch(`${SUPABASE_URL}/rest/v1/community_schedules_public?order=created_at.desc`, {
-        headers: supabaseHeaders(),
-      }),
-      hashClientToken(myToken).catch(() => null),
-      userId ? hashClientToken(userId).catch(() => null) : Promise.resolve(null),
-    ]);
-    if (repRes.ok && schRes.ok) {
-      const repRows = (await repRes.json()) as Record<string, unknown>[];
-      const schRows = (await schRes.json()) as Record<string, unknown>[];
-      return {
-        reports: repRows.map((row) => mapSupabaseReport(row, myHash, myToken)),
-        schedules: schRows.map((row) => mapSupabaseSchedule(row, myHash, myUserHash, myToken)),
-        mode: 'supabase',
-      };
+    try {
+      const nowIso = encodeURIComponent(new Date().toISOString());
+      const myToken = getClientToken();
+      const [repRes, schRes, myHash, myUserHash] = await Promise.all([
+        fetch(
+          `${SUPABASE_URL}/rest/v1/live_reports_public?expires_at=gt.${nowIso}&order=created_at.desc`,
+          { headers: supabaseHeaders() },
+        ),
+        fetch(`${SUPABASE_URL}/rest/v1/community_schedules_public?order=created_at.desc`, {
+          headers: supabaseHeaders(),
+        }),
+        hashClientToken(myToken).catch(() => null),
+        userId ? hashClientToken(userId).catch(() => null) : Promise.resolve(null),
+      ]);
+      if (repRes.ok && schRes.ok) {
+        const repRows = (await repRes.json()) as Record<string, unknown>[];
+        const schRows = (await schRes.json()) as Record<string, unknown>[];
+        return {
+          reports: repRows.map((row) => mapSupabaseReport(row, myHash, myToken)),
+          schedules: schRows.map((row) => mapSupabaseSchedule(row, myHash, myUserHash, myToken)),
+          mode: 'supabase',
+        };
+      }
+    } catch {
+      // 주소가 틀리거나 서버가 꺼져 있으면 지도까지 막지 않고 로컬 저장으로 넘어간다.
     }
   }
 

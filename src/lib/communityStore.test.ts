@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashClientToken } from './communityStore';
+import { hashClientToken, isUsableSupabaseConfig } from './communityStore';
 
 describe('hashClientToken', () => {
   it("matches PostgreSQL encode(sha256(convert_to(token, 'UTF8')), 'hex')", async () => {
@@ -7,6 +7,14 @@ describe('hashClientToken', () => {
     expect(await hashClientToken('abc')).toBe(
       'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
     );
+  });
+
+  it('예시 주소는 서버가 연결된 것으로 보지 않는다', () => {
+    expect(
+      isUsableSupabaseConfig('https://your-project-id.supabase.co', 'your-supabase-anon-key'),
+    ).toBe(false);
+    expect(isUsableSupabaseConfig('https://abcd.supabase.co', 'real-key')).toBe(true);
+    expect(isUsableSupabaseConfig(undefined, undefined)).toBe(false);
   });
 
   it('produces a 64-char lowercase hex digest for a UUID token', async () => {
