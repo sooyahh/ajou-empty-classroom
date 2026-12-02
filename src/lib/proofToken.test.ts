@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signProofToken, verifyProofToken, type ProofTokenPayload } from '../../api/_proofToken';
+import { signProofToken, verifyProofToken, type ProofTokenPayload } from './proofToken';
 
 const SECRET = 'test-secret-value';
 const NOW = 1_700_000_000_000;

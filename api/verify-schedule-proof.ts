@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { signProofToken } from './_proofToken';
+import { signProofToken } from '../src/lib/proofToken';
 
 const MAX_BODY_BYTES = 4.5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);

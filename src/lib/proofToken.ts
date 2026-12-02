@@ -8,6 +8,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  * 토큰은 "이 사용자가 이 내용의 일정으로 AI 검수를 통과했다"는 사실에 묶여 있어,
  * 다른 일정 내용이나 다른 사용자에게는 재사용할 수 없습니다.
  *
+ * 이 파일은 `api/` 밖에 둡니다. `api` 안에서 이름이 `_`로 시작하면 Vercel이
+ * 배포 묶음에서 빼서, 증빙 검수 함수가 켜지자마자 죽습니다.
+ *
  * 불변식: 아래 canonical 문자열 구성은 supabase/schema.sql의
  * `submit_community_schedule` 안의 v_canon 구성과 정확히 같아야 합니다.
  */
