@@ -64,11 +64,14 @@ body {
   mask-image: linear-gradient(to right, #000 88%, transparent 100%);
 }
 
-/* 시간표 과목 카드: border-left 갈고리 현상 방지 */
+/* 시간표 과목 카드: border-left 갈고리 현상 방지
+ * position은 유틸리티로만 지정 (absolute 카드를 relative가 덮어쓰면 세로 붕괴) */
 .timetable-course-card {
-  position: relative;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   border-radius: 8px;
+  box-sizing: border-box;
 }
 
 .timetable-course-card::before {
@@ -77,6 +80,29 @@ body {
   inset: 0 auto 0 0;
   width: 3px;
   background-color: var(--course-accent, var(--color-cta));
+}
+
+/* 좁은 요일 칸에서 keep-all 예외 — 과목명만 강제 줄바꿈 */
+.timetable-course-title {
+  word-break: break-all;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+
+/* 5열 시간표: 헤더·본문 동일 컬럼 정의 */
+.timetable-week-grid {
+  display: grid;
+  grid-template-columns: 32px repeat(var(--timetable-day-count, 5), minmax(0, 1fr));
+  width: 100%;
+  min-width: 0;
+}
+
+.timetable-week-grid > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* 인터랙션 촉감 */

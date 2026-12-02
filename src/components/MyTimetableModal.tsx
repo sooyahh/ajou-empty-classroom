@@ -87,6 +87,16 @@ function snapMinutes(min: number): number {
   return Math.round(min / SNAP_MIN) * SNAP_MIN;
 }
 
+/** 좁은 공강 칸용 짧은 시간 표기 (예: 4h 45m) */
+function formatDurationCompact(minutes: number): string {
+  const safe = Math.max(0, Math.round(minutes));
+  const h = Math.floor(safe / 60);
+  const m = safe % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
+
 function clampSelectionToFreeSpace(
   dayBlocks: readonly ScheduleBlockItem[],
   anchorMin: number,
@@ -238,6 +248,7 @@ export function MyTimetableModal({
     }
     return {
       gridStartMin: Math.max(0, Math.floor(minStart / 60) * 60),
+      // 등록된 모든 수업·개인일정 종료 시각을 반드시 포함 (정각이면 그대로, 아니면 다음 정각)
       gridEndMin: Math.min(24 * 60, Math.ceil(maxEnd / 60) * 60),
     };
   }, [timetable]);
@@ -544,12 +555,16 @@ export function MyTimetableModal({
                   mobileTab === 'grid' ? 'flex' : 'hidden'
                 }`}
               >
-                {/* Day Header */}
-                <div className="mb-2 flex pl-8">
+                {/* Day Header — 본문과 동일 컬럼 정의로 1:1 정렬 */}
+                <div
+                  className="timetable-week-grid mb-2"
+                  style={{ '--timetable-day-count': visibleDays.length } as CSSProperties}
+                >
+                  <div aria-hidden="true" />
                   {visibleDays.map((day) => (
                     <div
                       key={day}
-                      className={`flex-1 text-center text-[13px] font-semibold ${
+                      className={`min-w-0 max-w-full overflow-hidden text-center text-[13px] font-semibold ${
                         day === nowInfo.day ? 'text-brand' : 'text-grey-500'
                       }`}
                     >
@@ -561,11 +576,16 @@ export function MyTimetableModal({
                 {/* Time Grid */}
                 <div
                   ref={gridRef}
-                  className="relative flex shrink-0 select-none"
-                  style={{ height: `${gridHeightPx}px` }}
+                  className="timetable-week-grid relative shrink-0 overflow-hidden select-none"
+                  style={
+                    {
+                      height: `${gridHeightPx}px`,
+                      '--timetable-day-count': visibleDays.length,
+                    } as CSSProperties
+                  }
                 >
                   {/* Hour Labels */}
-                  <div className="relative w-8 shrink-0">
+                  <div className="relative min-w-0 overflow-hidden">
                     {hourTicks.slice(0, -1).map((m) => (
                       <div
                         key={m}
@@ -577,154 +597,160 @@ export function MyTimetableModal({
                     ))}
                   </div>
 
-                  {/* Day Columns */}
-                  <div className="relative flex flex-1">
-                    {hourTicks.slice(0, -1).map((m) => (
+                  {/* Day Columns — CSS grid 자식으로 헤더와 동일 폭 */}
+                  {visibleDays.map((day) => {
+                    const dayBlocks = blocksByDay[day];
+                    const dayGaps = gapsByDay[day];
+                    const daySel = selection?.day === day ? selection : null;
+                    const isToday = day === nowInfo.day;
+                    const showNow =
+                      isToday && nowInfo.min > gridStartMin && nowInfo.min < gridEndMin;
+
+                    return (
                       <div
-                        key={m}
-                        className="pointer-events-none absolute inset-x-0 border-t border-grey-100"
-                        style={{ top: `${minToTopPx(m)}px` }}
-                      />
-                    ))}
+                        key={day}
+                        onPointerDown={(e) => handleColumnPointerDown(day, e)}
+                        onPointerMove={(e) => handleColumnPointerMove(day, e)}
+                        className={`relative min-w-0 max-w-full cursor-crosshair overflow-hidden border-l border-grey-100 ${
+                          isToday ? 'bg-brand-soft/35' : ''
+                        }`}
+                      >
+                        {hourTicks.slice(0, -1).map((m) => (
+                          <div
+                            key={m}
+                            className="pointer-events-none absolute inset-x-0 border-t border-grey-100"
+                            style={{ top: `${minToTopPx(m)}px` }}
+                          />
+                        ))}
 
-                    {visibleDays.map((day) => {
-                      const dayBlocks = blocksByDay[day];
-                      const dayGaps = gapsByDay[day];
-                      const daySel = selection?.day === day ? selection : null;
-                      const isToday = day === nowInfo.day;
-                      const showNow =
-                        isToday && nowInfo.min > gridStartMin && nowInfo.min < gridEndMin;
+                        {/* Free Gaps */}
+                        {dayGaps.map((gap) => {
+                          const isBetween = gap.kind === 'BETWEEN_CLASSES';
+                          const heightPx = minToHeightPx(gap.startMin, gap.endMin) - 6;
+                          const stats =
+                            isBetween && getGapRoomStats
+                              ? getGapRoomStats(gap.day, gap.startMin, gap.endMin)
+                              : null;
 
-                      return (
-                        <div
-                          key={day}
-                          onPointerDown={(e) => handleColumnPointerDown(day, e)}
-                          onPointerMove={(e) => handleColumnPointerMove(day, e)}
-                          className={`relative flex-1 cursor-crosshair border-l border-grey-100 ${
-                            isToday ? 'bg-brand-soft/35' : ''
-                          }`}
-                        >
-                          {/* Free Gaps */}
-                          {dayGaps.map((gap) => {
-                            const isBetween = gap.kind === 'BETWEEN_CLASSES';
-                            const heightPx = minToHeightPx(gap.startMin, gap.endMin) - 6;
-                            const stats =
-                              isBetween && getGapRoomStats
-                                ? getGapRoomStats(gap.day, gap.startMin, gap.endMin)
-                                : null;
-                            const label = isBetween
-                              ? `공강 ${formatDurationKo(gap.durationMin)}`
-                              : gap.kind === 'BEFORE_FIRST'
-                                ? '수업 전'
-                                : '수업 후';
-                            return (
-                              <button
-                                key={gap.id}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onSelectGap(gap);
-                                  onClose();
-                                }}
-                                title={`${DAY_LABELS[gap.day]} ${formatMinutes(gap.startMin)}~${formatMinutes(gap.endMin)} 빈 강의실 보기`}
-                                style={{
-                                  top: `${minToTopPx(gap.startMin) + 3}px`,
-                                  height: `${Math.max(20, heightPx)}px`,
-                                }}
-                                className={`absolute inset-x-1 z-10 flex flex-col justify-center gap-0.5 overflow-hidden rounded-[8px] border-[1.5px] border-dashed bg-white px-2 text-left transition-colors ${
-                                  isBetween
-                                    ? 'border-sage-border hover:border-sage hover:bg-sage-soft/60'
-                                    : 'border-grey-200 hover:border-sage-border hover:bg-sage-soft/40'
-                                }`}
-                              >
-                                <span
-                                  className={`line-clamp-2 text-[11px] leading-tight font-semibold sm:truncate sm:text-[12px] ${
-                                    isBetween ? 'text-grey-600' : 'text-grey-400'
-                                  }`}
-                                >
-                                  {label}
-                                </span>
-                                {stats && heightPx >= 40 && (
-                                  <span className="flex min-w-0 items-center gap-1 text-[11.5px] text-grey-700 sm:text-[12.5px]">
-                                    <span className="truncate">
-                                      <span className="hidden sm:inline">빈 강의실 </span>
-                                      <b className="font-extrabold text-sage">{stats.free}곳</b>
-                                    </span>
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-
-                          {/* Draft Selection */}
-                          {daySel && (
-                            <div
-                              style={{
-                                top: `${minToTopPx(daySel.startMin) + 1}px`,
-                                height: `${Math.max(18, minToHeightPx(daySel.startMin, daySel.endMin) - 2)}px`,
-                              }}
-                              className="pointer-events-none absolute inset-x-1 z-20 flex items-center justify-center rounded-[8px] border-2 border-brand bg-brand-soft/90 px-1 text-center text-[12px] font-bold text-brand"
-                            >
-                              {formatMinutes(daySel.startMin)}~{formatMinutes(daySel.endMin)}
-                            </div>
-                          )}
-
-                          {/* Course & Custom Blocks */}
-                          {dayBlocks.map((block) => {
-                            const colorIdx = courseColorIndex.get(block.sourceId) ?? 0;
-                            const tone =
-                              block.kind === 'COURSE' ? COURSE_TONES[colorIdx] : CUSTOM_TONE;
-                            const accent =
-                              block.kind === 'COURSE' ? COURSE_ACCENTS[colorIdx] : CUSTOM_ACCENT;
-                            const heightPx = minToHeightPx(block.startMin, block.endMin);
+                          // 수업 전/후: 클릭 없음 · 점선 없음 · 연한 텍스트만
+                          if (!isBetween) {
                             return (
                               <div
-                                key={block.key}
-                                style={
-                                  {
-                                    top: `${minToTopPx(block.startMin) + 1}px`,
-                                    height: `${Math.max(18, heightPx - 2)}px`,
-                                    '--course-accent': accent,
-                                  } as CSSProperties
-                                }
-                                className={`timetable-course-card group absolute inset-x-0.5 z-10 px-1.5 py-1 text-left sm:px-2 sm:py-1.5 ${tone}`}
+                                key={gap.id}
+                                aria-hidden="true"
+                                style={{
+                                  top: `${minToTopPx(gap.startMin) + 3}px`,
+                                  height: `${Math.max(16, heightPx)}px`,
+                                }}
+                                className="pointer-events-none absolute inset-x-1 z-0 flex items-start overflow-hidden px-1 pt-0.5"
                               >
-                                <button
-                                  type="button"
-                                  aria-label={`${block.title} 빼기`}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (block.kind === 'COURSE') onRemoveCourse(block.sourceId);
-                                    else onRemoveCustomBlock(block.sourceId);
-                                  }}
-                                  className="absolute top-1 right-1 hidden rounded-full bg-white/85 p-0.5 text-grey-600 hover:text-vermilion group-hover:block"
-                                >
-                                  <X className="h-3 w-3" strokeWidth={2} />
-                                </button>
-                                <div className="line-clamp-3 pr-3 text-[11px] leading-snug font-bold sm:text-[12.5px]">
-                                  {block.title}
-                                </div>
-                                {heightPx >= 44 && (
-                                  <div className="mt-0.5 hidden truncate text-[11.5px] opacity-75 sm:block">
-                                    {block.roomShortCode ?? block.subtitle}
-                                  </div>
-                                )}
+                                <span className="text-[10px] leading-tight font-medium text-grey-300">
+                                  {gap.kind === 'BEFORE_FIRST' ? '수업 전' : '수업 후'}
+                                </span>
                               </div>
                             );
-                          })}
+                          }
 
-                          {showNow && (
-                            <div
-                              className="pointer-events-none absolute inset-x-0 z-30 h-0.5 bg-grey-900"
-                              style={{ top: `${minToTopPx(nowInfo.min)}px` }}
+                          return (
+                            <button
+                              key={gap.id}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onSelectGap(gap);
+                                onClose();
+                              }}
+                              title={`${DAY_LABELS[gap.day]} ${formatMinutes(gap.startMin)}~${formatMinutes(gap.endMin)} 빈 강의실 보기`}
+                              style={{
+                                top: `${minToTopPx(gap.startMin) + 3}px`,
+                                height: `${Math.max(20, heightPx)}px`,
+                              }}
+                              className="absolute inset-x-1 z-10 flex min-w-0 max-w-full flex-col justify-center gap-0.5 overflow-hidden rounded-[8px] border-[1.5px] border-dashed border-sage-border bg-white px-1.5 py-1 text-left transition-colors hover:border-sage hover:bg-sage-soft/60"
                             >
-                              <span className="absolute -top-[3px] -left-1 h-2 w-2 rounded-full bg-grey-900" />
+                              <span className="text-[11px] leading-tight font-semibold text-grey-600">
+                                공강
+                              </span>
+                              <span className="tabular-nums text-[10.5px] leading-tight text-grey-500">
+                                {formatDurationCompact(gap.durationMin)}
+                              </span>
+                              {stats && heightPx >= 44 && (
+                                <span className="tabular-nums text-[10.5px] leading-tight font-extrabold text-sage">
+                                  {stats.free}곳
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })}
+
+                        {/* Draft Selection */}
+                        {daySel && (
+                          <div
+                            style={{
+                              top: `${minToTopPx(daySel.startMin) + 1}px`,
+                              height: `${Math.max(18, minToHeightPx(daySel.startMin, daySel.endMin) - 2)}px`,
+                            }}
+                            className="pointer-events-none absolute inset-x-1 z-20 flex min-w-0 max-w-full items-center justify-center overflow-hidden rounded-[8px] border-2 border-brand bg-brand-soft/90 px-1 text-center text-[11px] font-bold text-brand"
+                          >
+                            {formatMinutes(daySel.startMin)}~{formatMinutes(daySel.endMin)}
+                          </div>
+                        )}
+
+                        {/* Course & Custom Blocks */}
+                        {dayBlocks.map((block) => {
+                          const colorIdx = courseColorIndex.get(block.sourceId) ?? 0;
+                          const tone =
+                            block.kind === 'COURSE' ? COURSE_TONES[colorIdx] : CUSTOM_TONE;
+                          const accent =
+                            block.kind === 'COURSE' ? COURSE_ACCENTS[colorIdx] : CUSTOM_ACCENT;
+                          const heightPx = minToHeightPx(block.startMin, block.endMin);
+                          const titleClamp = heightPx < 48 ? 'line-clamp-2' : 'line-clamp-3';
+                          return (
+                            <div
+                              key={block.key}
+                              style={
+                                {
+                                  top: `${minToTopPx(block.startMin) + 1}px`,
+                                  height: `${Math.max(18, heightPx - 2)}px`,
+                                  '--course-accent': accent,
+                                } as CSSProperties
+                              }
+                              className={`timetable-course-card group absolute inset-x-0.5 z-10 px-[5px] py-1 text-left ${tone}`}
+                            >
+                              <button
+                                type="button"
+                                aria-label={`${block.title} 빼기`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (block.kind === 'COURSE') onRemoveCourse(block.sourceId);
+                                  else onRemoveCustomBlock(block.sourceId);
+                                }}
+                                className="absolute top-1 right-0.5 z-10 hidden rounded-full bg-white/85 p-0.5 text-grey-600 hover:text-vermilion group-hover:block"
+                              >
+                                <X className="h-3 w-3" strokeWidth={2} />
+                              </button>
+                              <div className={`timetable-course-title ${titleClamp} pr-2`}>
+                                {block.title}
+                              </div>
+                              {heightPx >= 52 && (
+                                <div className="mt-0.5 hidden truncate text-[10.5px] opacity-75 sm:block">
+                                  {block.roomShortCode ?? block.subtitle}
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                          );
+                        })}
+
+                        {showNow && (
+                          <div
+                            className="pointer-events-none absolute inset-x-0 z-30 h-0.5 bg-grey-900"
+                            style={{ top: `${minToTopPx(nowInfo.min)}px` }}
+                          >
+                            <span className="absolute -top-[3px] -left-1 h-2 w-2 rounded-full bg-grey-900" />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Selection Action Bar / Legend */}
@@ -799,13 +825,13 @@ export function MyTimetableModal({
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-grey-500">
                     <span className="inline-flex items-center gap-1.5">
                       <i
-                        className="timetable-course-card inline-block h-3 w-3 bg-course-1-bg"
+                        className="timetable-course-card relative inline-block h-3 w-3 bg-course-1-bg"
                         style={{ '--course-accent': 'var(--color-course-1-bar)' } as CSSProperties}
                       />
                       수업
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <i className="h-3 w-3 rounded-[3px] border-[1.5px] border-dashed border-sage-border" />
+                      <i className="h-3 w-3 rounded-[3px] border-[1.5px] border-dashed border-sage-border bg-white" />
                       공강 · 누르면 그 시간 빈 강의실
                     </span>
                     <span>빈 칸을 끌어서(모바일은 탭) 개인 일정 추가</span>
