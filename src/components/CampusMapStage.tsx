@@ -226,7 +226,7 @@ export function CampusMapStage({
           const dotPin = (
             <span
               title={`${node.shortLabel} (${stats.empty}/${stats.total})`}
-              className={`inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-white/94 px-1 text-[9.5px] font-bold shadow-[0_2px_8px_rgba(25,31,40,0.18)] ring-[1.5px] sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-[10px] ${TONE_TEXT[tone]} ${TONE_RING[tone]}`}
+              className={`tabular-nums inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-white/94 px-1 text-[9.5px] font-bold shadow-[var(--shadow-pin)] ring-[1.5px] sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-[10px] ${TONE_TEXT[tone]} ${TONE_RING[tone]}`}
             >
               {stats.empty}
             </span>
@@ -235,10 +235,10 @@ export function CampusMapStage({
           const capsulePin = (
             <>
               <span
-                className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap sm:gap-1 sm:px-2.5 sm:py-1 sm:text-[12px] ${
+                className={`tabular-nums inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap sm:gap-1 sm:px-2.5 sm:py-1 sm:text-[12px] ${
                   isSelected
-                    ? 'bg-brand text-on-color shadow-[0_8px_22px_rgba(0,114,206,0.42)] ring-2 ring-on-color'
-                    : 'bg-white/96 text-grey-900 shadow-[0_3px_10px_rgba(25,31,40,0.18)] ring-1 ring-black/10 group-hover:bg-white'
+                    ? 'bg-brand text-on-color shadow-[0_8px_22px_rgba(26,115,232,0.42)] ring-2 ring-on-color'
+                    : 'bg-white/96 text-grey-900 shadow-[var(--shadow-pin)] group-hover:bg-white'
                 }`}
               >
                 <RatioRing

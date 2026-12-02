@@ -26,9 +26,10 @@ const FREE_CHIPS: readonly (readonly [MinFreeFilter, string])[] = [
   ['rest', '오늘 계속 비는 곳'],
 ];
 
-const CHIP_BASE = 'h-[34px] shrink-0 rounded-full px-3.5 text-[14px] font-medium';
+const CHIP_BASE =
+  'tactile-press h-[34px] shrink-0 rounded-full px-3.5 text-[14px] font-medium';
 const CHIP_OFF = 'bg-grey-100 text-grey-700 hover:bg-grey-200';
-const CHIP_ON = 'bg-brand-soft text-brand ring-1 ring-brand-border';
+const CHIP_ON = 'bg-filter text-filter-text';
 
 export function FilterPanel({
   buildings,
@@ -56,7 +57,7 @@ export function FilterPanel({
     : '전체 층';
 
   return (
-    <div className="flex gap-2 overflow-x-auto px-5 pt-0 pb-3 no-scrollbar">
+    <div className="scroll-fade-x flex gap-2 overflow-x-auto px-5 pt-0 pb-3 no-scrollbar">
       {/* 건물 선택 칩 */}
       <div
         className={`relative inline-flex shrink-0 items-center gap-1 ${CHIP_BASE} ${
@@ -65,7 +66,7 @@ export function FilterPanel({
       >
         <span>{selectedBuildingLabel}</span>
         <ChevronDown
-          className={`h-4 w-4 ${buildingActive ? 'text-brand' : 'text-grey-600'}`}
+          className={`h-4 w-4 ${buildingActive ? 'text-filter-text' : 'text-grey-600'}`}
           strokeWidth={1.75}
         />
         <select
@@ -94,7 +95,7 @@ export function FilterPanel({
         >
           <span>{selectedFloorLabel}</span>
           <ChevronDown
-            className={`h-4 w-4 ${floorActive ? 'text-brand' : 'text-grey-600'}`}
+            className={`h-4 w-4 ${floorActive ? 'text-filter-text' : 'text-grey-600'}`}
             strokeWidth={1.75}
           />
           <select

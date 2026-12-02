@@ -80,7 +80,7 @@ export function TimeSelector({
 
   const timePanel = open && (
     <div
-      className={`space-y-3 rounded-[18px] bg-white p-4 shadow-[0_12px_36px_rgba(25,31,40,0.16)] ring-1 ring-black/8 ${
+      className={`space-y-3 rounded-[var(--radius-card)] bg-surface p-4 shadow-[var(--shadow-floating)] ${
         variant === 'desktop' ? 'absolute top-full left-0 z-40 mt-2 w-[348px]' : 'mt-2 w-full'
       }`}
     >
@@ -258,7 +258,7 @@ export function HeaderTimeBar({
   };
 
   return (
-    <header className="relative z-30 shrink-0 bg-white px-4 pt-3 pb-2.5 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:top-0 lg:z-30 lg:bg-transparent lg:px-5 lg:pt-5 lg:pb-0">
+    <header className="relative z-30 shrink-0 bg-surface px-4 pt-3 pb-2.5 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:top-0 lg:z-30 lg:bg-transparent lg:px-5 lg:pt-5 lg:pb-0">
       {/* Mobile */}
       <div className="lg:hidden">
         <div className="flex items-center justify-between">
@@ -270,7 +270,7 @@ export function HeaderTimeBar({
             <button
               type="button"
               onClick={onOpenMyTimetable}
-              className="rounded-full px-2 py-1 text-[13px] font-medium whitespace-nowrap text-grey-700 hover:bg-grey-100"
+              className="tactile-press rounded-full px-2 py-1 text-[13px] font-medium whitespace-nowrap text-grey-700 hover:bg-grey-100"
             >
               내 시간표
               {myTimetableCount > 0 && (
@@ -280,14 +280,14 @@ export function HeaderTimeBar({
             <button
               type="button"
               onClick={onOpenEventsDrawer}
-              className="rounded-full px-2 py-1 text-[13px] font-medium whitespace-nowrap text-grey-700 hover:bg-grey-100"
+              className="tactile-press rounded-full px-2 py-1 text-[13px] font-medium whitespace-nowrap text-grey-700 hover:bg-grey-100"
             >
               공지·제보 <span className="text-grey-500">{irregularCount}</span>
             </button>
             <button
               type="button"
               onClick={onOpenRegisterModal}
-              className="ml-0.5 rounded-full bg-brand px-3 py-1 text-[13px] font-semibold whitespace-nowrap text-on-color"
+              className="tactile-press ml-0.5 rounded-full bg-brand px-3 py-1 text-[13px] font-semibold whitespace-nowrap text-on-color"
             >
               일정 등록
             </button>
@@ -311,7 +311,7 @@ export function HeaderTimeBar({
 
       {/* Desktop: 지도 위 좌상단 로고, 우상단 동작 버튼 */}
       <div className="hidden lg:flex lg:items-start lg:justify-between">
-        <h1 className="pointer-events-auto inline-flex items-center gap-2.5 rounded-[14px] bg-white/95 py-2 pr-4 pl-2.5 text-[16px] font-extrabold tracking-tight whitespace-nowrap text-grey-900 shadow-[0_4px_18px_rgba(25,31,40,0.08)] ring-1 ring-black/6 backdrop-blur-md">
+        <h1 className="pointer-events-auto inline-flex items-center gap-2.5 rounded-[14px] bg-white/95 py-2 pr-4 pl-2.5 text-[16px] font-extrabold tracking-tight whitespace-nowrap text-grey-900 shadow-[var(--shadow-floating)] backdrop-blur-md">
           <img src={iconSrc} alt="" className="h-7 w-7" />
           아주 빈강의실
         </h1>
@@ -320,7 +320,7 @@ export function HeaderTimeBar({
             <button
               type="button"
               onClick={onOpenMyTimetable}
-              className="h-10 rounded-[12px] bg-white/95 px-4 text-[14px] font-semibold whitespace-nowrap text-grey-700 shadow-[0_4px_18px_rgba(25,31,40,0.08)] ring-1 ring-black/6 backdrop-blur-md transition-colors hover:bg-white"
+              className="tactile-press h-10 rounded-[12px] bg-white/95 px-4 text-[14px] font-semibold whitespace-nowrap text-grey-700 shadow-[var(--shadow-floating)] backdrop-blur-md transition-colors hover:bg-white"
             >
               내 시간표
               {myTimetableCount > 0 && <span className="ml-1 text-brand">{myTimetableCount}</span>}
@@ -349,14 +349,14 @@ export function HeaderTimeBar({
           <button
             type="button"
             onClick={onOpenEventsDrawer}
-            className="h-10 rounded-[12px] bg-white/95 px-4 text-[14px] font-semibold whitespace-nowrap text-grey-700 shadow-[0_4px_18px_rgba(25,31,40,0.08)] ring-1 ring-black/6 backdrop-blur-md transition-colors hover:bg-white"
+            className="tactile-press h-10 rounded-[12px] bg-white/95 px-4 text-[14px] font-semibold whitespace-nowrap text-grey-700 shadow-[var(--shadow-floating)] backdrop-blur-md transition-colors hover:bg-white"
           >
             공지·제보 <span className="ml-0.5 text-grey-500">{irregularCount}</span>
           </button>
           <button
             type="button"
             onClick={onOpenRegisterModal}
-            className="h-10 rounded-[12px] bg-brand px-4 text-[14px] font-semibold whitespace-nowrap text-on-color shadow-[0_6px_18px_rgba(0,114,206,0.28)] transition-colors hover:bg-brand-hover"
+            className="tactile-press h-10 rounded-[12px] bg-brand px-4 text-[14px] font-semibold whitespace-nowrap text-on-color shadow-[0_6px_18px_rgba(26,115,232,0.28)] transition-colors hover:bg-brand-hover"
           >
             일정 등록
           </button>

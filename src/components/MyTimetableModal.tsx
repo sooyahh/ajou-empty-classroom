@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AlertCircle, ArrowLeft, Camera, Check, Loader2, Search, X } from 'lucide-react';
 import {
   DAY_LABELS,
@@ -49,13 +49,20 @@ const WEEKDAYS: DayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri'];
 const PIXELS_PER_HOUR = 60;
 const SNAP_MIN = 30;
 
-// 수업 블록: 브랜드 파랑 계열 5단계 (index.css 의 --color-course-* 토큰, 다크 모드 대응)
+// 수업 블록: CTA 파랑 계열 5단계 (index.css 의 --color-course-* 토큰, 다크 모드 대응)
 const COURSE_TONES = [
-  'bg-course-1-bg border-course-1-bar text-course-1-ink',
-  'bg-course-2-bg border-course-2-bar text-course-2-ink',
-  'bg-course-3-bg border-course-3-bar text-course-3-ink',
-  'bg-course-4-bg border-course-4-bar text-course-4-ink',
-  'bg-course-5-bg border-course-5-bar text-course-5-ink',
+  'bg-course-1-bg text-course-1-ink',
+  'bg-course-2-bg text-course-2-ink',
+  'bg-course-3-bg text-course-3-ink',
+  'bg-course-4-bg text-course-4-ink',
+  'bg-course-5-bg text-course-5-ink',
+] as const;
+const COURSE_ACCENTS = [
+  'var(--color-course-1-bar)',
+  'var(--color-course-2-bar)',
+  'var(--color-course-3-bar)',
+  'var(--color-course-4-bar)',
+  'var(--color-course-5-bar)',
 ] as const;
 const COURSE_DOTS = [
   'bg-course-1-bar',
@@ -64,7 +71,8 @@ const COURSE_DOTS = [
   'bg-course-4-bar',
   'bg-course-5-bar',
 ] as const;
-const CUSTOM_TONE = 'bg-grey-100 border-grey-400 text-grey-700';
+const CUSTOM_TONE = 'bg-grey-100 text-grey-700';
+const CUSTOM_ACCENT = 'var(--color-grey-400)';
 
 let cachedCoursesCatalog: CoursesDataset | null = null;
 
@@ -663,19 +671,23 @@ export function MyTimetableModal({
 
                           {/* Course & Custom Blocks */}
                           {dayBlocks.map((block) => {
+                            const colorIdx = courseColorIndex.get(block.sourceId) ?? 0;
                             const tone =
-                              block.kind === 'COURSE'
-                                ? COURSE_TONES[courseColorIndex.get(block.sourceId) ?? 0]
-                                : CUSTOM_TONE;
+                              block.kind === 'COURSE' ? COURSE_TONES[colorIdx] : CUSTOM_TONE;
+                            const accent =
+                              block.kind === 'COURSE' ? COURSE_ACCENTS[colorIdx] : CUSTOM_ACCENT;
                             const heightPx = minToHeightPx(block.startMin, block.endMin);
                             return (
                               <div
                                 key={block.key}
-                                style={{
-                                  top: `${minToTopPx(block.startMin) + 1}px`,
-                                  height: `${Math.max(18, heightPx - 2)}px`,
-                                }}
-                                className={`group absolute inset-x-0.5 z-10 overflow-hidden rounded-[8px] border-l-[3px] px-1.5 py-1 text-left sm:px-2 sm:py-1.5 ${tone}`}
+                                style={
+                                  {
+                                    top: `${minToTopPx(block.startMin) + 1}px`,
+                                    height: `${Math.max(18, heightPx - 2)}px`,
+                                    '--course-accent': accent,
+                                  } as CSSProperties
+                                }
+                                className={`timetable-course-card group absolute inset-x-0.5 z-10 px-1.5 py-1 text-left sm:px-2 sm:py-1.5 ${tone}`}
                               >
                                 <button
                                   type="button"
@@ -786,7 +798,10 @@ export function MyTimetableModal({
                 ) : (
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-grey-500">
                     <span className="inline-flex items-center gap-1.5">
-                      <i className="h-3 w-3 rounded-[3px] border-l-[3px] border-course-1-bar bg-course-1-bg" />
+                      <i
+                        className="timetable-course-card inline-block h-3 w-3 bg-course-1-bg"
+                        style={{ '--course-accent': 'var(--color-course-1-bar)' } as CSSProperties}
+                      />
                       수업
                     </span>
                     <span className="inline-flex items-center gap-1.5">

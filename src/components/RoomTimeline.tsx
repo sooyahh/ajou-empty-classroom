@@ -16,7 +16,7 @@ export interface ListTimeline {
 
 const BLOCK_CLASS: Record<TimelineBarKind, string> = {
   LECTURE_PAST: 'bg-grey-300',
-  LECTURE: 'bg-grey-400',
+  LECTURE: 'bg-[var(--color-occupied)]',
   LECTURE_SOON: 'bg-ochre-dot',
   FREE: 'bg-sage',
 };

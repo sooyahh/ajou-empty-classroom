@@ -1,3 +1,4 @@
+@import './styles/design-tokens.css';
 @import 'tailwindcss';
 
 @theme {
@@ -16,14 +17,21 @@
   --color-grey-800: #333d4b;
   --color-grey-900: #191f28;
 
-  /* 아주블루 (Pantone 285 근사값, 공식 HEX 미확인으로 잠정 사용) */
-  --color-brand: #0072ce;
-  --color-brand-hover: #005eaa;
-  --color-brand-soft: #e8f3ff;
+  /* CTA 파랑 (주요 액션 전용) — design-tokens --color-cta 와 동기화 */
+  --color-brand: var(--color-cta);
+  --color-brand-hover: var(--color-cta-hover);
+  --color-brand-soft: var(--color-cta-soft-solid);
+  --color-brand-border: var(--color-cta-border-solid);
 
-  --color-sage: #0a8f55;
-  --color-sage-soft: #e9f7f0;
-  --color-sage-border: #bce5d0;
+  /* 필터/층 칩 선택 상태 (차콜) */
+  --color-filter: var(--color-filter-active);
+  --color-filter-text: var(--color-filter-active-text);
+
+  /* 빈 강의실 상태 — design-tokens --color-free 와 동기화 */
+  --color-sage: var(--color-free);
+  --color-sage-soft: var(--color-free-soft-solid);
+  --color-sage-border: var(--color-free-border-solid);
+
   --color-ochre: #c2570c;
   --color-ochre-dot: #f08a24;
   --color-ochre-soft: #fff4e8;
@@ -36,10 +44,12 @@
   --color-on-color: #ffffff; /* 브랜드·상태 색 버튼 위 글자 */
   --color-scrim: #000000; /* 모달 뒤 어둡게 */
   --color-map-bg: #ede6d8;
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
 
-  /* 내 시간표 수업 블록: 브랜드 파랑 계열 5단계 (bg 바탕 / bar 왼쪽 띠 / ink 글자) */
-  --color-course-1-bg: #e3effc;
-  --color-course-1-bar: #0072ce;
+  /* 내 시간표 수업 블록: CTA 파랑 계열 5단계 (bg 바탕 / bar 왼쪽 띠 / ink 글자) */
+  --color-course-1-bg: #e8f1fc;
+  --color-course-1-bar: #1a73e8;
   --color-course-1-ink: #0b3d6b;
   --color-course-2-bg: #e6eef7;
   --color-course-2-bar: #4a6a8c;
@@ -134,8 +144,8 @@
 
 @layer base {
   body {
-    background-color: var(--color-white);
-    color: var(--color-grey-900);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
     font-family: var(--font-sans);
     letter-spacing: -0.01em;
     font-variant-numeric: tabular-nums;

@@ -104,11 +104,11 @@ export function RoomRow({
     <button
       type="button"
       onClick={() => onSelect(room)}
-      className="block w-full px-5 py-3.5 text-left transition-colors hover:bg-grey-50 active:bg-grey-100"
+      className="tactile-press block w-full px-5 py-3.5 text-left transition-colors hover:bg-grey-50 active:bg-grey-100"
     >
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[16px] font-semibold text-grey-900">
+          <div className="tabular-nums truncate text-[16px] font-semibold text-grey-900">
             {roomLabel}
             {room.isSpecialRoom && (
               <span className="ml-1.5 text-[13px] font-normal text-grey-500">실습실</span>
@@ -133,7 +133,9 @@ export function RoomRow({
         </div>
 
         {rightText && (
-          <div className={`shrink-0 text-right text-[15px] font-semibold ${rightColor}`}>
+          <div
+            className={`tabular-nums shrink-0 text-right text-[15px] font-semibold ${rightColor}`}
+          >
             {rightText}
           </div>
         )}

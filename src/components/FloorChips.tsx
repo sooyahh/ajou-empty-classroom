@@ -14,13 +14,13 @@ interface FloorChipsProps {
 export function FloorChips({ floors, selected, onSelect, className = '' }: FloorChipsProps) {
   if (floors.length < 2) return null;
   const chip = (active: boolean) =>
-    `h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
-      active
-        ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
-        : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
+    `tactile-press h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
+      active ? 'bg-filter text-filter-text' : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
     }`;
   return (
-    <div className={`flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar ${className}`}>
+    <div
+      className={`scroll-fade-x flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar ${className}`}
+    >
       <button type="button" onClick={() => onSelect('all')} className={chip(selected === 'all')}>
         전체 층
       </button>

@@ -1253,7 +1253,7 @@ export default function App() {
   };
 
   return (
-    <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-white lg:h-screen lg:flex-row">
+    <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-canvas lg:h-screen lg:flex-row">
       {/* Left / Center Stage: 3D Isometric Campus Miniature Map */}
       <div className="relative flex min-h-0 flex-1 flex-col lg:h-full lg:min-w-0 lg:flex-1">
         <HeaderTimeBar
@@ -1278,7 +1278,7 @@ export default function App() {
           />
 
           {/* Desktop Map Legend (Bottom-Left) */}
-          <div className="pointer-events-none absolute bottom-4 left-5 z-30 hidden items-center gap-3.5 rounded-[12px] bg-white/95 px-3.5 py-2 text-[12.5px] text-grey-600 shadow-[0_4px_18px_rgba(25,31,40,0.08)] ring-1 ring-black/6 backdrop-blur-md lg:flex">
+          <div className="pointer-events-none absolute bottom-4 left-5 z-30 hidden items-center gap-3.5 rounded-[12px] bg-white/95 px-3.5 py-2 text-[12.5px] text-grey-600 shadow-[var(--shadow-floating)] backdrop-blur-md lg:flex">
             <span className="inline-flex items-center gap-1.5">
               <i className="h-2 w-2 rounded-full bg-sage" aria-hidden="true" />
               절반 이상 빔
@@ -1305,7 +1305,7 @@ export default function App() {
               }
             : undefined
         }
-        className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[20px] bg-white shadow-[0_-8px_28px_rgba(25,31,40,0.12)] lg:static lg:inset-auto lg:h-full lg:w-[400px] lg:flex-none lg:shrink-0 lg:transform-none lg:rounded-none lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px] ${
+        className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[20px] bg-surface shadow-[0_-8px_28px_rgba(25,31,40,0.12)] lg:static lg:inset-auto lg:h-full lg:w-[400px] lg:flex-none lg:shrink-0 lg:transform-none lg:rounded-none lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px] ${
           isDraggingSheetHandle
             ? 'transition-none'
             : 'transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
@@ -1341,7 +1341,7 @@ export default function App() {
           onPointerMove={handleSheetPointerMove}
           onPointerUp={handleSheetPointerEnd}
           onPointerCancel={handleSheetPointerEnd}
-          className="shrink-0 bg-white shadow-[0_1px_0_var(--color-grey-100)] lg:pt-4"
+          className="shrink-0 bg-surface shadow-[0_1px_0_var(--color-grey-100)] lg:pt-4"
         >
           <div className="hidden px-5 pb-3.5 lg:block">
             <TimeSelector variant="desktop" {...timeSelectorProps} />
@@ -1358,7 +1358,7 @@ export default function App() {
           </div>
 
           {/* Desktop Filter Chips */}
-          <div className="hidden gap-1.5 overflow-x-auto px-5 pb-4 no-scrollbar lg:flex">
+          <div className="scroll-fade-x hidden gap-1.5 overflow-x-auto px-5 pb-4 no-scrollbar lg:flex">
             {DESKTOP_DOCK_CHIPS.map(([val, label]) => {
               const active = minFree === val;
               return (
@@ -1366,9 +1366,9 @@ export default function App() {
                   key={val}
                   type="button"
                   onClick={() => setMinFree(active ? 'all' : val)}
-                  className={`h-8 shrink-0 rounded-[10px] px-3 text-[13.5px] font-semibold ${
+                  className={`tactile-press h-8 shrink-0 rounded-[var(--radius-inner)] px-3 text-[13.5px] font-semibold ${
                     active
-                      ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
+                      ? 'bg-filter text-filter-text'
                       : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
                   }`}
                 >
@@ -1379,9 +1379,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setExcludeSpecial((v) => !v)}
-              className={`h-8 shrink-0 rounded-[10px] px-3 text-[13.5px] font-semibold ${
+              className={`tactile-press h-8 shrink-0 rounded-[var(--radius-inner)] px-3 text-[13.5px] font-semibold ${
                 excludeSpecial
-                  ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
+                  ? 'bg-filter text-filter-text'
                   : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
               }`}
             >
@@ -1390,9 +1390,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setExcludeRestricted((v) => !v)}
-              className={`h-8 shrink-0 rounded-[10px] px-3 text-[13.5px] font-semibold ${
+              className={`tactile-press h-8 shrink-0 rounded-[var(--radius-inner)] px-3 text-[13.5px] font-semibold ${
                 excludeRestricted
-                  ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
+                  ? 'bg-filter text-filter-text'
                   : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
               }`}
             >

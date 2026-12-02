@@ -233,9 +233,9 @@ export function GapRecommendationPanel({
           <button
             type="button"
             onClick={() => onToggleExcludeSpecial(!excludeSpecial)}
-            className={`h-7 rounded-full px-2.5 text-[12px] font-medium ${
+            className={`tactile-press h-7 rounded-full px-2.5 text-[12px] font-medium ${
               excludeSpecial
-                ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
+                ? 'bg-filter text-filter-text'
                 : 'bg-white text-grey-700 ring-1 ring-grey-200 hover:bg-grey-100'
             }`}
           >
@@ -244,9 +244,9 @@ export function GapRecommendationPanel({
           <button
             type="button"
             onClick={() => onToggleExcludeRestricted(!excludeRestricted)}
-            className={`h-7 rounded-full px-2.5 text-[12px] font-medium ${
+            className={`tactile-press h-7 rounded-full px-2.5 text-[12px] font-medium ${
               excludeRestricted
-                ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
+                ? 'bg-filter text-filter-text'
                 : 'bg-white text-grey-700 ring-1 ring-grey-200 hover:bg-grey-100'
             }`}
           >
@@ -256,7 +256,7 @@ export function GapRecommendationPanel({
             <button
               type="button"
               onClick={onClearBuilding}
-              className="inline-flex h-7 items-center gap-1 rounded-full bg-brand-soft px-2.5 text-[12px] font-semibold text-brand"
+              className="tactile-press inline-flex h-7 items-center gap-1 rounded-full bg-filter px-2.5 text-[12px] font-semibold text-filter-text"
             >
               {selectedBuildingMeta.name}만 보기
               <X className="h-3 w-3" strokeWidth={2} />
