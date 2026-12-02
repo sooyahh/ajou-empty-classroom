@@ -30,7 +30,7 @@ function loadHintDismissed(): boolean {
 function FavoritesHint({ onDismiss }: { onDismiss: () => void }) {
   return (
     <section className="px-5 pt-4">
-      <div className="relative flex items-center gap-3 rounded-[16px] bg-brand-soft py-3 pr-10 pl-3">
+      <div className="relative flex items-center gap-3 rounded-[16px] border border-[#ECEEF2] bg-[#F8F9FA] py-3 pr-10 pl-3">
         <img
           src={`${import.meta.env.BASE_URL}illustrations/found-room.webp`}
           alt=""
@@ -56,7 +56,7 @@ function FavoritesHint({ onDismiss }: { onDismiss: () => void }) {
           type="button"
           onClick={onDismiss}
           aria-label="안내 닫기"
-          className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full text-grey-500 hover:bg-brand-border/50 hover:text-grey-900"
+          className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full text-grey-500 hover:bg-grey-200 hover:text-grey-900"
         >
           <X className="h-4 w-4" strokeWidth={2} />
         </button>

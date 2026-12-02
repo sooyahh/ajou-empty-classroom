@@ -15,7 +15,7 @@ export function FloorChips({ floors, selected, onSelect, className = '' }: Floor
   if (floors.length < 2) return null;
   const chip = (active: boolean) =>
     `tactile-press h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
-      active ? 'bg-filter text-filter-text' : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
+      active ? 'bg-filter text-filter-text' : 'bg-[#F3F4F6] text-[#374151] hover:bg-grey-200'
     }`;
   return (
     <div
