@@ -326,7 +326,7 @@ export function HeaderTimeBar({
                 className="tactile-press relative inline-flex h-9 min-w-9 items-center justify-center rounded-full px-1.5 text-grey-700 hover:bg-black/5"
               >
                 <Bell className="h-4 w-4" strokeWidth={1.75} />
-                <span className="absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-grey-800 px-1 text-[10px] font-bold text-on-color tabular-nums">
+                <span className="absolute -top-0.5 -right-0.5 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-grey-800 px-1 text-[10px] font-bold text-on-color tabular-nums ring-2 ring-white">
                   {irregularCount > 99 ? '99+' : irregularCount}
                 </span>
               </button>
@@ -343,13 +343,13 @@ export function HeaderTimeBar({
         <div className="pointer-events-auto mt-2 flex flex-col items-start gap-1.5 px-0.5">
           {mobileTimeSelector}
           {showTimetableHint && (
-            <div className="relative max-w-[min(280px,calc(100vw-2rem))] rounded-[12px] bg-[rgba(255,255,255,0.9)] py-2 pr-8 pl-3 text-[12px] leading-snug text-grey-700 shadow-[var(--shadow-floating)] backdrop-blur-[14px]">
-              시간표를 등록하면 공강 때 빈 강의실을 더 편하게 확인할 수 있어요.
+            <div className="relative inline-flex max-w-[calc(100vw-1.5rem)] items-center rounded-[12px] bg-[rgba(255,255,255,0.9)] py-2 pr-8 pl-3 text-[12px] leading-none whitespace-nowrap text-grey-700 shadow-[var(--shadow-floating)] backdrop-blur-[14px]">
+              시간표를 등록하면 공강 빈 강의실을 바로 볼 수 있어요
               <button
                 type="button"
                 onClick={dismissHint}
                 aria-label="시간표 안내 닫기"
-                className="absolute top-1 right-1 flex h-6 w-6 items-center justify-center rounded-full text-grey-500 hover:bg-grey-100 hover:text-grey-900"
+                className="absolute top-1/2 right-1 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-grey-500 hover:bg-grey-100 hover:text-grey-900"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
@@ -383,7 +383,7 @@ export function HeaderTimeBar({
                   aria-hidden="true"
                   className="absolute -top-1 left-6 h-2 w-2 rotate-45 border-t border-l border-black/8 bg-white/98"
                 />
-                시간표를 등록하면 공강 때 빈 강의실을 더 편하게 확인할 수 있어요.
+                시간표를 등록하면 공강 빈 강의실을 바로 볼 수 있어요
                 <button
                   type="button"
                   onClick={dismissHint}
