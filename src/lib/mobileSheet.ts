@@ -2,10 +2,10 @@ export type MobileSheetMode = 'collapsed' | 'default' | 'expanded';
 
 /**
  * collapsed 상태에서 화면 하단에 남는 시트 높이(px):
- * 핸들(32px) + 검색창(44px) + 하단 여백(16px) = 92px.
- * 필터 칩 영역은 그 아래로 숨겨져 지도 가시 영역을 최대로 확보합니다.
+ * 핸들(32px) + 검색창(~60px) + 필터 칩 상단 peek(~36px) ≈ 128px.
+ * 검색창 아래로 필터 칩이 살짝 보이도록 해 빈 공간 낭비를 줄입니다.
  */
-export const MOBILE_SHEET_COLLAPSED_PEEK_PX = 92;
+export const MOBILE_SHEET_COLLAPSED_PEEK_PX = 128;
 
 export function computeSheetSnapPoints(stageHeight: number): Record<MobileSheetMode, number> {
   const safeHeight = stageHeight > 0 ? stageHeight : 600;
