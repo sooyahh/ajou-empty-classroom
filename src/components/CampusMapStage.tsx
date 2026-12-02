@@ -1,6 +1,14 @@
-import { useRef, useState } from 'react';
-import { Minus, Plus, RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
 import { CAMPUS_LANDMARKS, CAMPUS_MAP_NODES } from '../data/campusMapNodes';
+import {
+  clampZoom,
+  nextWheelZoom,
+  normalizeWheelDelta,
+  panForPinch,
+  panKeepingFocus,
+  type MapPan,
+} from '../lib/mapGesture';
 import { TONE_TEXT, getEmptyTone, type EmptyTone } from './RatioRing';
 
 interface BuildingStats {
@@ -26,8 +34,46 @@ const TONE_DOT: Record<EmptyTone, string> = {
 const DEFAULT_ZOOM = 1.22;
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 2.1;
+/** 이 배율 이하에서는 빈 여백이 생기지 않게 이동을 잠근다. */
+const PAN_LOCK_ZOOM = 1.02;
 /** 군소 건물 숫자 배지가 드러나는 줌 임계값 */
 const MINOR_LABEL_ZOOM = 1.45;
+/** 마우스 휠 한 칸(약 100px)이 14% 안팎으로 변하도록. */
+const WHEEL_ZOOM_INTENSITY = 0.0015;
+/** 트랙패드 집기는 ctrl+휠로 들어오며 델타가 작아 조금 더 민감하게. */
+const PINCH_WHEEL_INTENSITY = 0.01;
+
+function clampPan(
+  nx: number,
+  ny: number,
+  zoom: number,
+  stage: HTMLElement | null,
+  content: HTMLElement | null,
+): MapPan {
+  if (zoom <= PAN_LOCK_ZOOM) return { x: 0, y: 0 };
+  const stageW = stage?.clientWidth ?? 0;
+  const stageH = stage?.clientHeight ?? 0;
+  const baseW = content?.offsetWidth ?? 0;
+  const baseH = content?.offsetHeight ?? 0;
+
+  const maxOffsetX =
+    stageW > 0 && baseW > 0 ? Math.max(0, (baseW * zoom - stageW) / 2) + 56 : (zoom - 1) * 320;
+  const maxOffsetY =
+    stageH > 0 && baseH > 0 ? Math.max(0, (baseH * zoom - stageH) / 2) + 56 : (zoom - 1) * 200;
+
+  return {
+    x: Math.max(-maxOffsetX, Math.min(maxOffsetX, nx)),
+    y: Math.max(-maxOffsetY, Math.min(maxOffsetY, ny)),
+  };
+}
+
+/** 이동·확대가 적용되기 전, 지도가 화면에서 놓이는 중심. */
+function layoutCenterOf(content: HTMLElement | null) {
+  const wrapper = content?.parentElement;
+  if (!wrapper) return null;
+  const rect = wrapper.getBoundingClientRect();
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}
 
 export function CampusMapStage({
   buildingStats,
@@ -37,12 +83,24 @@ export function CampusMapStage({
   hideMobileControls = false,
 }: CampusMapStageProps) {
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
-  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [pan, setPan] = useState<MapPan>({ x: 0, y: 0 });
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const zoomRef = useRef(DEFAULT_ZOOM);
+  const panRef = useRef<MapPan>({ x: 0, y: 0 });
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{
+    startDist: number;
+    startZoom: number;
+    startPan: MapPan;
+    startMidX: number;
+    startMidY: number;
+    centerX: number;
+    centerY: number;
+  } | null>(null);
 
   const dragRef = useRef<{
     active: boolean;
@@ -62,57 +120,51 @@ export function CampusMapStage({
     moved: false,
   });
 
-  const clampPan = (nx: number, ny: number, z: number) => {
-    if (z <= 1.02) return { x: 0, y: 0 };
-    const stageW = stageRef.current?.clientWidth ?? 0;
-    const stageH = stageRef.current?.clientHeight ?? 0;
-    const baseW = contentRef.current?.offsetWidth ?? 0;
-    const baseH = contentRef.current?.offsetHeight ?? 0;
-
-    const maxOffsetX =
-      stageW > 0 && baseW > 0 ? Math.max(0, (baseW * z - stageW) / 2) + 56 : (z - 1) * 320;
-    const maxOffsetY =
-      stageH > 0 && baseH > 0 ? Math.max(0, (baseH * z - stageH) / 2) + 56 : (z - 1) * 200;
-
-    return {
-      x: Math.max(-maxOffsetX, Math.min(maxOffsetX, nx)),
-      y: Math.max(-maxOffsetY, Math.min(maxOffsetY, ny)),
-    };
-  };
-
-  const handleZoomStep = (delta: number) => {
-    setZoom((prev) => {
-      const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number((prev + delta).toFixed(2))));
-      setPan((p) => clampPan(p.x, p.y, next));
-      return next;
-    });
+  const commitView = (nextZoom: number, nextPan: MapPan) => {
+    zoomRef.current = nextZoom;
+    panRef.current = nextPan;
+    setZoom(nextZoom);
+    setPan(nextPan);
   };
 
   const handleResetView = () => {
-    setZoom(DEFAULT_ZOOM);
-    setPan({ x: 0, y: 0 });
+    commitView(DEFAULT_ZOOM, { x: 0, y: 0 });
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // 두 손가락 확대는 터치 이벤트가 맡는다. 여기서 한 손가락 끌기를 다시 시작하면 집기가 끊긴다.
+    if (pinchRef.current || pointersRef.current.size >= 2) {
+      dragRef.current.active = false;
+      dragRef.current.moved = true;
+      return;
+    }
     dragRef.current = {
       active: true,
       captured: false,
       startX: e.clientX,
       startY: e.clientY,
-      originX: pan.x,
-      originY: pan.y,
+      originX: panRef.current.x,
+      originY: panRef.current.y,
       moved: false,
     };
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinchRef.current || pointersRef.current.size >= 2) {
+      dragRef.current.active = false;
+      dragRef.current.moved = true;
+      return;
+    }
     if (!dragRef.current.active) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
     if (Math.hypot(dx, dy) > 5) {
       dragRef.current.moved = true;
-      if (zoom > 1.02 && !dragRef.current.captured) {
+      if (zoomRef.current > PAN_LOCK_ZOOM && !dragRef.current.captured) {
         dragRef.current.captured = true;
         setIsDragging(true);
         try {
@@ -122,25 +174,182 @@ export function CampusMapStage({
         }
       }
     }
-    if (zoom > 1.02 && dragRef.current.moved) {
-      setPan(clampPan(dragRef.current.originX + dx, dragRef.current.originY + dy, zoom));
+    if (zoomRef.current > PAN_LOCK_ZOOM && dragRef.current.moved) {
+      const nextPan = clampPan(
+        dragRef.current.originX + dx,
+        dragRef.current.originY + dy,
+        zoomRef.current,
+        stageRef.current,
+        contentRef.current,
+      );
+      panRef.current = nextPan;
+      setPan(nextPan);
     }
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragRef.current.captured) {
-      try {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }
-      } catch {
-        // ignore
+    pointersRef.current.delete(e.pointerId);
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
       }
+    } catch {
+      // ignore
+    }
+    dragRef.current.captured = false;
+    if (pinchRef.current || pointersRef.current.size > 0) {
+      dragRef.current.active = false;
+      return;
     }
     dragRef.current.active = false;
-    dragRef.current.captured = false;
     setIsDragging(false);
   };
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    let idleTimer = 0;
+
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const dy = normalizeWheelDelta(event.deltaY, event.deltaMode, el.clientHeight || 800);
+      const prevZoom = zoomRef.current;
+      const prevPan = panRef.current;
+      const nextZoom = nextWheelZoom(
+        prevZoom,
+        dy,
+        event.ctrlKey ? PINCH_WHEEL_INTENSITY : WHEEL_ZOOM_INTENSITY,
+        MIN_ZOOM,
+        MAX_ZOOM,
+      );
+      const center = layoutCenterOf(contentRef.current);
+      const raw = center
+        ? panKeepingFocus(prevZoom, prevPan, nextZoom, event.clientX, event.clientY, center.x, center.y)
+        : prevPan;
+      const nextPan = clampPan(raw.x, raw.y, nextZoom, stageRef.current, contentRef.current);
+      if (
+        Math.abs(nextZoom - prevZoom) < 0.0001 &&
+        Math.abs(nextPan.x - prevPan.x) < 0.05 &&
+        Math.abs(nextPan.y - prevPan.y) < 0.05
+      ) {
+        return;
+      }
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
+      setZoom(nextZoom);
+      setPan(nextPan);
+      setIsDragging(true);
+      window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => {
+        if (pointersRef.current.size === 0 && !pinchRef.current) setIsDragging(false);
+      }, 140);
+    };
+
+    const rememberPinch = (touches: TouchList) => {
+      const first = touches[0];
+      const second = touches[1];
+      const center = layoutCenterOf(contentRef.current);
+      if (!first || !second || !center) return;
+      const dist = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+      pinchRef.current = {
+        startDist: Math.max(dist, 1),
+        startZoom: zoomRef.current,
+        startPan: { ...panRef.current },
+        startMidX: (first.clientX + second.clientX) / 2,
+        startMidY: (first.clientY + second.clientY) / 2,
+        centerX: center.x,
+        centerY: center.y,
+      };
+      dragRef.current.active = false;
+      dragRef.current.moved = true;
+      setIsDragging(true);
+    };
+
+    const applyPinch = (touches: TouchList) => {
+      const pinch = pinchRef.current;
+      const first = touches[0];
+      const second = touches[1];
+      if (!pinch || !first || !second) return;
+      const dist = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+      const nextZoom = clampZoom(pinch.startZoom * (dist / pinch.startDist), MIN_ZOOM, MAX_ZOOM);
+      const raw = panForPinch(
+        pinch.startZoom,
+        pinch.startPan,
+        nextZoom,
+        pinch.startMidX,
+        pinch.startMidY,
+        (first.clientX + second.clientX) / 2,
+        (first.clientY + second.clientY) / 2,
+        pinch.centerX,
+        pinch.centerY,
+      );
+      const nextPan = clampPan(raw.x, raw.y, nextZoom, stageRef.current, contentRef.current);
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
+      setZoom(nextZoom);
+      setPan(nextPan);
+    };
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length < 2) return;
+      event.preventDefault();
+      rememberPinch(event.touches);
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      if (event.touches.length < 2) return;
+      event.preventDefault();
+      if (!pinchRef.current) rememberPinch(event.touches);
+      applyPinch(event.touches);
+    };
+
+    const onTouchEnd = (event: TouchEvent) => {
+      if (event.touches.length >= 2) {
+        rememberPinch(event.touches);
+        return;
+      }
+      if (!pinchRef.current) return;
+      pinchRef.current = null;
+      const remaining = event.touches[0];
+      if (remaining) {
+        dragRef.current = {
+          active: true,
+          captured: false,
+          startX: remaining.clientX,
+          startY: remaining.clientY,
+          originX: panRef.current.x,
+          originY: panRef.current.y,
+          moved: true,
+        };
+        return;
+      }
+      dragRef.current.active = false;
+      setIsDragging(false);
+    };
+
+    const stopBrowserGesture = (event: Event) => {
+      event.preventDefault();
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd);
+    el.addEventListener('touchcancel', onTouchEnd);
+    el.addEventListener('gesturestart', stopBrowserGesture);
+    el.addEventListener('gesturechange', stopBrowserGesture);
+
+    return () => {
+      window.clearTimeout(idleTimer);
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+      el.removeEventListener('gesturestart', stopBrowserGesture);
+      el.removeEventListener('gesturechange', stopBrowserGesture);
+    };
+  }, []);
 
   const handleStageBackgroundClick = () => {
     if (dragRef.current.moved) return;
@@ -161,8 +370,8 @@ export function CampusMapStage({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       onClick={handleStageBackgroundClick}
-      className={`relative flex h-full w-full items-center justify-center overflow-hidden bg-map-bg select-none ${
-        zoom > 1.02 ? 'touch-none cursor-grab active:cursor-grabbing' : 'cursor-default'
+      className={`relative flex h-full w-full touch-none items-center justify-center overflow-hidden bg-map-bg select-none ${
+        zoom > PAN_LOCK_ZOOM ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
       }`}
     >
       {/* Synchronized Isometric Image + Pin Layer */}
@@ -324,20 +533,21 @@ export function CampusMapStage({
         </div>
       </div>
 
-      {/* Zoom & Reset Controls (Bottom-Right) */}
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          bottom: 'calc(var(--mobile-sheet-covered, 20px) + 12px)',
-          opacity: 'var(--mobile-controls-opacity, 1)',
-        }}
-        className={`absolute right-3 z-30 flex items-center gap-1 rounded-full bg-white/90 p-1 shadow-[0_3px_14px_rgba(25,31,40,0.1)] ring-1 ring-black/6 backdrop-blur-md lg:right-4 lg:!bottom-4 lg:!opacity-100 ${
-          isSheetDragging
-            ? 'transition-none'
-            : 'transition-[bottom,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
-        } ${hideMobileControls ? 'pointer-events-none lg:pointer-events-auto' : ''}`}
-      >
-        {showReset && (
+      {/* 확대는 휠·두 손가락으로만. 화면을 움직였거나 건물을 고른 뒤에만 처음 보기로 돌아가는 버튼. */}
+      {showReset && (
+        <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            bottom: 'calc(var(--mobile-sheet-covered, 20px) + 12px)',
+            opacity: 'var(--mobile-controls-opacity, 1)',
+          }}
+          className={`absolute right-3 z-30 flex items-center rounded-full bg-white/90 p-1 shadow-[0_3px_14px_rgba(25,31,40,0.1)] ring-1 ring-black/6 backdrop-blur-md lg:right-4 lg:!bottom-4 lg:!opacity-100 ${
+            isSheetDragging
+              ? 'transition-none'
+              : 'transition-[bottom,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+          } ${hideMobileControls ? 'pointer-events-none lg:pointer-events-auto' : ''}`}
+        >
           <button
             type="button"
             onClick={() => {
@@ -349,26 +559,8 @@ export function CampusMapStage({
             <RotateCcw className="h-3 w-3" strokeWidth={1.75} />
             전체
           </button>
-        )}
-        <button
-          type="button"
-          onClick={() => handleZoomStep(-0.35)}
-          disabled={zoom <= MIN_ZOOM}
-          aria-label="지도 축소"
-          className="flex h-7 w-7 items-center justify-center rounded-full text-grey-700 hover:bg-grey-100 disabled:opacity-35"
-        >
-          <Minus className="h-3.5 w-3.5" strokeWidth={2} />
-        </button>
-        <button
-          type="button"
-          onClick={() => handleZoomStep(0.35)}
-          disabled={zoom >= MAX_ZOOM}
-          aria-label="지도 확대"
-          className="flex h-7 w-7 items-center justify-center rounded-full text-grey-700 hover:bg-grey-100 disabled:opacity-35"
-        >
-          <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-        </button>
-      </div>
+        </div>
+      )}
     </div>
   );
 }
