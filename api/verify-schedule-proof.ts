@@ -1,6 +1,72 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { signProofToken } from '../src/lib/proofToken';
+
+/**
+ * 서명 토큰은 이 파일 안에 둡니다. 다른 파일을 불러오면 Vercel 배포 묶음에서
+ * 빠질 수 있고, 그러면 증빙 검수 함수가 켜지자마자 죽습니다.
+ *
+ * 불변식: canonical 문자열 구성은 supabase/schema.sql의
+ * `submit_community_schedule` 안 v_canon과 같아야 합니다.
+ */
+export const PROOF_TOKEN_TTL_MS = 15 * 60_000;
+const PROOF_TOKEN_SEP = '\u001f';
+
+export interface ProofTokenPayload {
+  userId: string;
+  roomId: string;
+  scope: 'ONCE' | 'WEEKLY';
+  /** ONCE면 날짜(YYYY-MM-DD), WEEKLY면 요일 키 */
+  when: string;
+  startMin: number;
+  endMin: number;
+  organization: string;
+  title: string;
+  proofSummary: string;
+}
+
+function buildProofCanonical(payload: ProofTokenPayload, expSec: number): string {
+  return [
+    payload.userId,
+    payload.roomId,
+    payload.scope,
+    payload.when,
+    String(payload.startMin),
+    String(payload.endMin),
+    payload.organization.trim(),
+    payload.title.trim(),
+    payload.proofSummary.slice(0, 160),
+    String(expSec),
+  ].join(PROOF_TOKEN_SEP);
+}
+
+function proofHmacHex(secret: string, canonical: string): string {
+  return createHmac('sha256', secret).update(canonical, 'utf8').digest('hex');
+}
+
+export function signProofToken(
+  secret: string,
+  payload: ProofTokenPayload,
+  nowMs: number = Date.now(),
+): string {
+  const expSec = Math.floor((nowMs + PROOF_TOKEN_TTL_MS) / 1000);
+  return `${expSec}.${proofHmacHex(secret, buildProofCanonical(payload, expSec))}`;
+}
+
+export function verifyProofToken(
+  secret: string,
+  token: unknown,
+  payload: ProofTokenPayload,
+  nowMs: number = Date.now(),
+): boolean {
+  if (!secret || typeof token !== 'string') return false;
+  const match = /^(\d{1,12})\.([0-9a-f]{64})$/.exec(token);
+  if (!match) return false;
+  const expSec = Number(match[1]);
+  if (expSec * 1000 <= nowMs) return false;
+  const expected = Buffer.from(proofHmacHex(secret, buildProofCanonical(payload, expSec)), 'hex');
+  const actual = Buffer.from(match[2], 'hex');
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
 
 const MAX_BODY_BYTES = 4.5 * 1024 * 1024;
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);

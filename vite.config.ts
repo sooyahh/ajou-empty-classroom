@@ -6,8 +6,7 @@ import { loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import parseTimetableImageHandler from './api/parse-timetable-image';
-import verifyScheduleProofHandler from './api/verify-schedule-proof';
-import { verifyProofToken } from './src/lib/proofToken';
+import verifyScheduleProofHandler, { verifyProofToken } from './api/verify-schedule-proof';
 
 interface LocalCommunitySchedule {
   id: string;
