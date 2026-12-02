@@ -232,7 +232,7 @@ export function CampusMapStage({
             const namedPin = (
               <>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[12px] font-semibold whitespace-nowrap tabular-nums shadow-[var(--shadow-pin)] ${
+                  className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11.5px] font-semibold whitespace-nowrap tabular-nums shadow-[var(--shadow-pin)] sm:gap-1.5 sm:px-2 sm:py-1 sm:text-[12px] ${
                     isSelected
                       ? 'bg-brand text-on-color shadow-[0_8px_22px_rgba(26,115,232,0.42)] ring-2 ring-on-color'
                       : 'bg-[rgba(255,255,255,0.94)] text-[#111827]'
@@ -248,11 +248,7 @@ export function CampusMapStage({
                   <span className="hidden sm:inline">{node.shortLabel}</span>
                   <span
                     className={`font-bold tabular-nums ${
-                      isSelected
-                        ? 'text-on-color'
-                        : stats.empty > 0
-                          ? 'text-[var(--color-free)]'
-                          : TONE_TEXT[tone]
+                      isSelected ? 'text-on-color' : TONE_TEXT[tone]
                     }`}
                   >
                     {stats.empty}
@@ -278,9 +274,7 @@ export function CampusMapStage({
             const numberBadge = (
               <span
                 title={`${node.shortLabel} (${stats.empty}/${stats.total})`}
-                className={`tabular-nums inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[rgba(255,255,255,0.94)] px-1.5 text-[10px] font-bold shadow-[var(--shadow-pin)] ${
-                  stats.empty > 0 ? 'text-[var(--color-free)]' : TONE_TEXT[tone]
-                }`}
+                className={`tabular-nums inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[rgba(255,255,255,0.94)] px-1.5 text-[10px] font-bold shadow-[var(--shadow-pin)] ${TONE_TEXT[tone]}`}
               >
                 {stats.empty}
               </span>

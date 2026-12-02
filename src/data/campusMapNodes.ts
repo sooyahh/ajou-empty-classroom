@@ -48,11 +48,13 @@ export const CAMPUS_MAP_NODES: CampusMapNode[] = [
   // Central academic core (#24 신학생회관, #25 성호관, #29 율곡관)
   { code: 'shinhak', shortLabel: '신학생회관', mobileLabel: '신학', x: 50.8, y: 39.8, tier: 'minor' },
   { code: 'seongho', shortLabel: '성호관', mobileLabel: '성호', x: 41.5, y: 44.8, tier: 'major' },
-  { code: 'yulgok', shortLabel: '율곡관', mobileLabel: '율곡', x: 55.8, y: 51.5, tier: 'major' },
+  // 율곡은 연암과 Y가 비슷해 좌측으로 소폭 밀어 핀 겹침을 줄인다.
+  { code: 'yulgok', shortLabel: '율곡관', mobileLabel: '율곡', x: 53.4, y: 51.2, tier: 'major' },
 
   // East academic ridge (#53 혜강관, #30 다산관, #31 약학관, #33 연암관)
   { code: 'hyegang', shortLabel: '혜강관', mobileLabel: '혜강', x: 77.8, y: 33.2, tier: 'major' },
-  { code: 'dasan', shortLabel: '다산관', mobileLabel: '다산', x: 67.8, y: 40.5, tier: 'major' },
+  // 다산은 혜강·연암 사이에서 좌상단으로 소폭 오프셋 (공식 좌표 오차 80px 이내)
+  { code: 'dasan', shortLabel: '다산관', mobileLabel: '다산', x: 66.6, y: 39.0, tier: 'major' },
   {
     code: 'pharmacy',
     shortLabel: '약학관',
