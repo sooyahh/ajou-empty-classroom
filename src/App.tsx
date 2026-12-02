@@ -1313,7 +1313,7 @@ export default function App() {
               }
             : undefined
         }
-        className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[20px] bg-surface shadow-[0_-8px_28px_rgba(25,31,40,0.12)] lg:static lg:inset-auto lg:h-full lg:w-[400px] lg:flex-none lg:shrink-0 lg:transform-none lg:rounded-none lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px] ${
+        className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[24px] border-t border-[rgba(17,24,39,0.05)] bg-white shadow-[0_-6px_24px_rgba(17,24,39,0.08)] lg:static lg:inset-auto lg:h-full lg:w-[400px] lg:flex-none lg:shrink-0 lg:transform-none lg:rounded-none lg:border-t-0 lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px] ${
           isDraggingSheetHandle
             ? 'transition-none'
             : 'transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
@@ -1349,7 +1349,7 @@ export default function App() {
           onPointerMove={handleSheetPointerMove}
           onPointerUp={handleSheetPointerEnd}
           onPointerCancel={handleSheetPointerEnd}
-          className="shrink-0 bg-surface shadow-[0_1px_0_var(--color-grey-100)] lg:pt-4"
+          className="shrink-0 bg-white shadow-[0_1px_0_var(--color-grey-100)] lg:pt-4"
         >
           <div className="hidden px-5 pb-3.5 lg:block">
             <TimeSelector variant="desktop" {...timeSelectorProps} />
@@ -1377,7 +1377,7 @@ export default function App() {
                   className={`tactile-press h-8 shrink-0 rounded-[var(--radius-inner)] px-3 text-[13.5px] font-semibold ${
                     active
                       ? 'bg-filter text-filter-text'
-                      : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
+                      : 'bg-[#F3F4F6] text-[#374151] hover:bg-grey-200'
                   }`}
                 >
                   {label}
@@ -1390,7 +1390,7 @@ export default function App() {
               className={`tactile-press h-8 shrink-0 rounded-[var(--radius-inner)] px-3 text-[13.5px] font-semibold ${
                 excludeSpecial
                   ? 'bg-filter text-filter-text'
-                  : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
+                  : 'bg-[#F3F4F6] text-[#374151] hover:bg-grey-200'
               }`}
             >
               실습실 제외
@@ -1401,7 +1401,7 @@ export default function App() {
               className={`tactile-press h-8 shrink-0 rounded-[var(--radius-inner)] px-3 text-[13.5px] font-semibold ${
                 excludeRestricted
                   ? 'bg-filter text-filter-text'
-                  : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
+                  : 'bg-[#F3F4F6] text-[#374151] hover:bg-grey-200'
               }`}
             >
               제한 공간 제외
@@ -1482,7 +1482,7 @@ export default function App() {
         {/* Scrollable Room List Body */}
         <div
           ref={listScrollRef}
-          className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain pb-16 lg:pb-0"
+          className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain bg-white pb-16 lg:pb-0"
         >
           {activeGap && gapRanked && gapTimeline ? (
             <GapRecommendationPanel
@@ -1514,7 +1514,7 @@ export default function App() {
 
               {campusInfoPolicies.length > 0 && !activeBuildingMeta && (
                 <div className="px-5 pt-3">
-                  <div className="flex items-center gap-3 rounded-[14px] bg-grey-50 py-2.5 pr-3.5 pl-2.5 text-[12.5px] leading-snug text-grey-700">
+                  <div className="flex items-center gap-3 rounded-[16px] border border-[#ECEEF2] bg-[#F8F9FA] py-2.5 pr-3.5 pl-2.5 text-[12.5px] leading-snug text-grey-700">
                     <img
                       src={`${import.meta.env.BASE_URL}illustrations/night-closed.webp`}
                       alt=""

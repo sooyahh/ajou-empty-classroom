@@ -28,7 +28,7 @@ const FREE_CHIPS: readonly (readonly [MinFreeFilter, string])[] = [
 
 const CHIP_BASE =
   'tactile-press h-[34px] shrink-0 rounded-full px-3.5 text-[14px] font-medium';
-const CHIP_OFF = 'bg-grey-100 text-grey-700 hover:bg-grey-200';
+const CHIP_OFF = 'bg-[#F3F4F6] text-[#374151] hover:bg-grey-200';
 const CHIP_ON = 'bg-filter text-filter-text';
 
 export function FilterPanel({
