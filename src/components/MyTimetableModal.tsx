@@ -422,7 +422,8 @@ export function MyTimetableModal({
     setSelection(null);
   };
 
-  const minToTopPx = (min: number) => ((min - gridStartMin) / 60) * PIXELS_PER_HOUR;
+  // pt-2(8px) 보정: 절대 좌표를 본문 상단 여백만큼 내려 첫 시간 라벨이 잘리지 않게 함
+  const minToTopPx = (min: number) => ((min - gridStartMin) / 60) * PIXELS_PER_HOUR + 8;
   const minToHeightPx = (start: number, end: number) =>
     Math.max(16, ((end - start) / 60) * PIXELS_PER_HOUR);
 
@@ -575,24 +576,26 @@ export function MyTimetableModal({
                   </div>
                 </div>
 
-                {/* Time Grid */}
+                {/* Time Grid — 좌표 +8px·높이 +8px로 첫 시간 라벨이 상단에 온전히 보이게 */}
                 <div
                   ref={gridRef}
                   className="timetable-week-grid relative shrink-0 overflow-hidden select-none"
                   style={
                     {
-                      height: `${gridHeightPx}px`,
+                      height: `${gridHeightPx + 8}px`,
                       '--timetable-day-count': visibleDays.length,
                     } as CSSProperties
                   }
                 >
-                  {/* Hour Labels */}
-                  <div className="relative min-w-0 overflow-hidden">
+                  {/* Hour Labels — 첫 '9'가 sticky/overflow에 잘리지 않도록 상단 보정 */}
+                  <div className="relative min-w-0">
                     {hourTicks.slice(0, -1).map((m) => (
                       <div
                         key={m}
                         className="absolute left-0 text-[11px] font-medium text-grey-400"
-                        style={{ top: `${minToTopPx(m) - 6}px` }}
+                        style={{
+                          top: `${Math.max(2, minToTopPx(m) - 6)}px`,
+                        }}
                       >
                         {Math.floor(m / 60)}
                       </div>
@@ -721,7 +724,7 @@ export function MyTimetableModal({
                                   '--course-accent': accent,
                                 } as CSSProperties
                               }
-                              className={`timetable-course-card group absolute inset-x-0.5 z-10 py-1 pr-[5px] pl-2 text-left ${tone}`}
+                              className={`timetable-course-card group absolute inset-x-0.5 z-10 py-1 pr-[3px] pl-2 text-left ${tone}`}
                             >
                               <span className="timetable-course-bar" aria-hidden="true" />
                               <button
@@ -736,7 +739,7 @@ export function MyTimetableModal({
                               >
                                 <X className="h-3 w-3" strokeWidth={2} />
                               </button>
-                              <div className={`timetable-course-title ${titleClamp} pr-2`}>
+                              <div className={`timetable-course-title ${titleClamp} pr-0.5`}>
                                 {block.title}
                               </div>
                               {heightPx >= 52 && (
