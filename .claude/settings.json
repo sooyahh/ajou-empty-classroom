@@ -42,7 +42,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -c \"from pathlib import Path; import runpy, sys; roots=[Path.cwd(), Path.home()/'Desktop'/'아주대'/'시간표사이트개발']; ajou=Path.home()/'Desktop'/'아주대'; roots += [p for p in ajou.iterdir() if p.is_dir()] if ajou.is_dir() else []; p=next((r/'tools'/'run_pre_tool_guard.py' for r in roots if (r/'tools'/'run_pre_tool_guard.py').is_file()), None); raise SystemExit(0) if not p else None; sys.argv=[str(p), '--format', 'claude']; runpy.run_path(str(p), run_name='__main__')\"",
+            "command": "python -c \"from pathlib import Path; import runpy, sys; roots=[Path.cwd(), Path.home()/'Desktop'/'아주대'/'시간표사이트개발']; ajou=Path.home()/'Desktop'/'아주대'; roots += [p for p in ajou.iterdir() if p.is_dir()] if ajou.is_dir() else []; p=next((r/'tools'/'run_pre_tool_guard.py' for r in roots if (r/'tools'/'run_pre_tool_guard.py').is_file()), None); sys.exit(0) if not p else None; sys.argv=[str(p), '--format', 'claude']; runpy.run_path(str(p), run_name='__main__')\"",
             "timeout": 5,
             "statusMessage": "안전 규칙 확인 중"
           }
