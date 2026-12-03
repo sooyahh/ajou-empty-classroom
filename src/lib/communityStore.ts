@@ -1,5 +1,5 @@
 import type { CommunitySchedule, LiveReport } from '../types/timetable';
-import { computeScheduleExpiresAt, getRequiredConfirmations } from './availability';
+import { computeScheduleExpiresAt, getRequiredConfirmations, REPORT_HIDE_THRESHOLD } from './availability';
 
 const CLIENT_TOKEN_KEY = 'ajou_client_token_v1';
 const LOCAL_STORAGE_COMMUNITY_KEY = 'ajou_community_fallback_v1';
@@ -555,7 +555,7 @@ export async function reportCommunitySchedule(
       return {
         ...s,
         reportCount: nextReports,
-        status: nextReports >= 2 ? 'HIDDEN' : s.status,
+        status: nextReports >= REPORT_HIDE_THRESHOLD ? 'HIDDEN' : s.status,
       };
     }),
   });

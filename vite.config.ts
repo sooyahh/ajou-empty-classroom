@@ -7,6 +7,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import parseTimetableImageHandler from './api/parse-timetable-image';
 import verifyScheduleProofHandler, { verifyProofToken } from './api/verify-schedule-proof';
+import { REPORT_HIDE_THRESHOLD } from './src/lib/availability';
 
 interface LocalCommunitySchedule {
   id: string;
@@ -333,7 +334,7 @@ function localCommunityApiPlugin(): Plugin {
                 ...s,
                 reportCount: nextReports,
                 reportedBy: reporterId ? [...prevReporters, reporterId] : prevReporters,
-                status: nextReports >= 2 ? 'HIDDEN' : s.status,
+                status: nextReports >= REPORT_HIDE_THRESHOLD ? 'HIDDEN' : s.status,
               };
             });
             writeDb(db);
