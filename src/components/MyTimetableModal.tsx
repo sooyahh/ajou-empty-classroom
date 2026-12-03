@@ -493,7 +493,7 @@ export function MyTimetableModal({
             <button
               type="button"
               onClick={openImport}
-              className="hidden h-9 items-center gap-1.5 rounded-[10px] bg-brand-soft px-3.5 text-[14px] font-bold text-brand transition-colors hover:bg-brand-border sm:inline-flex"
+              className="hidden h-9 items-center gap-1.5 rounded-[10px] bg-brand-soft px-3.5 text-[14px] font-bold text-brand transition-colors hover:bg-brand-border lg:inline-flex"
             >
               <Camera className="h-4 w-4" strokeWidth={2} />
               에타 캡처로 불러오기
@@ -883,14 +883,6 @@ export function MyTimetableModal({
                         아래에서 과목을 검색하거나, 에브리타임 시간표 캡처를 올리면 한 번에 담을 수
                         있어요.
                       </p>
-                      <button
-                        type="button"
-                        onClick={openImport}
-                        className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-brand-soft px-3.5 text-[13.5px] font-bold text-brand hover:bg-brand-border"
-                      >
-                        <Camera className="h-4 w-4" strokeWidth={2} />
-                        에타 캡처로 불러오기
-                      </button>
                     </div>
                   ) : (
                     <ul className="mt-1">
