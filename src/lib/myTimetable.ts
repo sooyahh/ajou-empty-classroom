@@ -573,13 +573,18 @@ export function rankRoomsForGap({
 
   const comparator = (a: RankedGapRoom, b: RankedGapRoom): number => {
     const safetyRank = (item: RankedGapRoom) => {
-      if (item.policySummary.hasRestricted || item.room.isSpecialRoom) return 2;
+      if (item.policySummary.hasRestricted) return 2;
       if (item.policySummary.hasCaution) return 1;
       return 0;
     };
     const sa = safetyRank(a);
     const sb = safetyRank(b);
     if (sa !== sb) return sa - sb;
+
+    // 실습실·특수공간은 평시 잠긴 경우가 많아 가장 후순위
+    if (a.room.isSpecialRoom !== b.room.isSpecialRoom) {
+      return a.room.isSpecialRoom ? 1 : -1;
+    }
 
     if (a.sameBuildingPriority !== b.sameBuildingPriority) {
       return a.sameBuildingPriority - b.sameBuildingPriority;

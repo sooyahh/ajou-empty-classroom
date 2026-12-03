@@ -1087,6 +1087,11 @@ export default function App() {
       const pb = policyRank(b.policySummary);
       if (pa !== pb) return pa - pb;
 
+      // 실습실·특수공간은 평시 잠긴 경우가 많아 가장 후순위
+      if (a.room.isSpecialRoom !== b.room.isSpecialRoom) {
+        return a.room.isSpecialRoom ? 1 : -1;
+      }
+
       if (ra === 0) {
         if (a.availability.isFreeRestOfDay !== b.availability.isFreeRestOfDay) {
           return a.availability.isFreeRestOfDay ? -1 : 1;

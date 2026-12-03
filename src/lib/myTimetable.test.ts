@@ -294,4 +294,32 @@ describe('evaluateRoomForGap & rankRoomsForGap', () => {
     expect(codes.slice(0, 2)).toContain('dasan');
     expect(codes.indexOf('yulgok')).toBeLessThan(codes.indexOf('hongjae'));
   });
+
+  it('ranks special/lab rooms after regular rooms of the same building', () => {
+    const gap = {
+      id: 'g2',
+      kind: 'BETWEEN_CLASSES' as const,
+      day: 'tue' as const,
+      startMin: 705,
+      endMin: 840,
+      durationMin: 135,
+      prevClass: { title: '이전', timeMin: 705, buildingCode: 'paldal', buildingName: '팔달관' },
+      nextClass: { title: '다음', timeMin: 840, buildingCode: 'paldal', buildingName: '팔달관' },
+    };
+
+    const regular = makeRoom('paldal-201', 'paldal', '팔달관', 2);
+    const lab = makeRoom('paldal-202', 'paldal', '팔달관', 2, {}, true);
+
+    const { full } = rankRoomsForGap({
+      rooms: [
+        { room: lab, policySummary: NO_POLICY },
+        { room: regular, policySummary: NO_POLICY },
+      ],
+      gap,
+      windowStartMin: 705,
+      reportsByRoomOnDate: {},
+    });
+
+    expect(full.map((r) => r.room.id)).toEqual(['paldal-201', 'paldal-202']);
+  });
 });
