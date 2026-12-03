@@ -29,12 +29,12 @@ export const CAMPUS_MAP_NODES: CampusMapNode[] = [
     shortLabel: '서관',
     mobileLabel: '서관',
     x: 13.6,
-    y: 36.2,
+    y: 37.0,
     tier: 'major',
     mobileCompact: true,
   },
-  { code: 'hwasil', shortLabel: '화공실험동', mobileLabel: '화실', x: 12.8, y: 41.0, tier: 'minor' },
-  { code: 'woncheon', shortLabel: '원천관', mobileLabel: '원천', x: 22.0, y: 44.5, tier: 'major' },
+  { code: 'hwasil', shortLabel: '화공실험동', mobileLabel: '화실', x: 11.9, y: 42.6, tier: 'minor' },
+  { code: 'woncheon', shortLabel: '원천관', mobileLabel: '원천', x: 22.0, y: 45.2, tier: 'major' },
   {
     code: 'energy',
     shortLabel: '에너지센터',
@@ -46,37 +46,36 @@ export const CAMPUS_MAP_NODES: CampusMapNode[] = [
   },
 
   // Central academic core (#24 신학생회관, #25 성호관, #29 율곡관)
-  { code: 'shinhak', shortLabel: '신학생회관', mobileLabel: '신학', x: 50.8, y: 39.8, tier: 'minor' },
-  { code: 'seongho', shortLabel: '성호관', mobileLabel: '성호', x: 41.5, y: 44.8, tier: 'major' },
+  { code: 'shinhak', shortLabel: '신학생회관', mobileLabel: '신학', x: 49.3, y: 40.2, tier: 'minor' },
+  { code: 'seongho', shortLabel: '성호관', mobileLabel: '성호', x: 40.6, y: 45.8, tier: 'major' },
   // 율곡은 연암과 Y가 비슷해 좌측으로 소폭 밀어 핀 겹침을 줄인다.
   { code: 'yulgok', shortLabel: '율곡관', mobileLabel: '율곡', x: 53.4, y: 51.2, tier: 'major' },
 
-  // East academic ridge (#53 혜강관, #30 다산관, #31 약학관, #33 연암관)
-  { code: 'hyegang', shortLabel: '혜강관', mobileLabel: '혜강', x: 77.8, y: 33.2, tier: 'major' },
-  // 다산은 혜강·연암 사이에서 좌상단으로 소폭 오프셋 (공식 좌표 오차 80px 이내)
-  { code: 'dasan', shortLabel: '다산관', mobileLabel: '다산', x: 66.6, y: 39.0, tier: 'major' },
+  // East academic ridge (#53 혜강관, #30 다산관, #31 약학관, #33 연암관, #50 홍재관)
+  { code: 'hyegang', shortLabel: '혜강관', mobileLabel: '혜강', x: 79.6, y: 33.8, tier: 'major' },
+  { code: 'dasan', shortLabel: '다산관', mobileLabel: '다산', x: 68.2, y: 41.5, tier: 'major' },
   {
     code: 'pharmacy',
     shortLabel: '약학관',
     mobileLabel: '약학',
-    x: 78.8,
-    y: 42.5,
+    x: 76.6,
+    y: 43.2,
     tier: 'major',
     mobileCompact: true,
   },
-  { code: 'yeonam', shortLabel: '연암관', mobileLabel: '연암', x: 69.8, y: 50.8, tier: 'major' },
+  { code: 'yeonam', shortLabel: '연암관', mobileLabel: '연암', x: 69.8, y: 49.8, tier: 'major' },
 
-  // South sports & medical belt (#40 송재관, #50 홍재관, #37 체육관)
-  { code: 'songjae', shortLabel: '송재관', mobileLabel: '송재', x: 68.7, y: 64.2, tier: 'major' },
-  { code: 'hongjae', shortLabel: '홍재관', mobileLabel: '홍재', x: 80.0, y: 69.2, tier: 'minor' },
+  // South sports & medical belt (#50 홍재관, #40 송재관, #37 체육관)
+  { code: 'hongjae', shortLabel: '홍재관', mobileLabel: '홍재', x: 72.1, y: 56.8, tier: 'minor' },
+  { code: 'songjae', shortLabel: '송재관', mobileLabel: '송재', x: 64.8, y: 64.8, tier: 'major' },
   { code: 'gym', shortLabel: '체육관', mobileLabel: '체육', x: 44.0, y: 75.2, tier: 'minor' },
 ];
 
 export const CAMPUS_LANDMARKS: CampusLandmark[] = [
   { id: 'dorms', label: '기숙사 단지', x: 55.2, y: 21.5 },
-  { id: 'library', label: '중앙도서관', x: 29.2, y: 56.8 },
+  { id: 'library', label: '중앙도서관', x: 29.2, y: 58.8 },
   { id: 'amphitheater', label: '노천극장', x: 44.8, y: 57.0 },
   { id: 'stadium', label: '대운동장', x: 30.6, y: 72.5 },
-  { id: 'hospital', label: '아주대병원', x: 71.0, y: 80.5 },
+  { id: 'hospital', label: '아주대병원', x: 68.0, y: 79.5 },
   { id: 'gate', label: '정문', x: 20.8, y: 79.8 },
 ];

@@ -44,17 +44,10 @@ const OFFICIAL_LANDMARKS: Record<string, { no: number; lat: number; lng: number 
 };
 
 /**
- * 2026-11-30 기준으로 알려진 불일치. 좌표 보정 후 해결되면 이 목록에서 지우세요.
+ * 알려진 불일치 예외 목록 — 2026-12-03 전 구역 3D 지도·좌표 보정 완료로 전건 해소됨.
  * 키 형식 — 순서: `order:<a>/<b>:<x|y>`, 오차: `offset:<code>`
  */
-const KNOWN_ISSUES = new Set<string>([
-  'order:songjae/hongjae:y',
-  'order:hongjae/hyegang:x',
-  'order:pharmacy/hyegang:x',
-  'order:dasan/songjae:x',
-  'offset:hongjae',
-  'offset:gate',
-]);
+const KNOWN_ISSUES = new Set<string>([]);
 
 const IMAGE_W = 1800;
 const IMAGE_H = 1005;
@@ -134,6 +127,31 @@ describe('캠퍼스 지도 노드 기본 계약', () => {
       expect(p.y, `${'code' in p ? p.code : p.id}.y`).toBeGreaterThanOrEqual(0);
       expect(p.y, `${'code' in p ? p.code : p.id}.y`).toBeLessThanOrEqual(100);
     }
+  });
+  it('알려진 좌표 불일치 예외(KNOWN_ISSUES)가 비어 있다', () => {
+    expect(KNOWN_ISSUES.size).toBe(0);
+  });
+
+  it('주요 랜드마크와 이웃 건물의 상대 위치가 실제 지리와 같다', () => {
+    const landmarkById = new Map(CAMPUS_LANDMARKS.map((l) => [l.id, l]));
+    const hospital = landmarkById.get('hospital')!;
+    const library = landmarkById.get('library')!;
+    const amphitheater = landmarkById.get('amphitheater')!;
+    const songjae = nodeByCode.get('songjae')!;
+    const hongjae = nodeByCode.get('hongjae')!;
+    const woncheon = nodeByCode.get('woncheon')!;
+    const seongho = nodeByCode.get('seongho')!;
+
+    // 아주대병원은 송재관·홍재관보다 남쪽에 위치
+    expect(hospital.y).toBeGreaterThan(songjae.y);
+    expect(hospital.y).toBeGreaterThan(hongjae.y);
+    // 중앙도서관은 원천관보다 남쪽, 노천극장보다 서쪽·남쪽에 위치
+    expect(library.y).toBeGreaterThan(woncheon.y);
+    expect(library.x).toBeLessThan(amphitheater.x);
+    expect(library.y).toBeGreaterThan(amphitheater.y);
+    // 노천극장은 성호관보다 남동쪽에 위치
+    expect(amphitheater.x).toBeGreaterThan(seongho.x);
+    expect(amphitheater.y).toBeGreaterThan(seongho.y);
   });
 });
 
