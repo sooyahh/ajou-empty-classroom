@@ -64,14 +64,16 @@ body {
   mask-image: linear-gradient(to right, #000 88%, transparent 100%);
 }
 
-/* 시간표 과목 카드: border-left 금지 · 직선 액센트 바만 사용
+/* 시간표 과목 카드: 과목 박스 C (화이트 글래스) 스타일
  * position은 유틸리티로만 지정 (absolute 카드를 relative가 덮어쓰면 세로 붕괴) */
 .timetable-course-card {
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-  border-radius: 8px;
-  border-left: none !important;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.07);
   box-sizing: border-box;
 }
 
@@ -89,17 +91,23 @@ body {
   word-break: keep-all;
   overflow-wrap: anywhere;
   font-size: 11px;
-  line-height: 1.25;
-  letter-spacing: -0.04em;
+  line-height: 1.22;
+  letter-spacing: -0.03em;
   font-weight: 700;
 }
 
-/* 5열 시간표: 헤더·본문 동일 컬럼 정의 */
+/* 5열 시간표: 헤더·본문 동일 컬럼 정의 (모바일은 22px로 좁혀 요일 칸 폭 확보) */
 .timetable-week-grid {
   display: grid;
-  grid-template-columns: 32px repeat(var(--timetable-day-count, 5), minmax(0, 1fr));
+  grid-template-columns: 22px repeat(var(--timetable-day-count, 5), minmax(0, 1fr));
   width: 100%;
   min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .timetable-week-grid {
+    grid-template-columns: 28px repeat(var(--timetable-day-count, 5), minmax(0, 1fr));
+  }
 }
 
 .timetable-week-grid > * {
@@ -107,13 +115,15 @@ body {
   max-width: 100%;
 }
 
-/* 스크롤해도 요일 헤더 고정 */
+/* 스크롤해도 요일 헤더 고정 (반투명 블러) */
 .timetable-day-header-sticky {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: #ffffff;
-  border-bottom: 1px solid #f3f4f6;
+  background: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(17, 24, 39, 0.07);
 }
 
 /* 빈 칸 선택 박스: 좁은 칸에서도 시간 텍스트가 잘리지 않게 */

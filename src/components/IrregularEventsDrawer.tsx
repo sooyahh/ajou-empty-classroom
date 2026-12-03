@@ -156,7 +156,7 @@ export function IrregularEventsDrawer({
 
   return (
     <div
-      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-scrim/35 backdrop-blur-[2px] sm:items-stretch sm:justify-end"
+      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-scrim/20 backdrop-blur-[2px] lg:items-stretch lg:justify-end lg:bg-transparent lg:p-3 lg:backdrop-blur-none"
       onClick={onClose}
     >
       <div
@@ -164,43 +164,56 @@ export function IrregularEventsDrawer({
         aria-modal="true"
         aria-label="공지 및 현장 제보 목록"
         onClick={(e) => e.stopPropagation()}
-        className="animate-sheet flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[20px] bg-white shadow-2xl sm:ml-auto sm:h-full sm:max-h-none sm:w-[460px] sm:rounded-none sm:border-l sm:border-grey-200"
+        className="glass-sheet animate-sheet flex max-h-[88vh] w-full flex-col overflow-hidden rounded-t-[26px] lg:ml-auto lg:h-full lg:max-h-none lg:w-[404px] lg:rounded-[24px] xl:w-[432px]"
       >
         {/* Mobile Handle */}
         <div
-          className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-grey-200 sm:hidden"
+          className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-grey-400/60 lg:hidden"
           aria-hidden="true"
         />
 
-        {/* Header */}
-        <div className="flex items-start justify-between px-5 pt-4 pb-3">
-          <div>
-            <h2 className="text-[19px] font-bold tracking-tight text-grey-900">
-              공지 · 동아리 · 현장 제보
+        {/* Header (+ 일정 등록 상시 배치) */}
+        <div className="flex items-start justify-between gap-2 border-b border-white/60 px-5 pt-4 pb-3">
+          <div className="min-w-0">
+            <h2 className="text-[18px] font-extrabold tracking-tight text-grey-900">
+              공지 · 동아리 · 제보
             </h2>
-            <p className="mt-0.5 text-[13px] text-grey-500">
-              항목을 누르면 해당 시각의 강의실 시간표로 바로 이동해요.
+            <p className="mt-0.5 text-[12.5px] text-grey-600">
+              항목을 누르면 해당 시각의 강의실로 이동해요.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-            className="rounded-full p-2 text-grey-400 transition-colors hover:bg-grey-100 hover:text-grey-800"
-          >
-            <X className="h-[18px] w-[18px]" strokeWidth={1.75} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenRegisterModal();
+              }}
+              className="tactile-press inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-brand px-3 text-[12px] font-bold text-on-color shadow-xs hover:bg-brand-hover"
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={2.2} />
+              일정 등록
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="닫기"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/65 text-grey-600 transition-colors hover:bg-white hover:text-grey-900"
+            >
+              <X className="h-[18px] w-[18px]" strokeWidth={1.75} />
+            </button>
+          </div>
         </div>
 
         {/* Segmented Tabs */}
-        <div className="px-5 pb-3">
-          <div className="flex gap-1 rounded-[10px] bg-grey-100 p-1">
+        <div className="px-4 pt-3 pb-2">
+          <div className="flex gap-1 rounded-[12px] glass-well p-1">
             <button
               type="button"
               onClick={() => setTab('notice')}
-              className={`flex-1 rounded-[8px] py-1.5 text-[13px] ${
+              className={`flex-1 rounded-[9px] py-1.5 text-[12.5px] font-bold transition-colors ${
                 tab === 'notice'
-                  ? 'bg-white font-semibold text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                  ? 'bg-white text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                   : 'text-grey-600 hover:text-grey-900'
               }`}
             >
@@ -209,9 +222,9 @@ export function IrregularEventsDrawer({
             <button
               type="button"
               onClick={() => setTab('club')}
-              className={`flex-1 rounded-[8px] py-1.5 text-[13px] ${
+              className={`flex-1 rounded-[9px] py-1.5 text-[12.5px] font-bold transition-colors ${
                 tab === 'club'
-                  ? 'bg-white font-semibold text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                  ? 'bg-white text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                   : 'text-grey-600 hover:text-grey-900'
               }`}
             >
@@ -220,9 +233,9 @@ export function IrregularEventsDrawer({
             <button
               type="button"
               onClick={() => setTab('reports')}
-              className={`flex-1 rounded-[8px] py-1.5 text-[13px] ${
+              className={`flex-1 rounded-[9px] py-1.5 text-[12.5px] font-bold transition-colors ${
                 tab === 'reports'
-                  ? 'bg-white font-semibold text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                  ? 'bg-white text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
                   : 'text-grey-600 hover:text-grey-900'
               }`}
             >
@@ -232,11 +245,11 @@ export function IrregularEventsDrawer({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-5 pb-6">
+        <div className="flex-1 overflow-y-auto px-4 pt-1 pb-6 no-scrollbar">
           {tab === 'notice' && (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {examPeriods.length > 0 && (
-                <div className="rounded-[14px] bg-ochre-soft px-4 py-3.5 text-[13px]">
+                <div className="rounded-[18px] border border-ochre-border/70 bg-ochre-soft/90 px-4 py-3 text-[12.5px]">
                   <div className="flex items-center gap-1.5 font-bold text-ochre">
                     <Calendar className="h-3.5 w-3.5" strokeWidth={1.75} />
                     <span>아주대 정기시험 기간</span>
@@ -244,7 +257,7 @@ export function IrregularEventsDrawer({
                   <p className="mt-1 text-[12px] leading-relaxed text-grey-700">
                     시험기간 날짜를 누르면 해당 기간으로 이동해 고사장 안내 배너를 확인할 수 있어요.
                   </p>
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-1.5">
                     {examPeriods.map((ep) => (
                       <button
                         key={ep.id}
@@ -253,7 +266,7 @@ export function IrregularEventsDrawer({
                           onJumpToDate(ep.startDate);
                           onClose();
                         }}
-                        className="rounded-full bg-white px-3 py-1 text-[12px] font-medium text-ochre shadow-[0_1px_2px_rgba(0,0,0,0.05)] hover:bg-grey-50"
+                        className="rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-ochre shadow-xs hover:bg-grey-50"
                       >
                         {ep.title} {ep.startDate.slice(5)}–{ep.endDate.slice(5)}
                       </button>
@@ -263,81 +276,60 @@ export function IrregularEventsDrawer({
               )}
 
               {noticeEvents.length === 0 ? (
-                <p className="py-16 text-center text-[14px] text-grey-400">
+                <div className="rounded-[18px] glass-card py-14 text-center text-[14px] text-grey-500">
                   수집된 공지 행사가 없어요.
-                </p>
-              ) : (
-                <div className="divide-y divide-grey-100">
-                  {noticeEvents.map((ev) => {
-                    const dayLabel = DAY_LABELS[getDayKeyFromYmd(ev.date)];
-                    return (
-                      <div key={ev.id} className="py-3.5 first:pt-1">
-                        <div className="flex items-center justify-between gap-2 text-[12px]">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-brand">
-                              {ev.date.slice(5)}({dayLabel}) {formatMinutes(ev.startMin)}–
-                              {formatMinutes(ev.endMin)}
-                            </span>
-                            <span className="font-semibold text-grey-900">
-                              {ev.room.displayName}
-                            </span>
-                            <span className="text-grey-400">· {ev.category}</span>
-                          </div>
-                          <a
-                            href={ev.sourceUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex shrink-0 items-center gap-0.5 font-medium text-grey-400 hover:text-brand"
-                          >
-                            원문 <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
-                          </a>
-                        </div>
-
-                        <div className="mt-1 text-[15px] font-semibold text-grey-900">
-                          {ev.title}
-                        </div>
-                        {ev.noticeTitle && ev.noticeTitle !== ev.title && (
-                          <div className="mt-0.5 text-[12px] text-grey-500">
-                            출처: {ev.noticeTitle}
-                          </div>
-                        )}
-                        <div className="mt-2 flex items-center justify-between">
-                          <span className="text-[12px] text-grey-400">
-                            {ev.department || '아주대학교 공지'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => onJumpToEvent(ev.date, ev.startMin, ev.room.id)}
-                            className="inline-flex items-center gap-0.5 rounded-full bg-grey-100 px-3 py-1 text-[12px] font-medium text-grey-700 hover:bg-brand-soft hover:text-brand"
-                          >
-                            강의실 보기
-                            <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
                 </div>
+              ) : (
+                noticeEvents.map((ev) => {
+                  const dayLabel = DAY_LABELS[getDayKeyFromYmd(ev.date)];
+                  return (
+                    <div key={ev.id} className="rounded-[18px] glass-card p-3.5">
+                      <div className="flex items-center justify-between gap-2 text-[12px]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full bg-brand-soft px-2.5 py-0.5 font-bold text-brand tabular-nums">
+                            {ev.date.slice(5)}({dayLabel}) {formatMinutes(ev.startMin)}–
+                            {formatMinutes(ev.endMin)}
+                          </span>
+                          <span className="font-bold text-grey-900">{ev.room.displayName}</span>
+                        </div>
+                        <a
+                          href={ev.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex shrink-0 items-center gap-0.5 font-medium text-grey-500 hover:text-brand"
+                        >
+                          원문 <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                        </a>
+                      </div>
+
+                      <div className="mt-2 text-[14.5px] font-bold text-grey-900">{ev.title}</div>
+                      {ev.noticeTitle && ev.noticeTitle !== ev.title && (
+                        <div className="mt-0.5 text-[12px] text-grey-500">
+                          출처: {ev.noticeTitle}
+                        </div>
+                      )}
+                      <div className="mt-2.5 flex items-center justify-between">
+                        <span className="text-[12px] text-grey-500">
+                          {ev.department || '아주대학교 공지'} · {ev.category}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onJumpToEvent(ev.date, ev.startMin, ev.room.id)}
+                          className="tactile-press inline-flex items-center gap-0.5 rounded-full bg-white/85 px-3 py-1.5 text-[12px] font-bold text-brand ring-1 ring-white hover:bg-brand-soft"
+                        >
+                          강의실 보기
+                          <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
           )}
 
           {tab === 'club' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2 rounded-[14px] bg-grey-50 px-4 py-3 text-[13px] text-grey-700">
-                <span>동아리 정기모임이나 보강 일정을 공유할 수 있어요.</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onOpenRegisterModal();
-                  }}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-[12px] font-semibold text-on-color hover:bg-brand-hover"
-                >
-                  <Plus className="h-3.5 w-3.5" strokeWidth={1.75} /> 등록
-                </button>
-              </div>
-
+            <div className="space-y-2.5">
               {(showAuthPrompt || !ajouSession) && showAuthPrompt && (
                 <AjouAuthInlineBox
                   session={ajouSession}
@@ -351,194 +343,190 @@ export function IrregularEventsDrawer({
               )}
 
               {actionError && (
-                <p className="rounded-[10px] bg-vermilion-soft px-3.5 py-2 text-[12.5px] font-medium text-vermilion">
+                <p className="rounded-[12px] bg-vermilion-soft px-3.5 py-2 text-[12.5px] font-medium text-vermilion">
                   {actionError}
                 </p>
               )}
 
               {communitySchedules.length === 0 ? (
-                <p className="py-16 text-center text-[14px] text-grey-400">
+                <div className="rounded-[18px] glass-card py-14 text-center text-[14px] text-grey-500">
                   등록된 동아리·보강 일정이 없어요.
-                </p>
+                </div>
               ) : (
-                <div className="divide-y divide-grey-100">
-                  {communitySchedules.map((sch) => {
-                    const isMine = sch.creatorToken === clientToken;
-                    const isVerified = isVerifiedCommunitySchedule(sch);
-                    const confirmCount = sch.confirmations ?? 1;
-                    const requiredCount = getRequiredConfirmations(sch.scope);
-                    const alreadyConfirmedByMe = confirmedIds.includes(sch.id);
-                    const alreadyReportedByMe = reportedIds.includes(sch.id);
-                    const isAiProof = sch.verificationMethod === 'AI_PROOF';
-                    const expiryLabel =
-                      sch.scope === 'WEEKLY' ? formatExpiryMmDd(sch.expiresAt) : null;
-                    const catLabel =
-                      sch.category === 'CLUB'
-                        ? '동아리'
-                        : sch.category === 'MAKEUP'
-                          ? '보강·시험'
-                          : '세미나';
-                    const whenLabel =
-                      sch.scope === 'WEEKLY' && sch.day
-                        ? `매주 ${DAY_LABELS[sch.day]}요일`
-                        : (sch.date ?? '');
+                communitySchedules.map((sch) => {
+                  const isMine = sch.creatorToken === clientToken;
+                  const isVerified = isVerifiedCommunitySchedule(sch);
+                  const confirmCount = sch.confirmations ?? 1;
+                  const requiredCount = getRequiredConfirmations(sch.scope);
+                  const alreadyConfirmedByMe = confirmedIds.includes(sch.id);
+                  const alreadyReportedByMe = reportedIds.includes(sch.id);
+                  const isAiProof = sch.verificationMethod === 'AI_PROOF';
+                  const expiryLabel =
+                    sch.scope === 'WEEKLY' ? formatExpiryMmDd(sch.expiresAt) : null;
+                  const catLabel =
+                    sch.category === 'CLUB'
+                      ? '동아리'
+                      : sch.category === 'MAKEUP'
+                        ? '보강·시험'
+                        : '세미나';
+                  const whenLabel =
+                    sch.scope === 'WEEKLY' && sch.day
+                      ? `매주 ${DAY_LABELS[sch.day]}요일`
+                      : (sch.date ?? '');
 
-                    return (
-                      <div key={sch.id} className="py-3.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-                            <span className="font-semibold text-brand">{catLabel}</span>
-                            <span className="font-semibold text-grey-900">
-                              {sch.roomSnapshot.displayName}
+                  return (
+                    <div key={sch.id} className="rounded-[18px] glass-card p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                          <span className="rounded-full bg-brand-soft px-2.5 py-0.5 font-bold text-brand">
+                            {catLabel} · {sch.roomSnapshot.displayName}
+                          </span>
+                          {!isVerified && (
+                            <span className="rounded-full bg-ochre-soft px-2 py-0.5 text-[11px] font-bold text-ochre">
+                              확인 대기 ({confirmCount}/{requiredCount})
                             </span>
-                            <span className="text-grey-500">
-                              · {whenLabel} {formatMinutes(sch.startMin)}–
-                              {formatMinutes(sch.endMin)}
+                          )}
+                          {expiryLabel && (
+                            <span className="rounded-full bg-white/75 px-2 py-0.5 text-[11px] font-medium text-grey-600">
+                              {expiryLabel}
                             </span>
-                            {!isVerified && (
-                              <span className="rounded-full bg-ochre-soft px-2 py-0.5 text-[11px] font-semibold text-ochre">
-                                확인 대기 ({confirmCount}/{requiredCount})
-                              </span>
-                            )}
-                            {expiryLabel && (
-                              <span className="rounded-full bg-grey-100 px-2 py-0.5 text-[11px] font-medium text-grey-600">
-                                {expiryLabel}
-                              </span>
-                            )}
-                          </div>
-
-                          {isMine && (
-                            <button
-                              type="button"
-                              onClick={() => onDeleteSchedule(sch.id)}
-                              aria-label="일정 삭제"
-                              className="rounded-full p-1 text-grey-400 hover:bg-vermilion-soft hover:text-vermilion"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            </button>
                           )}
                         </div>
 
-                        <div className="mt-1 text-[15px] font-semibold text-grey-900">
-                          {sch.organization} · {sch.title}
-                        </div>
-                        {sch.proofSummary && (
-                          <div className="mt-0.5 text-[12px] text-grey-500">{sch.proofSummary}</div>
-                        )}
-
-                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {!isVerified ? (
-                              isMine ? (
-                                <span className="text-[11.5px] text-grey-500">
-                                  다른 아주대 인증 학생 {requiredCount - 1}명이 확인하면 시간표에
-                                  반영돼요.
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={alreadyConfirmedByMe}
-                                  onClick={() => void handleConfirmClick(sch.id)}
-                                  className="inline-flex items-center gap-1 rounded-full bg-ochre-soft px-3 py-1 text-[12px] font-semibold text-ochre hover:bg-ochre/15 disabled:opacity-60"
-                                >
-                                  <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                  {alreadyConfirmedByMe ? '확인 완료' : '이 일정 맞아요 (확인)'}
-                                </button>
-                              )
-                            ) : isAiProof ? (
-                              <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-sage">
-                                <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                AI 증빙 확인됨
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[11.5px] text-sage">
-                                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                시간표 반영됨 ({confirmCount}명 확인)
-                              </span>
-                            )}
-
-                            {!isMine && (
-                              <button
-                                type="button"
-                                disabled={alreadyReportedByMe}
-                                onClick={() => {
-                                  if (!ajouSession) {
-                                    setShowAuthPrompt(true);
-                                    return;
-                                  }
-                                  setReportingId(reportingId === sch.id ? null : sch.id);
-                                }}
-                                className="inline-flex items-center gap-1 rounded-full bg-grey-100 px-2.5 py-1 text-[11.5px] font-medium text-grey-600 hover:bg-vermilion-soft hover:text-vermilion disabled:opacity-50"
-                              >
-                                <Flag className="h-3 w-3" strokeWidth={1.75} />
-                                {alreadyReportedByMe ? '신고 완료' : '비어있어요 · 허위 신고'}
-                              </button>
-                            )}
-                          </div>
-
-                          {sch.scope === 'ONCE' && sch.date && (
-                            <button
-                              type="button"
-                              onClick={() => onJumpToEvent(sch.date!, sch.startMin, sch.roomId)}
-                              className="ml-auto inline-flex items-center gap-1 rounded-full bg-grey-100 px-3 py-1 text-[12px] font-medium text-grey-700 hover:bg-grey-200"
-                            >
-                              해당 날짜로 이동
-                              <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            </button>
-                          )}
-                        </div>
-
-                        {reportingId === sch.id && (
-                          <div className="mt-2.5 space-y-2 rounded-[12px] bg-grey-50 p-3">
-                            <div className="text-[12px] font-semibold text-grey-700">
-                              신고 사유 선택 (2명 이상 신고 시 자동 숨김)
-                            </div>
-                            <div className="flex flex-wrap gap-1.5">
-                              {REPORT_REASON_CHIPS.map((chip) => (
-                                <button
-                                  key={chip}
-                                  type="button"
-                                  onClick={() => setReportReason(chip)}
-                                  className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${
-                                    reportReason === chip
-                                      ? 'bg-vermilion text-white'
-                                      : 'bg-white text-grey-700 hover:bg-grey-100'
-                                  }`}
-                                >
-                                  {chip}
-                                </button>
-                              ))}
-                            </div>
-                            <div className="flex justify-end gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => setReportingId(null)}
-                                className="rounded-full bg-white px-3 py-1 text-[11.5px] font-medium text-grey-600 hover:bg-grey-100"
-                              >
-                                취소
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleReportSubmit(sch.id)}
-                                className="rounded-full bg-vermilion px-3 py-1 text-[11.5px] font-semibold text-white hover:opacity-90"
-                              >
-                                신고 접수
-                              </button>
-                            </div>
-                          </div>
+                        {isMine && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteSchedule(sch.id)}
+                            aria-label="일정 삭제"
+                            className="rounded-full p-1 text-grey-400 hover:bg-vermilion-soft hover:text-vermilion"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          </button>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
+
+                      <div className="mt-2 text-[14.5px] font-bold text-grey-900">
+                        {sch.organization} · {sch.title}
+                      </div>
+                      <p className="mt-0.5 text-[12px] text-grey-600 tabular-nums">
+                        {whenLabel} {formatMinutes(sch.startMin)}–{formatMinutes(sch.endMin)}
+                      </p>
+                      {sch.proofSummary && (
+                        <div className="mt-0.5 text-[12px] text-grey-500">{sch.proofSummary}</div>
+                      )}
+
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {!isVerified ? (
+                            isMine ? (
+                              <span className="text-[11.5px] text-grey-500">
+                                다른 아주대 인증 학생 {requiredCount - 1}명이 확인하면 시간표에
+                                반영돼요.
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={alreadyConfirmedByMe}
+                                onClick={() => void handleConfirmClick(sch.id)}
+                                className="inline-flex items-center gap-1 rounded-full bg-ochre-soft px-3 py-1.5 text-[12px] font-bold text-ochre hover:bg-ochre/15 disabled:opacity-60"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                {alreadyConfirmedByMe ? '확인 완료' : '이 일정 맞아요'}
+                              </button>
+                            )
+                          ) : isAiProof ? (
+                            <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-sage">
+                              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              AI 증빙 확인됨
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-sage">
+                              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              시간표 반영됨 ({confirmCount}명 확인)
+                            </span>
+                          )}
+
+                          {!isMine && (
+                            <button
+                              type="button"
+                              disabled={alreadyReportedByMe}
+                              onClick={() => {
+                                if (!ajouSession) {
+                                  setShowAuthPrompt(true);
+                                  return;
+                                }
+                                setReportingId(reportingId === sch.id ? null : sch.id);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full bg-white/75 px-2.5 py-1.5 text-[11.5px] font-medium text-grey-600 hover:bg-vermilion-soft hover:text-vermilion disabled:opacity-50"
+                            >
+                              <Flag className="h-3 w-3" strokeWidth={1.75} />
+                              {alreadyReportedByMe ? '신고 완료' : '허위 신고'}
+                            </button>
+                          )}
+                        </div>
+
+                        {sch.scope === 'ONCE' && sch.date && (
+                          <button
+                            type="button"
+                            onClick={() => onJumpToEvent(sch.date!, sch.startMin, sch.roomId)}
+                            className="ml-auto inline-flex items-center gap-1 rounded-full bg-white/85 px-3 py-1.5 text-[12px] font-bold text-brand ring-1 ring-white hover:bg-brand-soft"
+                          >
+                            강의실 보기
+                            <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          </button>
+                        )}
+                      </div>
+
+                      {reportingId === sch.id && (
+                        <div className="mt-2.5 space-y-2 rounded-[12px] bg-white/80 p-3">
+                          <div className="text-[12px] font-semibold text-grey-700">
+                            신고 사유 선택 (2명 이상 신고 시 자동 숨김)
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {REPORT_REASON_CHIPS.map((chip) => (
+                              <button
+                                key={chip}
+                                type="button"
+                                onClick={() => setReportReason(chip)}
+                                className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${
+                                  reportReason === chip
+                                    ? 'bg-vermilion text-white'
+                                    : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
+                                }`}
+                              >
+                                {chip}
+                              </button>
+                            ))}
+                          </div>
+                          <div className="flex justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setReportingId(null)}
+                              className="rounded-full bg-grey-100 px-3 py-1 text-[11.5px] font-medium text-grey-600 hover:bg-grey-200"
+                            >
+                              취소
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void handleReportSubmit(sch.id)}
+                              className="rounded-full bg-vermilion px-3 py-1 text-[11.5px] font-semibold text-white hover:opacity-90"
+                            >
+                              신고 접수
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
               )}
             </div>
           )}
 
           {tab === 'reports' && (
-            <div>
+            <div className="space-y-2.5">
               {liveReports.length === 0 ? (
-                <div className="py-16 text-center text-[14px] text-grey-400">
+                <div className="rounded-[18px] glass-card py-14 text-center text-[14px] text-grey-500">
                   <p>현재 활성화된 현장 제보가 없어요.</p>
                   <p className="mt-1 text-[13px]">
                     강의실 상세 화면에서 &quot;사용 중 제보&quot;나 &quot;문 잠김&quot;을 등록할 수
@@ -546,60 +534,60 @@ export function IrregularEventsDrawer({
                   </p>
                 </div>
               ) : (
-                <div className="divide-y divide-grey-100">
-                  {liveReports.map((rep) => {
-                    const isMine = rep.reporterToken === clientToken;
-                    const roomLabel = roomNameMap[rep.roomId] ?? rep.roomId;
-                    const isLocked = rep.reportType === 'LOCKED';
-                    return (
-                      <div key={rep.id} className="py-3.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
-                            <span
-                              className={`inline-flex items-center gap-1 font-semibold ${
-                                isLocked ? 'text-grey-700' : 'text-vermilion'
-                              }`}
-                            >
-                              {isLocked ? (
-                                <Lock className="h-3 w-3" strokeWidth={1.75} />
-                              ) : (
-                                <Hand className="h-3 w-3" strokeWidth={1.75} />
-                              )}
-                              {isLocked ? '문 잠김' : '현장 사용 중'}
-                            </span>
-                            <span className="font-semibold text-grey-900">{roomLabel}</span>
-                            <span className="text-grey-500">
-                              · {formatMinutes(rep.startMin)}–{formatMinutes(rep.endMin)} 예상
-                            </span>
-                          </div>
-                          {isMine && (
-                            <button
-                              type="button"
-                              onClick={() => onDeleteReport(rep.id)}
-                              aria-label="제보 해제"
-                              className="rounded-full p-1 text-grey-400 hover:bg-vermilion-soft hover:text-vermilion"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                            </button>
-                          )}
-                        </div>
-                        <div className="mt-1.5 flex items-center justify-between text-[13px] text-grey-600">
-                          <span>
-                            {rep.reason} · 공감 {rep.upvotes}
+                liveReports.map((rep) => {
+                  const isMine = rep.reporterToken === clientToken;
+                  const roomLabel = roomNameMap[rep.roomId] ?? rep.roomId;
+                  const isLocked = rep.reportType === 'LOCKED';
+                  return (
+                    <div key={rep.id} className="rounded-[18px] glass-card p-3.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold ${
+                              isLocked
+                                ? 'bg-grey-100 text-grey-700'
+                                : 'bg-vermilion-soft text-vermilion'
+                            }`}
+                          >
+                            {isLocked ? (
+                              <Lock className="h-3 w-3" strokeWidth={1.75} />
+                            ) : (
+                              <Hand className="h-3 w-3" strokeWidth={1.75} />
+                            )}
+                            {isLocked ? '문 잠김' : '현장 사용 중'}
                           </span>
+                          <span className="font-bold text-grey-900">{roomLabel}</span>
+                          <span className="text-grey-500 tabular-nums">
+                            · {formatMinutes(rep.startMin)}–{formatMinutes(rep.endMin)}
+                          </span>
+                        </div>
+                        {isMine && (
                           <button
                             type="button"
-                            onClick={() => onJumpToEvent(rep.date, rep.startMin, rep.roomId)}
-                            className="inline-flex items-center gap-0.5 font-medium text-brand hover:underline"
+                            onClick={() => onDeleteReport(rep.id)}
+                            aria-label="제보 해제"
+                            className="rounded-full p-1 text-grey-400 hover:bg-vermilion-soft hover:text-vermilion"
                           >
-                            강의실 보기
-                            <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                           </button>
-                        </div>
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
+                      <div className="mt-2 flex items-center justify-between text-[13px] text-grey-700">
+                        <span className="font-semibold">
+                          {rep.reason} · 공감 {rep.upvotes}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onJumpToEvent(rep.date, rep.startMin, rep.roomId)}
+                          className="inline-flex items-center gap-0.5 rounded-full bg-white/85 px-3 py-1.5 text-[12px] font-bold text-brand ring-1 ring-white hover:bg-brand-soft"
+                        >
+                          강의실 보기
+                          <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </div>
           )}

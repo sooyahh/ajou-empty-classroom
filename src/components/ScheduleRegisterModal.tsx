@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, ImageUp, Search, ShieldAlert, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, ImageUp, Search, ShieldAlert, Sparkles, X } from 'lucide-react';
 import {
   DAY_KEYS,
   DAY_LABELS,
@@ -164,6 +164,7 @@ export function ScheduleRegisterModal({
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [verifyingProof, setVerifyingProof] = useState(false);
   const [proofResult, setProofResult] = useState<ProofVerificationResult | null>(null);
+  const [showAiProof, setShowAiProof] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -381,7 +382,7 @@ export function ScheduleRegisterModal({
 
   return (
     <div
-      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-scrim/35 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="animate-overlay fixed inset-0 z-50 flex items-end justify-center bg-scrim/20 backdrop-blur-[3px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -389,83 +390,155 @@ export function ScheduleRegisterModal({
         aria-modal="true"
         aria-label="동아리 및 보강 일정 등록"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md overflow-hidden rounded-t-[20px] bg-white shadow-2xl sm:rounded-[18px]"
+        className="glass-sheet animate-sheet w-full max-w-md overflow-hidden rounded-t-[26px] sm:rounded-[24px]"
       >
         {/* Mobile Handle */}
         <div
-          className="mx-auto mt-2.5 h-1 w-9 rounded-full bg-grey-200 sm:hidden"
+          className="mx-auto mt-2.5 h-1 w-9 rounded-full bg-grey-400/60 sm:hidden"
           aria-hidden="true"
         />
 
-        <div className="flex items-center justify-between px-5 pt-4 pb-3">
-          <h2 className="text-[18px] font-bold tracking-tight text-grey-900">
+        <div className="flex items-center justify-between border-b border-white/60 px-5 pt-4 pb-3">
+          <h2 className="text-[18px] font-extrabold tracking-tight text-grey-900">
             동아리 · 보강 일정 등록
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="rounded-full p-2 text-grey-400 transition-colors hover:bg-grey-100 hover:text-grey-800"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/65 text-grey-600 transition-colors hover:bg-white hover:text-grey-900"
           >
             <X className="h-[18px] w-[18px]" strokeWidth={1.75} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="max-h-[82vh] space-y-4 overflow-y-auto px-5 pb-5">
+        <form
+          onSubmit={handleSubmit}
+          className="max-h-[82vh] space-y-3 overflow-y-auto px-4 pt-3 pb-5 sm:px-5 no-scrollbar"
+        >
           {/* Ajou Email OTP Auth */}
           <AjouAuthInlineBox session={ajouSession} onAuthChange={onAuthChange} />
 
-          {/* Room Search */}
-          <div>
-            <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
-              강의실 선택
-            </label>
-            <div className="relative">
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-grey-500"
-                strokeWidth={1.75}
-              />
-              <input
-                type="text"
-                value={roomSearch}
-                onChange={(e) => {
-                  setRoomSearch(e.target.value);
-                  setSelectedRoom(null);
-                }}
-                placeholder="예: 팔409, 다B106, 성203"
-                className="h-11 w-full rounded-[12px] bg-grey-100 pl-10 pr-3 text-[14px] text-grey-900 placeholder:text-grey-500 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
-              />
+          {/* Card 1: Where & When */}
+          <div className="space-y-3 rounded-[18px] glass-card p-3.5">
+            <div className="text-[13px] font-extrabold text-grey-900">1. 어디서 · 언제 쓰나요?</div>
+
+            <div>
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-grey-500"
+                  strokeWidth={1.75}
+                />
+                <input
+                  type="text"
+                  value={roomSearch}
+                  onChange={(e) => {
+                    setRoomSearch(e.target.value);
+                    setSelectedRoom(null);
+                  }}
+                  placeholder="강의실 검색 (예: 팔409, 다B106)"
+                  className="glass-well h-10 w-full rounded-[12px] pl-10 pr-3 text-[13.5px] text-grey-900 placeholder:text-grey-500 focus:bg-white/95 focus:outline-none focus:ring-2 focus:ring-brand/30"
+                />
+              </div>
+              {suggestions.length > 0 && (
+                <div className="mt-1.5 divide-y divide-grey-100 overflow-hidden rounded-[12px] border border-grey-200 bg-white shadow-sm">
+                  {suggestions.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedRoom(r);
+                        setRoomSearch(r.displayName);
+                      }}
+                      className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-[13px] hover:bg-grey-50"
+                    >
+                      <span className="font-semibold text-grey-900">{r.displayName}</span>
+                      <span className="text-grey-400">{r.shortCode}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {selectedRoom && (
+                <p className="mt-1.5 text-[12px] font-semibold text-sage">
+                  ✓ {selectedRoom.displayName} ({selectedRoom.shortCode})
+                </p>
+              )}
             </div>
-            {suggestions.length > 0 && (
-              <div className="mt-1.5 divide-y divide-grey-100 overflow-hidden rounded-[12px] border border-grey-200 bg-white shadow-sm">
-                {suggestions.map((r) => (
+
+            <div className="flex rounded-[10px] glass-well p-1">
+              <button
+                type="button"
+                onClick={() => setScope('ONCE')}
+                className={`h-8 flex-1 rounded-[8px] text-[12.5px] font-semibold ${
+                  scope === 'ONCE'
+                    ? 'bg-white text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                    : 'text-grey-600'
+                }`}
+              >
+                특정 날짜 (1회성)
+              </button>
+              <button
+                type="button"
+                onClick={() => setScope('WEEKLY')}
+                className={`h-8 flex-1 rounded-[8px] text-[12.5px] font-semibold ${
+                  scope === 'WEEKLY'
+                    ? 'bg-white text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                    : 'text-grey-600'
+                }`}
+              >
+                매주 반복 (정기모임)
+              </button>
+            </div>
+
+            {scope === 'ONCE' ? (
+              <input
+                type="date"
+                aria-label="날짜"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="h-10 w-full rounded-[10px] bg-white/80 px-3 text-[13px] font-semibold text-grey-900 ring-1 ring-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"
+              />
+            ) : (
+              <div className="flex gap-1">
+                {DAY_KEYS.map((d) => (
                   <button
-                    key={r.id}
+                    key={d}
                     type="button"
-                    onClick={() => {
-                      setSelectedRoom(r);
-                      setRoomSearch(r.displayName);
-                    }}
-                    className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-[13px] hover:bg-grey-50"
+                    onClick={() => setDay(d)}
+                    className={`h-9 flex-1 rounded-[8px] text-[12px] font-bold ${
+                      day === d
+                        ? 'bg-brand text-on-color'
+                        : 'bg-white/75 text-grey-600 hover:bg-white'
+                    }`}
                   >
-                    <span className="font-semibold text-grey-900">{r.displayName}</span>
-                    <span className="text-grey-400">{r.shortCode}</span>
+                    {DAY_LABELS[d]}
                   </button>
                 ))}
               </div>
             )}
-            {selectedRoom && (
-              <p className="mt-1.5 text-[12px] font-medium text-sage">
-                선택됨: {selectedRoom.displayName} ({selectedRoom.shortCode})
-              </p>
-            )}
+
+            <div className="flex items-center gap-1.5">
+              <input
+                type="time"
+                aria-label="시작 시각"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="h-10 min-w-0 w-full rounded-[10px] bg-white/80 px-2.5 text-[13px] font-semibold text-grey-900 ring-1 ring-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"
+              />
+              <span className="text-grey-400">–</span>
+              <input
+                type="time"
+                aria-label="종료 시각"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className="h-10 min-w-0 w-full rounded-[10px] bg-white/80 px-2.5 text-[13px] font-semibold text-grey-900 ring-1 ring-white focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"
+              />
+            </div>
           </div>
 
-          {/* Category */}
-          <div>
-            <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
-              일정 유형
-            </label>
+          {/* Card 2: What */}
+          <div className="space-y-3 rounded-[18px] glass-card p-3.5">
+            <div className="text-[13px] font-extrabold text-grey-900">2. 어떤 일정인가요?</div>
             <div className="grid grid-cols-3 gap-1.5">
               {(
                 [
@@ -478,162 +551,63 @@ export function ScheduleRegisterModal({
                   key={val}
                   type="button"
                   onClick={() => setCategory(val)}
-                  className={`h-9 rounded-[10px] text-[13px] font-medium ${
+                  className={`h-9 rounded-[10px] text-[12.5px] font-bold ${
                     category === val
-                      ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
-                      : 'bg-grey-100 text-grey-700 hover:bg-grey-200'
+                      ? 'bg-brand text-on-color'
+                      : 'bg-white/75 text-grey-700 hover:bg-white'
                   }`}
                 >
                   {label}
                 </button>
               ))}
             </div>
-          </div>
-
-          {/* Scope */}
-          <div>
-            <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
-              반복 여부
-            </label>
-            <div className="flex rounded-[10px] bg-grey-100 p-1">
-              <button
-                type="button"
-                onClick={() => setScope('ONCE')}
-                className={`h-8 flex-1 rounded-[8px] text-[13px] ${
-                  scope === 'ONCE'
-                    ? 'bg-white font-semibold text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                    : 'text-grey-600'
-                }`}
-              >
-                특정 날짜 (1회성)
-              </button>
-              <button
-                type="button"
-                onClick={() => setScope('WEEKLY')}
-                className={`h-8 flex-1 rounded-[8px] text-[13px] ${
-                  scope === 'WEEKLY'
-                    ? 'bg-white font-semibold text-grey-900 shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
-                    : 'text-grey-600'
-                }`}
-              >
-                매주 반복 (정기모임)
-              </button>
-            </div>
-          </div>
-
-          {/* Date or Weekday + Time */}
-          <div className="grid grid-cols-1 gap-3">
-            {scope === 'ONCE' ? (
-              <div>
-                <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">날짜</label>
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="h-10 w-full rounded-[10px] bg-grey-100 px-3 text-[13px] font-medium text-grey-900 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
-                />
-              </div>
-            ) : (
-              <div>
-                <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
-                  매주 요일
-                </label>
-                <div className="flex gap-1">
-                  {DAY_KEYS.map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setDay(d)}
-                      className={`h-9 flex-1 rounded-[8px] text-[12px] font-medium ${
-                        day === d
-                          ? 'bg-brand-soft text-brand ring-1 ring-brand-border'
-                          : 'bg-grey-100 text-grey-600 hover:bg-grey-200'
-                      }`}
-                    >
-                      {DAY_LABELS[d]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="min-w-0">
-              <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
-                사용 시간
-              </label>
-              <div className="flex items-center gap-1.5">
-                <input
-                  type="time"
-                  value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
-                  className="h-10 min-w-0 w-full rounded-[10px] bg-grey-100 px-2.5 text-[13px] font-medium text-grey-900 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
-                />
-                <span className="text-grey-400">–</span>
-                <input
-                  type="time"
-                  value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
-                  className="h-10 min-w-0 w-full rounded-[10px] bg-grey-100 px-2.5 text-[13px] font-medium text-grey-900 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Organization & Title */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
-                단체 · 과목명
-              </label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <input
                 type="text"
+                aria-label="단체 · 과목명"
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
-                placeholder="예: 금융공학과 소학회 FEPSI"
+                placeholder="단체·과목명 (예: FEPSI)"
                 maxLength={40}
-                className="h-10 w-full rounded-[10px] bg-grey-100 px-3 text-[13px] text-grey-900 placeholder:text-grey-500 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
+                className="glass-well h-10 w-full rounded-[10px] px-3 text-[13px] text-grey-900 placeholder:text-grey-500 focus:bg-white/95 focus:outline-none focus:ring-2 focus:ring-brand/30"
               />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-[13px] font-semibold text-grey-700">
-                일정 제목
-              </label>
               <input
                 type="text"
+                aria-label="일정 제목"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="예: 정기 세미나 / 기말 보강"
+                placeholder="제목 (예: 정기 세미나)"
                 maxLength={50}
-                className="h-10 w-full rounded-[10px] bg-grey-100 px-3 text-[13px] text-grey-900 placeholder:text-grey-500 focus:bg-grey-50 focus:outline-none focus:ring-2 focus:ring-brand/30"
+                className="glass-well h-10 w-full rounded-[10px] px-3 text-[13px] text-grey-900 placeholder:text-grey-500 focus:bg-white/95 focus:outline-none focus:ring-2 focus:ring-brand/30"
               />
             </div>
           </div>
 
-          {/* AI Proof Screenshot Verification */}
-          <div className="space-y-2 rounded-[12px] border border-grey-200 bg-grey-50 p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-grey-800">
-                <Sparkles className="h-4 w-4 text-brand" strokeWidth={1.85} />
-                <span>대관·보강 캡처 AI 검수 (선택 · 즉시 반영)</span>
-              </div>
-              {proofFile && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProofFile(null);
-                    setProofResult(null);
-                    if (fileInputRef.current) fileInputRef.current.value = '';
-                  }}
-                  className="text-[11.5px] font-medium text-grey-500 hover:text-grey-800"
-                >
-                  첨부 해제
-                </button>
-              )}
-            </div>
-            <p className="text-[11.5px] leading-relaxed text-grey-600">
-              포털 공간대관 승인, 아주Bb 보강 공지, 동아리 안내 캡처를 올리면 AI가 즉시 확인해요.
-              검수 후 이미지는 저장되지 않고 바로 폐기됩니다.
-            </p>
+          {/* Collapsible AI Proof Screenshot Verification */}
+          <div className="rounded-[16px] glass-card px-3.5 py-2.5">
+            <button
+              type="button"
+              onClick={() => setShowAiProof((v) => !v)}
+              aria-expanded={showAiProof || Boolean(proofFile)}
+              className="flex w-full items-center justify-between gap-2 text-left"
+            >
+              <span className="flex items-center gap-1.5 text-[12.5px] font-bold text-grey-900">
+                <Sparkles className="h-4 w-4 shrink-0 text-brand" strokeWidth={1.85} />
+                <span>
+                  대관·보강 캡처가 있나요? <span className="text-brand">즉시 반영</span>
+                </span>
+              </span>
+              <span className="inline-flex shrink-0 items-center gap-0.5 text-[12px] font-semibold text-grey-500">
+                {showAiProof || proofFile ? '접기' : '펼치기'}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    showAiProof || proofFile ? 'rotate-180' : ''
+                  }`}
+                  strokeWidth={2}
+                />
+              </span>
+            </button>
+
             <input
               ref={fileInputRef}
               type="file"
@@ -642,69 +616,90 @@ export function ScheduleRegisterModal({
                 const f = e.target.files?.[0] ?? null;
                 setProofFile(f);
                 setProofResult(null);
+                if (f) setShowAiProof(true);
               }}
               className="hidden"
             />
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-[10px] border border-grey-200 bg-white px-3 py-1.5 text-[12.5px] font-medium text-grey-700 hover:bg-grey-100"
-              >
-                <ImageUp className="h-3.5 w-3.5" strokeWidth={1.75} />
-                {proofFile ? proofFile.name : '증빙 캡처 선택'}
-              </button>
-              {proofFile && (
-                <button
-                  type="button"
-                  disabled={verifyingProof || !ajouSession}
-                  onClick={() => void handleVerifyProof()}
-                  className="inline-flex items-center gap-1 rounded-[10px] bg-grey-900 px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-grey-800 disabled:opacity-50"
-                >
-                  {verifyingProof ? 'AI 검수 중...' : 'AI 증빙 확인'}
-                </button>
-              )}
-            </div>
 
-            {activeProofResult && (
-              <div
-                className={`rounded-[10px] px-3 py-2 text-[12px] leading-relaxed ${
-                  activeProofResult.verdict === 'APPROVED'
-                    ? 'bg-sage-soft text-sage'
-                    : activeProofResult.verdict === 'NEEDS_REVIEW'
-                      ? 'bg-ochre-soft text-ochre'
-                      : 'bg-vermilion-soft text-vermilion'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 font-semibold">
-                  {activeProofResult.verdict === 'APPROVED' ? (
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
-                  ) : (
-                    <ShieldAlert className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
+            {(showAiProof || proofFile) && (
+              <div className="mt-2.5 space-y-2 border-t border-white/60 pt-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[11.5px] leading-relaxed text-grey-600">
+                    승인·공지 캡처를 올리면 AI가 즉시 확인하고 이미지는 바로 폐기됩니다.
+                  </p>
+                  {proofFile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProofFile(null);
+                        setProofResult(null);
+                        if (fileInputRef.current) fileInputRef.current.value = '';
+                      }}
+                      className="shrink-0 text-[11.5px] font-medium text-grey-500 hover:text-grey-800"
+                    >
+                      해제
+                    </button>
                   )}
-                  <span>
-                    {activeProofResult.verdict === 'APPROVED'
-                      ? '증빙 확인 완료 — 등록 즉시 전체 시간표에 반영돼요.'
-                      : activeProofResult.verdict === 'NEEDS_REVIEW'
-                        ? '추가 확인 필요 — 확인 대기 상태로 등록할 수 있어요.'
-                        : '증빙 불일치 — 다시 확인하거나 다른 캡처를 올려 주세요.'}
-                  </span>
                 </div>
-                {activeProofResult.reason && (
-                  <p className="mt-1 text-[11.5px] opacity-90">{activeProofResult.reason}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-[10px] bg-white/85 px-3 py-1.5 text-[12.5px] font-semibold text-grey-800 ring-1 ring-white hover:bg-white"
+                  >
+                    <ImageUp className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    {proofFile ? proofFile.name : '증빙 캡처 선택'}
+                  </button>
+                  {proofFile && (
+                    <button
+                      type="button"
+                      disabled={verifyingProof || !ajouSession}
+                      onClick={() => void handleVerifyProof()}
+                      className="inline-flex items-center gap-1 rounded-[10px] bg-grey-900 px-3 py-1.5 text-[12.5px] font-semibold text-white hover:bg-grey-800 disabled:opacity-50"
+                    >
+                      {verifyingProof ? 'AI 검수 중...' : 'AI 증빙 확인'}
+                    </button>
+                  )}
+                </div>
+
+                {activeProofResult && (
+                  <div
+                    className={`rounded-[10px] px-3 py-2 text-[12px] leading-relaxed ${
+                      activeProofResult.verdict === 'APPROVED'
+                        ? 'bg-sage-soft text-sage'
+                        : activeProofResult.verdict === 'NEEDS_REVIEW'
+                          ? 'bg-ochre-soft text-ochre'
+                          : 'bg-vermilion-soft text-vermilion'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 font-semibold">
+                      {activeProofResult.verdict === 'APPROVED' ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
+                      ) : (
+                        <ShieldAlert className="h-3.5 w-3.5 shrink-0" strokeWidth={1.9} />
+                      )}
+                      <span>
+                        {activeProofResult.verdict === 'APPROVED'
+                          ? '증빙 확인 완료 — 등록 즉시 전체 시간표에 반영돼요.'
+                          : activeProofResult.verdict === 'NEEDS_REVIEW'
+                            ? '추가 확인 필요 — 확인 대기 상태로 등록할 수 있어요.'
+                            : '증빙 불일치 — 다시 확인하거나 다른 캡처를 올려 주세요.'}
+                      </span>
+                    </div>
+                    {activeProofResult.reason && (
+                      <p className="mt-1 text-[11.5px] opacity-90">{activeProofResult.reason}</p>
+                    )}
+                  </div>
                 )}
               </div>
             )}
           </div>
 
-          <div className="rounded-[12px] bg-grey-50 px-3.5 py-2.5 text-[12px] leading-relaxed text-grey-600">
-            증빙 없이 등록하면{' '}
-            <strong className="font-semibold text-grey-800">확인 대기 상태</strong>로 올라가며, 다른
-            아주대 인증 학생 2명(매주 반복 3명)이 확인하면 전체 시간표에 반영됩니다. 허위 신고 2건
-            이상 시 자동 숨김되며, 매주 반복 일정은 28일 뒤 자동 만료됩니다.
-          </div>
+          <p className="px-1 text-[11.5px] text-grey-600">
+            · 증빙 없이 올리면 다른 아주대 인증 학생 2명(정기모임 3명) 확인 후 반영됩니다.
+          </p>
 
-          <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-grey-700">
+          <label className="flex cursor-pointer items-start gap-2.5 px-1 text-[13px] font-medium text-grey-800">
             <input
               type="checkbox"
               checked={confirmedTruth}
@@ -715,7 +710,7 @@ export function ScheduleRegisterModal({
           </label>
 
           {errorMsg && (
-            <p className="rounded-[10px] bg-vermilion-soft px-3.5 py-2.5 text-[13px] font-medium text-vermilion">
+            <p className="rounded-[12px] bg-vermilion-soft px-3.5 py-2.5 text-[13px] font-medium text-vermilion">
               {errorMsg}
             </p>
           )}
@@ -723,7 +718,7 @@ export function ScheduleRegisterModal({
           <button
             type="submit"
             disabled={saving}
-            className="w-full rounded-[12px] bg-brand py-3 text-[15px] font-semibold text-on-color transition-colors hover:bg-brand-hover disabled:opacity-60"
+            className="tactile-press w-full rounded-[14px] bg-brand py-3 text-[15px] font-bold text-on-color shadow-sm transition-colors hover:bg-brand-hover disabled:opacity-60"
           >
             {saving ? '등록 중...' : '일정 등록하기'}
           </button>

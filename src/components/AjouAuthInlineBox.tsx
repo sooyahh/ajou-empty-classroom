@@ -33,10 +33,10 @@ export function AjouAuthInlineBox({
 
   if (session) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-[12px] bg-sage-soft px-3.5 py-2.5 text-[12.5px]">
+      <div className="flex items-center justify-between gap-2 rounded-[16px] border border-sage-border/70 bg-sage-soft/90 px-3.5 py-2.5 text-[12.5px]">
         <div className="flex min-w-0 items-center gap-2 text-sage">
           <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.9} />
-          <span className="truncate font-semibold">
+          <span className="truncate font-bold">
             아주대 인증됨 · {maskAjouEmail(session.email)}
           </span>
         </div>
@@ -50,7 +50,7 @@ export function AjouAuthInlineBox({
             setErrorMsg(null);
             setInfoMsg(null);
           }}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/80 px-2.5 py-1 text-[11.5px] font-medium text-grey-700 hover:bg-white"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[11.5px] font-semibold text-grey-700 hover:bg-white"
         >
           <LogOut className="h-3 w-3" strokeWidth={1.75} />
           변경
@@ -98,7 +98,7 @@ export function AjouAuthInlineBox({
   };
 
   return (
-    <div className="space-y-2.5 rounded-[14px] border border-brand-border bg-brand-soft/45 p-3.5">
+    <div className="space-y-2.5 rounded-[18px] glass-card p-3.5">
       <div className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand" strokeWidth={1.85} />
         <div>

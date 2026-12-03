@@ -24,11 +24,11 @@ export function MyTimetableStrip({
   }
 
   return (
-    <div className="px-5 pt-4">
-      <div className="rounded-[14px] bg-grey-50 px-3.5 py-3">
+    <div className="px-3.5 pt-2.5">
+      <div className="rounded-[18px] glass-card px-3.5 py-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold text-grey-800">
-            <CalendarClock className="h-4 w-4 shrink-0 text-brand" strokeWidth={1.75} />
+          <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-bold text-grey-900">
+            <CalendarClock className="h-4 w-4 shrink-0 text-brand" strokeWidth={1.85} />
             <span className="truncate">
               {DAY_LABELS[activeDay]}요일 내 공강{' '}
               {dayGaps.length > 0 ? `${dayGaps.length}개` : '없음'}
@@ -37,7 +37,7 @@ export function MyTimetableStrip({
           <button
             type="button"
             onClick={onOpenModal}
-            className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[12px] font-medium text-grey-600 hover:bg-grey-200/60 hover:text-grey-900"
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-white/75 px-2.5 py-1 text-[12px] font-semibold text-grey-700 ring-1 ring-white/90 hover:bg-white hover:text-grey-900"
           >
             편집
             <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -59,13 +59,13 @@ export function MyTimetableStrip({
                   key={gap.id}
                   type="button"
                   onClick={() => onSelectGap(gap)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-medium transition-colors ${
+                  className={`tactile-press inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold transition-colors ${
                     isBetween
-                      ? 'border-dashed border-sage-border bg-white text-grey-800 hover:border-sage hover:bg-sage-soft/60'
-                      : 'border-grey-200 bg-white text-grey-700 hover:bg-grey-100'
+                      ? 'border-sage-border bg-sage-soft/85 text-sage hover:bg-sage-soft'
+                      : 'border-white/90 bg-white/75 text-grey-700 hover:bg-white'
                   }`}
                 >
-                  <span>
+                  <span className="tabular-nums">
                     {labelPrefix}
                     {formatMinutes(gap.startMin)}~{formatMinutes(gap.endMin)}
                   </span>
@@ -77,7 +77,7 @@ export function MyTimetableStrip({
             })}
           </div>
         ) : (
-          <p className="mt-1.5 text-[12px] text-grey-500">
+          <p className="mt-1.5 text-[12px] text-grey-600">
             {DAY_LABELS[activeDay]}요일에 등록된 수업 사이 공강이 없어요. 시간표에서 직접 시간대를
             골라 찾을 수 있어요.
           </p>

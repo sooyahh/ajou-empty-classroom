@@ -229,7 +229,7 @@ export function TimetableImageImportView({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Steps */}
-      <ol className="flex items-center gap-2 border-b border-grey-100 px-5 py-3 text-[13px] font-semibold sm:px-6">
+      <ol className="flex items-center gap-2 border-b border-white/60 px-5 py-3 text-[13px] font-semibold sm:px-6">
         {IMPORT_STEPS.map((label, i) => {
           const done = i < stepIndex;
           const current = i === stepIndex;
@@ -269,7 +269,7 @@ export function TimetableImageImportView({
         )}
 
         {step === 'upload' && (
-          <div className="mx-auto max-w-[560px] px-5 py-8">
+          <div className="mx-auto max-w-[540px] px-4 py-6 sm:px-5 sm:py-8">
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -284,32 +284,33 @@ export function TimetableImageImportView({
                 );
                 if (file) void analyzeFile(file);
               }}
-              className={`rounded-[16px] border p-6 transition-colors ${
-                isDragOver ? 'border-brand bg-brand-soft/60' : 'border-grey-200 bg-grey-50'
+              className={`rounded-[22px] glass-card p-6 text-center transition-colors ${
+                isDragOver ? 'ring-2 ring-brand bg-brand-soft/60' : ''
               }`}
             >
-              <h3 className="text-[17px] font-extrabold text-grey-900">
-                에브리타임 시간표 화면을 캡처해 올려 주세요
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                <Camera className="h-6 w-6" strokeWidth={1.85} />
+              </div>
+              <h3 className="mt-3 text-[17px] font-extrabold text-grey-900">
+                에브리타임 시간표 화면을 올려 주세요
               </h3>
-              <ul className="mt-3 space-y-1.5 text-[14px] text-grey-600">
-                <li>· 월~금 주간 시간표가 한 화면에 다 보이게 캡처해 주세요.</li>
-                <li>· 다크 모드 화면이나 전체 화면 캡처도 괜찮아요.</li>
-                <li>· 올린 이미지는 과목을 찾은 뒤 바로 지워져요.</li>
-              </ul>
-              <div className="mt-5 flex flex-wrap items-center gap-3">
+              <p className="mt-1 text-[13px] text-grey-600">
+                월~금 주간 시간표 전체가 보이게 캡처하면 과목과 공강을 자동으로 채워 드려요.
+              </p>
+              <div className="mt-5 rounded-[16px] border-2 border-dashed border-brand/30 bg-white/60 p-5">
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={catalogLoading}
-                  className="inline-flex h-11 items-center gap-2 rounded-[12px] bg-brand px-5 text-[15px] font-bold text-on-color hover:bg-brand-hover disabled:opacity-60"
+                  className="tactile-press inline-flex h-11 items-center gap-2 rounded-full bg-brand px-6 text-[14.5px] font-bold text-on-color shadow-sm hover:bg-brand-hover disabled:opacity-60"
                 >
                   <Camera className="h-4 w-4" strokeWidth={2} />
                   이미지 고르기
                 </button>
-                <span className="text-[13px] text-grey-500">
+                <p className="mt-2.5 text-[12.5px] text-grey-500">
                   여기로 끌어다 놓거나 <b className="font-semibold text-grey-700">Ctrl+V</b>로 붙여
-                  넣어도 돼요
-                </span>
+                  넣어도 돼요 · 분석 후 즉시 삭제
+                </p>
               </div>
               {catalogLoading && (
                 <p className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] text-grey-500">
