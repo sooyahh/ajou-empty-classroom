@@ -22,7 +22,6 @@ import type {
   NoticeEvent,
   NoticeEventsDataset,
   RoomAvailability,
-  RoomPolicySummary,
   TimetableDataset,
 } from './types/timetable';
 import {
@@ -50,6 +49,7 @@ import {
   computeTimelineRange,
   mergeRoomsWithExternalEvents,
 } from './lib/availability';
+import { compareRoomsForList } from './lib/roomListSort';
 import {
   evaluateRoomPolicies,
   getBuildingBadgePolicy,
@@ -1075,37 +1075,7 @@ export default function App() {
       return true;
     });
 
-    return [...list].sort((a, b) => {
-      const rank = (s: string) =>
-        s === 'EMPTY' ? 0 : s === 'SOON_OCCUPIED' ? 1 : s === 'OCCUPIED' ? 2 : 3;
-      const ra = rank(a.availability.status);
-      const rb = rank(b.availability.status);
-      if (ra !== rb) return ra - rb;
-
-      const policyRank = (p: RoomPolicySummary) => (p.hasRestricted ? 2 : p.hasCaution ? 1 : 0);
-      const pa = policyRank(a.policySummary);
-      const pb = policyRank(b.policySummary);
-      if (pa !== pb) return pa - pb;
-
-      // 실습실·특수공간은 평시 잠긴 경우가 많아 가장 후순위
-      if (a.room.isSpecialRoom !== b.room.isSpecialRoom) {
-        return a.room.isSpecialRoom ? 1 : -1;
-      }
-
-      if (ra === 0) {
-        if (a.availability.isFreeRestOfDay !== b.availability.isFreeRestOfDay) {
-          return a.availability.isFreeRestOfDay ? -1 : 1;
-        }
-        return b.availability.freeMinutes - a.availability.freeMinutes;
-      }
-      if (ra === 2) {
-        return (
-          (a.availability.currentEndsInMinutes ?? 9999) -
-          (b.availability.currentEndsInMinutes ?? 9999)
-        );
-      }
-      return b.availability.freeMinutes - a.availability.freeMinutes;
-    });
+    return [...list].sort(compareRoomsForList);
   }, [
     evaluatedRooms,
     searchQuery,
