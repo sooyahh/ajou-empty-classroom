@@ -33,10 +33,12 @@ export function TimelineBar({
   sessions,
   timeline,
   soonStartMin,
+  showTicks = false,
 }: {
   sessions: readonly LectureSession[];
   timeline: ListTimeline;
   soonStartMin: number | null;
+  showTicks?: boolean;
 }) {
   const { range, queryMin } = timeline;
   const blocks = useMemo(
@@ -47,7 +49,7 @@ export function TimelineBar({
 
   return (
     <div className="mt-2" aria-hidden="true">
-      <div className="relative h-1.5 rounded-full bg-grey-100">
+      <div className="relative h-1.5 rounded-full bg-grey-200/65">
         {blocks.map((b) => (
           <div
             key={`${b.kind}-${b.startMin}`}
@@ -62,7 +64,7 @@ export function TimelineBar({
           />
         )}
       </div>
-      <TimelineTicks range={range} />
+      {showTicks && <TimelineTicks range={range} />}
     </div>
   );
 }

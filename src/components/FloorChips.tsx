@@ -14,8 +14,10 @@ interface FloorChipsProps {
 export function FloorChips({ floors, selected, onSelect, className = '' }: FloorChipsProps) {
   if (floors.length < 2) return null;
   const chip = (active: boolean) =>
-    `tactile-press h-7 shrink-0 rounded-full px-3 text-[13px] font-medium ${
-      active ? 'bg-filter text-filter-text' : 'bg-[#F3F4F6] text-[#374151] hover:bg-grey-200'
+    `tactile-press h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold ${
+      active
+        ? 'bg-filter text-filter-text'
+        : 'bg-white/65 text-grey-800 ring-1 ring-white/80 hover:bg-white/85'
     }`;
   return (
     <div

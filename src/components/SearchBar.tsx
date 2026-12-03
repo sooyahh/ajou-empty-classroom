@@ -35,8 +35,8 @@ export function SearchBar({ value, onChange }: SearchBarProps) {
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="강의실 검색 (예: 팔409)"
-        className="h-11 w-full rounded-[12px] bg-[#F3F4F6] pl-10 pr-10 text-[15px] text-grey-900 transition-colors placeholder:text-grey-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30"
+        placeholder="어느 강의실 찾으시나요? (예: 팔409)"
+        className="glass-well h-11 w-full rounded-[14px] pl-10 pr-10 text-[15px] font-medium text-grey-900 transition-colors placeholder:text-grey-500 focus:bg-white/95 focus:outline-none focus:ring-2 focus:ring-brand/30"
       />
       {value && (
         <button

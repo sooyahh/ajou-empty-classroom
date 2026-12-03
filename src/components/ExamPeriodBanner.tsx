@@ -26,23 +26,22 @@ export function ExamPeriodBanner({ examPeriod, compact = false }: ExamPeriodBann
   }
 
   return (
-    <div className="flex items-start gap-2.5 rounded-[14px] bg-grey-50 px-4 py-3.5">
-      <span
-        className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-ochre-dot"
-        aria-hidden="true"
-      />
-      <p className="text-[14px] leading-relaxed text-grey-700">
-        <b className="font-semibold text-grey-900">{examPeriod.title}</b> 기간이에요. 시험 장소가
-        평소 강의실과 다를 수 있으니 문 앞 안내를 확인해 주세요.{' '}
-        <a
-          href={examPeriod.sourceUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="font-medium text-brand"
-        >
-          학사일정
-        </a>
-      </p>
+    <div className="flex items-center justify-between gap-2 rounded-[14px] glass-card px-3.5 py-2.5 text-[12.5px]">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="h-2 w-2 shrink-0 rounded-full bg-ochre-dot" aria-hidden="true" />
+        <p className="truncate text-grey-700">
+          <b className="font-semibold text-grey-900">{examPeriod.title} 기간</b> · 시험 고사장 변경
+          주의
+        </p>
+      </div>
+      <a
+        href={examPeriod.sourceUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="shrink-0 font-semibold text-brand hover:underline"
+      >
+        학사일정 ›
+      </a>
     </div>
   );
 }

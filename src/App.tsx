@@ -1236,13 +1236,10 @@ export default function App() {
   };
 
   return (
-    <div className="relative flex h-[100dvh] flex-col overflow-hidden bg-canvas lg:h-screen lg:flex-row">
-      {/* Left / Center Stage: 3D Isometric Campus Miniature Map */}
-      <div className="relative min-h-0 flex-1 lg:h-full lg:min-w-0 lg:flex-1">
-        <div
-          ref={mobileStageRef}
-          className="absolute inset-0 min-h-0 w-full lg:overflow-visible"
-        >
+    <div className="relative h-[100dvh] overflow-hidden bg-canvas lg:h-screen">
+      {/* Full-bleed Stage: 3D Isometric Campus Miniature Map (extends behind glass sheet/dock) */}
+      <div className="relative h-full w-full">
+        <div ref={mobileStageRef} className="absolute inset-0 min-h-0 w-full lg:overflow-visible">
           <CampusMapStage
             buildingStats={buildingStats}
             selectedBuilding={selectedBuilding}
@@ -1251,8 +1248,34 @@ export default function App() {
             hideMobileControls={mobileSheetMode === 'expanded'}
           />
 
+          {/* Mobile Map Legend (Bottom-Left above sheet) */}
+          <div
+            style={{
+              bottom: 'calc(var(--mobile-sheet-covered, 20px) + 12px)',
+              opacity: 'var(--mobile-controls-opacity, 1)',
+            }}
+            className={`glass-pill pointer-events-none absolute left-3 z-20 inline-flex items-center gap-2.5 rounded-full px-3 py-1.5 text-[11.5px] font-medium text-grey-700 lg:hidden ${
+              isDraggingSheetHandle
+                ? 'transition-none'
+                : 'transition-[bottom,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
+            } ${mobileSheetMode === 'expanded' ? 'opacity-0' : ''}`}
+          >
+            <span className="inline-flex items-center gap-1">
+              <i className="h-2 w-2 rounded-full bg-sage" aria-hidden="true" />
+              여유
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <i className="h-2 w-2 rounded-full bg-ochre-dot" aria-hidden="true" />
+              일부
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <i className="h-2 w-2 rounded-full bg-vermilion" aria-hidden="true" />
+              만실
+            </span>
+          </div>
+
           {/* Desktop Map Legend (Bottom-Left) */}
-          <div className="pointer-events-none absolute bottom-4 left-5 z-30 hidden items-center gap-3.5 rounded-[12px] bg-white/95 px-3.5 py-2 text-[12.5px] text-grey-600 shadow-[var(--shadow-floating)] backdrop-blur-md lg:flex">
+          <div className="glass-pill pointer-events-none absolute bottom-4 left-5 z-30 hidden items-center gap-3.5 rounded-full px-3.5 py-2 text-[12.5px] font-medium text-grey-700 lg:flex">
             <span className="inline-flex items-center gap-1.5">
               <i className="h-2 w-2 rounded-full bg-sage" aria-hidden="true" />
               절반 이상 빔
@@ -1271,14 +1294,11 @@ export default function App() {
           irregularCount={totalIrregularCount}
           myTimetableCount={myTimetable.courses.length + myTimetable.customBlocks.length}
           onOpenEventsDrawer={() => setShowEventsDrawer(true)}
-          onOpenRegisterModal={() => setRegisterModalRoom(null)}
           onOpenMyTimetable={() => setShowMyTimetableModal(true)}
-          mobileTimeSelector={<TimeSelector variant="mobile" {...timeSelectorProps} />}
-          hideMobileTimeChip={mobileSheetMode !== 'collapsed'}
         />
       </div>
 
-      {/* Right Explorer Panel (Desktop) / Bottom Sheet (Mobile) */}
+      {/* Right Floating Glass Dock (Desktop) / Frosted Glass Bottom Sheet (Mobile) */}
       <main
         ref={sheetRef}
         style={
@@ -1289,7 +1309,7 @@ export default function App() {
               }
             : undefined
         }
-        className={`absolute inset-x-0 bottom-0 z-20 flex flex-col rounded-t-[24px] border-t border-[rgba(17,24,39,0.05)] bg-white shadow-[0_-6px_24px_rgba(17,24,39,0.08)] lg:static lg:inset-auto lg:h-full lg:w-[400px] lg:flex-none lg:shrink-0 lg:transform-none lg:rounded-none lg:border-t-0 lg:border-l lg:border-grey-200 lg:pt-0 lg:pb-0 lg:shadow-none xl:w-[430px] ${
+        className={`glass-sheet absolute inset-x-0 bottom-0 z-20 flex flex-col overflow-hidden rounded-t-[26px] lg:inset-auto lg:top-3 lg:right-3 lg:bottom-3 lg:left-auto lg:h-auto lg:w-[404px] lg:transform-none lg:rounded-[24px] xl:w-[432px] ${
           isDraggingSheetHandle
             ? 'transition-none'
             : 'transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
@@ -1309,26 +1329,26 @@ export default function App() {
               : '강의실 목록 시트 내리거나 올리기'
           }
           aria-expanded={mobileSheetMode !== 'collapsed'}
-          className="flex h-8 w-full shrink-0 touch-none items-center justify-center select-none lg:hidden"
+          className="flex h-7 w-full shrink-0 touch-none items-center justify-center select-none lg:hidden"
         >
           <span
             className={`h-1 rounded-full transition-all ${
-              isDraggingSheetHandle ? 'w-12 bg-grey-400' : 'w-10 bg-grey-300'
+              isDraggingSheetHandle ? 'w-12 bg-grey-500' : 'w-10 bg-grey-400/70'
             }`}
             aria-hidden="true"
           />
         </button>
 
-        {/* Top Sticky Search & Contextual Header */}
+        {/* Top Sticky Time Bar, Search & Contextual Header */}
         <div
           onPointerDown={handleSheetHeaderPointerDown}
           onPointerMove={handleSheetPointerMove}
           onPointerUp={handleSheetPointerEnd}
           onPointerCancel={handleSheetPointerEnd}
-          className="shrink-0 bg-white shadow-[0_1px_0_var(--color-grey-100)] lg:pt-4"
+          className="shrink-0 border-b border-white/50 bg-transparent lg:pt-3.5"
         >
-          <div className="hidden px-5 pb-3.5 lg:block">
-            <TimeSelector variant="desktop" {...timeSelectorProps} />
+          <div className="px-4 pb-2.5 lg:px-5">
+            <TimeSelector variant="sheet" {...timeSelectorProps} />
           </div>
           <div
             onFocus={() => {
@@ -1336,13 +1356,13 @@ export default function App() {
                 setMobileSheetMode('default');
               }
             }}
-            className="px-5 pb-4 lg:pb-3"
+            className="px-4 pb-3 lg:px-5"
           >
             <SearchBar value={searchQuery} onChange={setSearchQuery} />
           </div>
 
           {/* Desktop Filter Chips */}
-          <div className="scroll-fade-x hidden gap-1.5 overflow-x-auto px-5 pb-4 no-scrollbar lg:flex">
+          <div className="scroll-fade-x hidden gap-1.5 overflow-x-auto px-5 pb-3.5 no-scrollbar lg:flex">
             {DESKTOP_DOCK_CHIPS.map(([val, label]) => {
               const active = minFree === val;
               return (
@@ -1350,10 +1370,10 @@ export default function App() {
                   key={val}
                   type="button"
                   onClick={() => setMinFree(active ? 'all' : val)}
-                  className={`tactile-press h-8 shrink-0 rounded-[var(--radius-inner)] px-3 text-[13.5px] font-semibold ${
+                  className={`tactile-press h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold ${
                     active
                       ? 'bg-filter text-filter-text'
-                      : 'bg-[#F3F4F6] text-[#374151] hover:bg-grey-200'
+                      : 'bg-white/65 text-grey-800 ring-1 ring-white/80 hover:bg-white/85'
                   }`}
                 >
                   {label}
@@ -1363,10 +1383,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setExcludeSpecial((v) => !v)}
-              className={`tactile-press h-8 shrink-0 rounded-[var(--radius-inner)] px-3 text-[13.5px] font-semibold ${
+              className={`tactile-press h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold ${
                 excludeSpecial
                   ? 'bg-filter text-filter-text'
-                  : 'bg-[#F3F4F6] text-[#374151] hover:bg-grey-200'
+                  : 'bg-white/65 text-grey-800 ring-1 ring-white/80 hover:bg-white/85'
               }`}
             >
               실습실 제외
@@ -1374,10 +1394,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setExcludeRestricted((v) => !v)}
-              className={`tactile-press h-8 shrink-0 rounded-[var(--radius-inner)] px-3 text-[13.5px] font-semibold ${
+              className={`tactile-press h-8 shrink-0 rounded-full px-3 text-[13px] font-semibold ${
                 excludeRestricted
                   ? 'bg-filter text-filter-text'
-                  : 'bg-[#F3F4F6] text-[#374151] hover:bg-grey-200'
+                  : 'bg-white/65 text-grey-800 ring-1 ring-white/80 hover:bg-white/85'
               }`}
             >
               제한 공간 제외
@@ -1404,7 +1424,7 @@ export default function App() {
 
           {/* Desktop Selected Building Header + Floor Chips */}
           {activeBuildingMeta && activeBuildingStats && (
-            <div className="hidden border-t border-grey-100 px-5 pt-3.5 pb-3 lg:block">
+            <div className="hidden border-t border-white/50 px-5 pt-3 pb-3 lg:block">
               <button
                 type="button"
                 onClick={() => handleSelectBuilding('all')}
@@ -1458,7 +1478,7 @@ export default function App() {
         {/* Scrollable Room List Body */}
         <div
           ref={listScrollRef}
-          className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain bg-white pb-16 lg:pb-0"
+          className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain bg-transparent pb-16 lg:pb-2"
         >
           {activeGap && gapRanked && gapTimeline ? (
             <GapRecommendationPanel
@@ -1483,43 +1503,33 @@ export default function App() {
           ) : (
             <>
               {activeExamPeriod && !activeBuildingMeta && (
-                <div className="px-5 pt-4">
+                <div className="px-3.5 pt-2.5">
                   <ExamPeriodBanner examPeriod={activeExamPeriod} />
                 </div>
               )}
 
               {campusInfoPolicies.length > 0 && !activeBuildingMeta && (
-                <div className="px-5 pt-3">
-                  <div className="flex items-center gap-3 rounded-[16px] border border-[#ECEEF2] bg-[#F8F9FA] py-2.5 pr-3.5 pl-2.5 text-[12.5px] leading-snug text-grey-700">
-                    <img
-                      src={`${import.meta.env.BASE_URL}illustrations/night-closed.webp`}
-                      alt=""
-                      width={240}
-                      height={240}
-                      className="h-14 w-14 shrink-0 select-none"
-                      draggable={false}
-                    />
-                    <div className="min-w-0 space-y-1">
-                      {campusInfoPolicies.map((pol) => (
-                        <p key={pol.id}>
-                          <b className="font-semibold text-grey-900">{pol.title}</b> ·{' '}
-                          {pol.description}
-                          {pol.sourceUrl && (
-                            <>
-                              {' '}
-                              <a
-                                href={pol.sourceUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="font-medium text-brand hover:underline"
-                              >
-                                {pol.sourceLabel ?? '안내 원문'}
-                              </a>
-                            </>
-                          )}
-                        </p>
-                      ))}
-                    </div>
+                <div className="px-3.5 pt-2.5">
+                  <div className="space-y-1 rounded-[14px] glass-card px-3.5 py-2.5 text-[12.5px] leading-snug text-grey-700">
+                    {campusInfoPolicies.map((pol) => (
+                      <p key={pol.id} className="truncate">
+                        <b className="font-semibold text-grey-900">{pol.title}</b> ·{' '}
+                        {pol.description}
+                        {pol.sourceUrl && (
+                          <>
+                            {' '}
+                            <a
+                              href={pol.sourceUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-semibold text-brand hover:underline"
+                            >
+                              {pol.sourceLabel ?? '안내 원문'}
+                            </a>
+                          </>
+                        )}
+                      </p>
+                    ))}
                   </div>
                 </div>
               )}
@@ -1575,51 +1585,61 @@ export default function App() {
                 </div>
               ) : activeBuildingMeta && !hasSearchQuery ? (
                 /* Single Selected Building Room List */
-                <div>
-                  {/* Mobile Selected Building Subheader */}
-                  <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-2 lg:hidden">
-                    <div className="min-w-0">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <h2 className="truncate text-[19px] font-extrabold text-grey-900">
-                          {activeBuildingMeta.name}
-                        </h2>
-                        {activeBuildingBadge?.shortBadge && (
-                          <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                              activeBuildingBadge.level === 'RESTRICTED'
-                                ? 'bg-vermilion-soft text-vermilion'
-                                : 'bg-ochre-soft text-ochre'
-                            }`}
-                          >
-                            {activeBuildingBadge.shortBadge}
-                          </span>
+                <div className="space-y-3 px-3.5 pt-3">
+                  {/* Mobile Selected Building Subheader (with ← 전체 캠퍼스 back button) */}
+                  <div className="rounded-[20px] glass-card p-4 lg:hidden">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectBuilding('all')}
+                      className="inline-flex items-center gap-1 text-[13px] font-semibold text-grey-600 hover:text-grey-900"
+                    >
+                      <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
+                      전체 캠퍼스
+                    </button>
+                    <div className="mt-1.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <h2 className="truncate text-[19px] font-extrabold text-grey-900">
+                            {activeBuildingMeta.name}
+                          </h2>
+                          {activeBuildingBadge?.shortBadge && (
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                activeBuildingBadge.level === 'RESTRICTED'
+                                  ? 'bg-vermilion-soft text-vermilion'
+                                  : 'bg-ochre-soft text-ochre'
+                              }`}
+                            >
+                              {activeBuildingBadge.shortBadge}
+                            </span>
+                          )}
+                        </div>
+                        {activeBuildingStats && (
+                          <BuildingRatioSummary
+                            empty={activeBuildingStats.empty}
+                            total={activeBuildingStats.total}
+                          />
                         )}
                       </div>
                       {activeBuildingStats && (
-                        <BuildingRatioSummary
+                        <RatioRing
                           empty={activeBuildingStats.empty}
                           total={activeBuildingStats.total}
+                          size={52}
+                          thickness={6}
+                          showPercent
                         />
                       )}
                     </div>
-                    {activeBuildingStats && (
-                      <RatioRing
-                        empty={activeBuildingStats.empty}
-                        total={activeBuildingStats.total}
-                        size={52}
-                        thickness={6}
-                        showPercent
-                      />
-                    )}
                   </div>
                   {selectedBuildingPolicies.length > 0 && (
-                    <div className="space-y-2 px-5 pt-2 pb-1">
+                    <div className="space-y-2">
                       {selectedBuildingPolicies.map((pol) => {
                         const isRestricted = pol.level === 'RESTRICTED';
                         return (
                           <div
                             key={pol.id}
-                            className={`flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px] ${
+                            className={`flex items-start gap-2 rounded-[14px] px-3.5 py-2.5 text-[13px] ${
                               isRestricted
                                 ? 'bg-vermilion-soft text-vermilion'
                                 : 'bg-ochre-soft text-ochre'
@@ -1657,101 +1677,119 @@ export default function App() {
                       })}
                     </div>
                   )}
-                  <div className="lg:pt-3">
-                    {filteredRooms.map(({ room, availability, policySummary }) => (
-                      <RoomRow
-                        key={room.id}
-                        room={room}
-                        availability={availability}
-                        policySummary={policySummary}
-                        hideBuildingBadges
-                        timeline={filteredRoomsTimeline ?? undefined}
-                        onSelect={(r) => setSelectedRoomId(r.id)}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                /* Grouped All-Campus or Search Results List */
-                roomGroups.map((g, idx) => (
-                  <section key={g.building.code}>
-                    {idx > 0 && <div className="h-2 bg-grey-100" />}
-                    <div className="flex items-center justify-between gap-3 px-5 pt-5 pb-2">
-                      <div className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleSelectBuilding(g.building.code)}
-                            className="inline-flex min-w-0 items-center gap-1 text-left text-[19px] font-extrabold text-grey-900 hover:text-brand"
-                          >
-                            <span className="truncate">{g.building.name}</span>
-                            <ChevronRight
-                              className="h-4 w-4 shrink-0 text-grey-400"
-                              strokeWidth={2}
-                            />
-                          </button>
-                          {g.buildingBadge?.shortBadge && (
-                            <span
-                              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                                g.buildingBadge.level === 'RESTRICTED'
-                                  ? 'bg-vermilion-soft text-vermilion'
-                                  : 'bg-ochre-soft text-ochre'
-                              }`}
-                            >
-                              {g.buildingBadge.shortBadge}
-                            </span>
-                          )}
-                        </div>
-                        <BuildingRatioSummary empty={g.stats.empty} total={g.stats.total} />
+                  <div className="rounded-[20px] glass-card p-3.5">
+                    {filteredRoomsTimeline && (
+                      <div className="flex items-center justify-between px-1.5 pb-1.5 text-[11.5px] font-medium text-grey-500">
+                        <span>강의실 목록</span>
+                        <span className="tabular-nums">
+                          {Math.floor(filteredRoomsTimeline.range.startMin / 60)}~
+                          {Math.floor(filteredRoomsTimeline.range.endMin / 60)}시
+                        </span>
                       </div>
-                      <RatioRing
-                        empty={g.stats.empty}
-                        total={g.stats.total}
-                        size={48}
-                        thickness={5}
-                        showPercent
-                      />
-                    </div>
-                    <FloorChips
-                      floors={g.floors}
-                      selected={g.floor}
-                      onSelect={(f) =>
-                        setGroupFloors((prev) => ({ ...prev, [g.building.code]: f }))
-                      }
-                      className="px-5 pb-1"
-                    />
-                    {g.visible.length === 0 && (
-                      <p className="px-5 py-4 text-[14px] text-grey-500">
-                        이 층에는 지금 빈 강의실이 없어요.
-                      </p>
                     )}
-                    <div>
-                      {g.visible.map(({ room, availability, policySummary }) => (
+                    <div className="divide-y divide-grey-200/50">
+                      {filteredRooms.map(({ room, availability, policySummary }) => (
                         <RoomRow
                           key={room.id}
                           room={room}
                           availability={availability}
                           policySummary={policySummary}
                           hideBuildingBadges
-                          timeline={g.timeline}
+                          timeline={filteredRoomsTimeline ?? undefined}
                           onSelect={(r) => setSelectedRoomId(r.id)}
                         />
                       ))}
                     </div>
-                    {g.hiddenCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleSelectBuilding(g.building.code)}
-                        className="flex w-full items-center justify-center gap-0.5 py-3 text-[13px] font-medium text-grey-600 hover:bg-grey-50"
-                      >
-                        {g.stats.total}곳 모두 보기
-                        <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
-                      </button>
-                    )}
-                  </section>
-                ))
+                  </div>
+                </div>
+              ) : (
+                /* Grouped All-Campus or Search Results List (Proposal A Cards) */
+                <div className="space-y-3 px-3.5 pt-3">
+                  {roomGroups.map((g) => (
+                    <section key={g.building.code} className="rounded-[20px] glass-card p-4">
+                      <div className="flex items-center justify-between gap-3 pb-2">
+                        <div className="min-w-0">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleSelectBuilding(g.building.code)}
+                              className="inline-flex min-w-0 items-center gap-1 text-left text-[17px] font-extrabold text-grey-900 hover:text-brand"
+                            >
+                              <span className="truncate">{g.building.name}</span>
+                              <ChevronRight
+                                className="h-4 w-4 shrink-0 text-grey-400"
+                                strokeWidth={2}
+                              />
+                            </button>
+                            {g.buildingBadge?.shortBadge && (
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                  g.buildingBadge.level === 'RESTRICTED'
+                                    ? 'bg-vermilion-soft text-vermilion'
+                                    : 'bg-ochre-soft text-ochre'
+                                }`}
+                              >
+                                {g.buildingBadge.shortBadge}
+                              </span>
+                            )}
+                          </div>
+                          <BuildingRatioSummary empty={g.stats.empty} total={g.stats.total} />
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2.5">
+                          <span className="tabular-nums text-[11.5px] font-medium text-grey-500">
+                            {Math.floor(g.timeline.range.startMin / 60)}~
+                            {Math.floor(g.timeline.range.endMin / 60)}시
+                          </span>
+                          <RatioRing
+                            empty={g.stats.empty}
+                            total={g.stats.total}
+                            size={44}
+                            thickness={5}
+                            showPercent
+                          />
+                        </div>
+                      </div>
+                      <FloorChips
+                        floors={g.floors}
+                        selected={g.floor}
+                        onSelect={(f) =>
+                          setGroupFloors((prev) => ({ ...prev, [g.building.code]: f }))
+                        }
+                        className="pb-1.5"
+                      />
+                      {g.visible.length === 0 && (
+                        <p className="py-4 text-[13.5px] text-grey-500">
+                          이 층에는 지금 빈 강의실이 없어요.
+                        </p>
+                      )}
+                      <div className="divide-y divide-grey-200/50">
+                        {g.visible.map(({ room, availability, policySummary }) => (
+                          <RoomRow
+                            key={room.id}
+                            room={room}
+                            availability={availability}
+                            policySummary={policySummary}
+                            hideBuildingBadges
+                            timeline={g.timeline}
+                            onSelect={(r) => setSelectedRoomId(r.id)}
+                          />
+                        ))}
+                      </div>
+                      {g.hiddenCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleSelectBuilding(g.building.code)}
+                          className="mt-1 flex w-full items-center justify-center gap-0.5 rounded-[12px] py-2.5 text-[13px] font-semibold text-grey-700 hover:bg-white/60"
+                        >
+                          {g.stats.total}곳 모두 보기
+                          <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
+                        </button>
+                      )}
+                    </section>
+                  ))}
+                </div>
               )}
-              <footer className="mt-8 border-t border-grey-100 px-5 pt-5 pb-8 text-[12px] leading-relaxed text-grey-500">
+              <footer className="mt-5 px-5 pt-3 pb-8 text-[12px] leading-relaxed text-grey-600">
                 <p>
                   {dataset.semesterLabel} 개설과목 {dataset.totalCourses.toLocaleString()}건과 학교
                   공지 {noticeEvents.length}건을 바탕으로 보여 드려요.

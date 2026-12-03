@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bell, CalendarDays, ChevronDown, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bell, ChevronDown, X } from 'lucide-react';
 import { DAY_KEYS, DAY_LABELS, type DayKey } from '../types/timetable';
 import { formatMinutes } from '../lib/availability';
 
@@ -29,8 +29,8 @@ interface TimeSelectorProps {
   onChangeMinutes: (minutes: number) => void;
   onShiftMinutes: (delta: number) => void;
   onResetLive: () => void;
-  /** desktop: 목록 패널 맨 위 알약 버튼 + 떠 있는 패널, mobile: 지도 위 플로팅 칩, mobile-inline: 헤더 안 인라인 */
-  variant: 'desktop' | 'mobile' | 'mobile-inline';
+  /** desktop: 목록 패널 맨 위 알약 버튼, mobile: 지도 위 플로팅 칩, mobile-inline: 헤더 안 인라인, sheet: 시트 상단 시안 A 통합 시간 바 */
+  variant: 'desktop' | 'mobile' | 'mobile-inline' | 'sheet';
 }
 
 /** 조회 기준 시각(요일·날짜·시각) 선택기 */
@@ -80,9 +80,9 @@ export function TimeSelector({
 
   const timePanel = open && (
     <div
-      className={`space-y-3 rounded-[var(--radius-card)] bg-surface p-4 shadow-[var(--shadow-floating)] ${
-        variant === 'desktop'
-          ? 'absolute top-full left-0 z-40 mt-2 w-[348px]'
+      className={`space-y-3 rounded-[var(--radius-card)] bg-white/95 p-4 shadow-[var(--shadow-floating)] ring-1 ring-black/5 backdrop-blur-xl ${
+        variant === 'desktop' || variant === 'sheet'
+          ? 'absolute top-full left-0 z-40 mt-2 w-[min(348px,calc(100vw-2.5rem))]'
           : variant === 'mobile'
             ? 'absolute top-full left-0 z-40 mt-2 w-[min(348px,calc(100vw-2rem))]'
             : 'mt-2 w-full'
@@ -168,6 +168,63 @@ export function TimeSelector({
       </div>
     </div>
   );
+
+  if (variant === 'sheet') {
+    return (
+      <div ref={containerRef} className="relative flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className={`tactile-press inline-flex h-8 min-w-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold whitespace-nowrap transition-colors ${
+            isLive
+              ? 'bg-brand-soft text-brand hover:bg-brand-border/70'
+              : 'bg-brand text-on-color hover:bg-brand-hover'
+          }`}
+        >
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${isLive ? 'bg-sage' : 'bg-on-color'}`}
+            aria-hidden="true"
+          />
+          <span className="tabular-nums truncate">
+            {isLive ? `지금 ${timeStr}` : `${formatKoreanDate(selectedDate, selectedDay).replace(/요일$/, '')} ${timeStr}`}
+          </span>
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 transition-transform ${
+              isLive ? 'text-brand' : 'text-on-color/85'
+            } ${open ? 'rotate-180' : ''}`}
+            strokeWidth={2}
+          />
+        </button>
+
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onShiftMinutes(30)}
+            className="tactile-press h-8 rounded-full bg-white/65 px-2.5 text-[12px] font-semibold text-grey-800 ring-1 ring-white/80 hover:bg-white/90"
+          >
+            +30분
+          </button>
+          <button
+            type="button"
+            onClick={() => onShiftMinutes(60)}
+            className="tactile-press h-8 rounded-full bg-white/65 px-2.5 text-[12px] font-semibold text-grey-800 ring-1 ring-white/80 hover:bg-white/90"
+          >
+            +1시간
+          </button>
+          {!isLive && (
+            <button
+              type="button"
+              onClick={onResetLive}
+              className="tactile-press h-8 rounded-full px-2 text-[12px] font-semibold text-brand hover:bg-brand-soft/60"
+            >
+              지금으로
+            </button>
+          )}
+        </div>
+        {timePanel}
+      </div>
+    );
+  }
 
   if (variant === 'mobile') {
     return (
@@ -269,24 +326,15 @@ interface HeaderTimeBarProps {
   myTimetableCount: number;
   onOpenMyTimetable: () => void;
   onOpenEventsDrawer: () => void;
-  onOpenRegisterModal: () => void;
-  /** 모바일 헤더 아래 별도 플로팅 칩으로 렌더할 시각 선택기 */
-  mobileTimeSelector: ReactNode;
-  /** 바텀시트가 올라온(half/full) 상태면 날짜 칩을 숨긴다 */
-  hideMobileTimeChip?: boolean;
 }
 
-const MOBILE_PILL =
-  'pointer-events-auto inline-flex h-11 items-center rounded-full bg-[rgba(255,255,255,0.85)] shadow-[var(--shadow-floating)] backdrop-blur-[14px]';
+const MOBILE_PILL = 'glass-pill pointer-events-auto inline-flex h-10 items-center rounded-full';
 
 export function HeaderTimeBar({
   irregularCount,
   myTimetableCount,
   onOpenMyTimetable,
   onOpenEventsDrawer,
-  onOpenRegisterModal,
-  mobileTimeSelector,
-  hideMobileTimeChip = false,
 }: HeaderTimeBarProps) {
   const iconSrc = `${import.meta.env.BASE_URL}icon.svg`;
   const [hintDismissed, setHintDismissed] = useState(loadTimetableHintDismissed);
@@ -302,125 +350,116 @@ export function HeaderTimeBar({
   };
 
   return (
-    <header className="pointer-events-none absolute inset-x-0 top-0 z-30 px-3 pt-3 lg:px-5 lg:pt-5">
-      {/* Mobile: 좌·우 독립 글래스 알약 + 날짜 칩 */}
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-30 px-3 pt-3 lg:px-5 lg:pt-4 lg:pr-[428px] xl:pr-[456px]">
+      {/* Mobile: 좌측 브랜드 알약 + 우측 공지·내 공강 찾기 주연 버튼 */}
       <div className="lg:hidden">
         <div className="pointer-events-none flex items-center justify-between gap-2">
           <h1
-            className={`${MOBILE_PILL} gap-1.5 py-0 pr-3 pl-2 text-[15px] font-bold tracking-tight whitespace-nowrap text-grey-900`}
+            className={`${MOBILE_PILL} gap-1.5 py-0 pr-3.5 pl-2.5 text-[14.5px] font-extrabold tracking-tight whitespace-nowrap text-grey-900`}
           >
             <img src={iconSrc} alt="" className="h-5 w-5 shrink-0" />
             아주 빈강의실
           </h1>
-          <div className={`${MOBILE_PILL} gap-2.5 py-0 pr-1.5 pl-3`}>
+          <div className="pointer-events-auto flex items-center gap-1.5">
             <button
               type="button"
-              onClick={onOpenMyTimetable}
-              aria-label={`시간표${myTimetableCount > 0 ? ` ${myTimetableCount}` : ''}`}
-              className="tactile-press relative inline-flex h-9 w-9 items-center justify-center rounded-full text-grey-700 hover:bg-black/5"
+              onClick={onOpenEventsDrawer}
+              aria-label={`공지·제보 ${irregularCount}건`}
+              className="glass-pill tactile-press relative inline-flex h-10 w-10 items-center justify-center rounded-full text-grey-800 hover:bg-white/85"
             >
-              <CalendarDays className="h-4 w-4" strokeWidth={1.75} />
-              {myTimetableCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-on-color tabular-nums">
-                  {myTimetableCount}
-                </span>
+              <Bell className="h-[18px] w-[18px]" strokeWidth={1.85} />
+              {irregularCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2.5 right-2.5 h-2 w-2 rounded-full bg-brand ring-2 ring-white/90"
+                />
               )}
             </button>
             <button
               type="button"
-              onClick={onOpenEventsDrawer}
-              aria-label={`공지 ${irregularCount}`}
-              className="tactile-press relative inline-flex h-9 w-9 items-center justify-center rounded-full text-grey-700 hover:bg-black/5"
+              onClick={onOpenMyTimetable}
+              className="tactile-press inline-flex h-10 items-center gap-1.5 rounded-full bg-brand px-3.5 text-[13px] font-bold whitespace-nowrap text-on-color shadow-[0_4px_14px_rgba(26,115,232,0.3)] hover:bg-brand-hover"
             >
-              <Bell className="h-4 w-4" strokeWidth={1.75} />
-              <span className="absolute -top-0.5 -right-0.5 inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-full bg-grey-800 px-1 text-[10px] font-bold text-on-color tabular-nums ring-2 ring-white">
-                {irregularCount > 99 ? '99+' : irregularCount}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenRegisterModal}
-              className="tactile-press inline-flex h-9 items-center rounded-full bg-brand px-2.5 text-[12px] font-semibold whitespace-nowrap text-on-color"
-            >
-              일정 등록
+              <span>내 공강 찾기</span>
+              {myTimetableCount > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-extrabold tabular-nums">
+                  {myTimetableCount}
+                </span>
+              )}
             </button>
           </div>
         </div>
-        <div
-          className={`mt-2 flex flex-col items-start gap-1.5 px-0.5 transition-opacity duration-200 ${
-            hideMobileTimeChip
-              ? 'pointer-events-none opacity-0'
-              : 'pointer-events-auto opacity-100'
-          }`}
-        >
-          {mobileTimeSelector}
-          {showTimetableHint && (
-            <div className="relative inline-flex max-w-[calc(100vw-1.5rem)] items-center rounded-[12px] bg-[rgba(255,255,255,0.9)] py-2 pr-8 pl-3 text-[12px] leading-none whitespace-nowrap text-grey-700 shadow-[var(--shadow-floating)] backdrop-blur-[14px]">
+        {showTimetableHint && (
+          <div className="pointer-events-auto mt-2 flex justify-end">
+            <div className="glass-pill relative inline-flex max-w-[calc(100vw-1.5rem)] items-center rounded-[12px] py-2 pr-8 pl-3 text-[12px] leading-none whitespace-nowrap text-grey-800">
               시간표를 등록하면 공강 빈 강의실을 바로 볼 수 있어요
               <button
                 type="button"
                 onClick={dismissHint}
                 aria-label="시간표 안내 닫기"
-                className="absolute top-1/2 right-1 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-grey-500 hover:bg-grey-100 hover:text-grey-900"
+                className="absolute top-1/2 right-1 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-grey-500 hover:bg-grey-200/70 hover:text-grey-900"
               >
                 <X className="h-3.5 w-3.5" strokeWidth={2} />
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
-      {/* Desktop: 지도 위 좌상단 로고, 우상단 동작 버튼 */}
+      {/* Desktop: 지도 위 좌상단 로고, 우상단 공지·내 시간표 주연 버튼 */}
       <div className="hidden lg:flex lg:items-start lg:justify-between">
-        <h1 className="pointer-events-auto inline-flex items-center gap-2.5 rounded-[14px] bg-white/95 py-2 pr-4 pl-2.5 text-[16px] font-extrabold tracking-tight whitespace-nowrap text-grey-900 shadow-[var(--shadow-floating)] backdrop-blur-md">
+        <h1 className="glass-pill pointer-events-auto inline-flex items-center gap-2.5 rounded-[14px] py-2 pr-4 pl-2.5 text-[16px] font-extrabold tracking-tight whitespace-nowrap text-grey-900">
           <img src={iconSrc} alt="" className="h-7 w-7" />
           아주 빈강의실
         </h1>
         <div className="pointer-events-auto inline-flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenEventsDrawer}
+            className="glass-pill tactile-press inline-flex h-10 items-center gap-1.5 rounded-[12px] px-4 text-[14px] font-semibold whitespace-nowrap text-grey-800 transition-colors hover:bg-white/85"
+          >
+            <span>공지·제보</span>
+            {irregularCount > 0 && (
+              <span className="inline-flex items-center gap-1 text-[13px] font-bold text-brand tabular-nums">
+                <i className="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true" />
+                {irregularCount}
+              </span>
+            )}
+          </button>
           <div className="relative">
             <button
               type="button"
               onClick={onOpenMyTimetable}
-              className="tactile-press h-10 rounded-[12px] bg-white/95 px-4 text-[14px] font-semibold whitespace-nowrap text-grey-700 shadow-[var(--shadow-floating)] backdrop-blur-md transition-colors hover:bg-white"
+              className="tactile-press inline-flex h-10 items-center gap-1.5 rounded-[12px] bg-brand px-4 text-[14px] font-bold whitespace-nowrap text-on-color shadow-[0_6px_18px_rgba(26,115,232,0.28)] transition-colors hover:bg-brand-hover"
             >
-              내 시간표
-              {myTimetableCount > 0 && <span className="ml-1 text-brand">{myTimetableCount}</span>}
+              <span>내 시간표</span>
+              {myTimetableCount > 0 && (
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1.5 text-[12px] font-extrabold tabular-nums">
+                  {myTimetableCount}
+                </span>
+              )}
             </button>
             {showTimetableHint && (
               <div
                 role="status"
-                className="absolute top-full left-0 z-30 mt-2 w-[236px] rounded-[12px] bg-white/98 py-2.5 pr-8 pl-3 text-[12.5px] leading-snug text-grey-700 shadow-[0_6px_20px_rgba(25,31,40,0.12)] ring-1 ring-black/8 backdrop-blur-md"
+                className="glass-pill absolute top-full right-0 z-30 mt-2 w-[236px] rounded-[12px] py-2.5 pr-8 pl-3 text-[12.5px] leading-snug text-grey-800"
               >
                 <span
                   aria-hidden="true"
-                  className="absolute -top-1 left-6 h-2 w-2 rotate-45 border-t border-l border-black/8 bg-white/98"
+                  className="absolute -top-1 right-6 h-2 w-2 rotate-45 border-t border-l border-white/80 bg-white/80"
                 />
                 시간표를 등록하면 공강 빈 강의실을 바로 볼 수 있어요
                 <button
                   type="button"
                   onClick={dismissHint}
                   aria-label="시간표 안내 닫기"
-                  className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full text-grey-400 hover:bg-grey-100 hover:text-grey-700"
+                  className="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full text-grey-500 hover:bg-grey-200/70 hover:text-grey-900"
                 >
                   <X className="h-3.5 w-3.5" strokeWidth={2} />
                 </button>
               </div>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onOpenEventsDrawer}
-            className="tactile-press h-10 rounded-[12px] bg-white/95 px-4 text-[14px] font-semibold whitespace-nowrap text-grey-700 shadow-[var(--shadow-floating)] backdrop-blur-md transition-colors hover:bg-white"
-          >
-            공지·제보 <span className="ml-0.5 text-grey-500">{irregularCount}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenRegisterModal}
-            className="tactile-press h-10 rounded-[12px] bg-brand px-4 text-[14px] font-semibold whitespace-nowrap text-on-color shadow-[0_6px_18px_rgba(26,115,232,0.28)] transition-colors hover:bg-brand-hover"
-          >
-            일정 등록
-          </button>
         </div>
       </div>
     </header>

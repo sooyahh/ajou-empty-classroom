@@ -40,43 +40,42 @@ export function RoomRow({
   const { status, currentSession, activeLockReport, emptyUntilMin, freeMinutes, isFreeRestOfDay } =
     availability;
 
-  let statusText = '';
-  let statusColor = 'text-grey-700';
+  let statusDot = 'bg-grey-300';
   let detailText = '';
   let rightText = '';
-  let rightColor = 'text-grey-900';
+  let rightColor = 'text-grey-600';
 
   if (status === 'LOCKED') {
-    statusText = '문 잠김';
-    statusColor = 'text-grey-700';
-    detailText = `제보 ${activeLockReport?.upvotes ?? 1}명`;
+    statusDot = 'bg-grey-300';
+    detailText = `문 잠김 제보 ${activeLockReport?.upvotes ?? 1}명`;
   } else if (status === 'OCCUPIED' && currentSession) {
-    statusText = sourceLabel(currentSession.source) ?? '수업 중';
-    statusColor = 'text-grey-700';
-    detailText = `${formatMinutes(currentSession.endMin)} 종료`;
+    statusDot = 'bg-grey-300';
+    const label = sourceLabel(currentSession.source);
+    detailText = label
+      ? `${label} · ${formatMinutes(currentSession.endMin)} 종료`
+      : `${currentSession.title} 수업 중`;
     if (availability.currentEndsInMinutes !== null) {
-      rightText = `${availability.currentEndsInMinutes}분 뒤`;
-      rightColor = 'text-grey-500 font-medium';
+      rightText = `${availability.currentEndsInMinutes}분 뒤 종료`;
+      rightColor = 'text-grey-500 font-semibold';
     }
   } else if (status === 'SOON_OCCUPIED' && emptyUntilMin !== null) {
-    statusText = '곧 수업';
-    statusColor = 'text-ochre';
-    detailText = `${formatMinutes(emptyUntilMin)} 시작`;
+    statusDot = 'bg-ochre-dot';
+    detailText = `${formatMinutes(emptyUntilMin)} 수업 시작`;
     rightText = `${freeMinutes}분`;
-    rightColor = 'text-ochre';
+    rightColor = 'text-ochre font-extrabold';
   } else if (status === 'EMPTY' && isFreeRestOfDay) {
-    statusText = '비어 있음';
-    statusColor = 'text-sage';
+    statusDot = 'bg-sage';
     detailText = '오늘 남은 수업 없음';
     rightText = '오늘 계속';
-    rightColor = 'text-sage text-[14px]';
+    rightColor = 'text-sage font-extrabold';
   } else if (status === 'EMPTY' && emptyUntilMin !== null) {
-    statusText = '비어 있음';
-    statusColor = 'text-sage';
-    detailText = `${formatMinutes(emptyUntilMin)}까지`;
+    statusDot = 'bg-sage';
+    detailText = `${formatMinutes(emptyUntilMin)}까지 사용 가능`;
     rightText = formatDurationKo(freeMinutes);
-    rightColor = 'text-grey-900';
+    rightColor = 'text-sage font-extrabold';
   }
+
+  const isDimmed = status === 'OCCUPIED' || status === 'LOCKED';
 
   const roomLabel = showBuildingName
     ? room.displayName.replace(/호{2,}$/, '호')
@@ -104,38 +103,38 @@ export function RoomRow({
     <button
       type="button"
       onClick={() => onSelect(room)}
-      className="tactile-press block w-full px-5 py-3.5 text-left transition-colors hover:bg-grey-50 active:bg-grey-100"
+      className={`tactile-press block w-full rounded-[12px] px-1.5 py-3 text-left transition-colors hover:bg-white/50 active:bg-white/75 ${
+        isDimmed ? 'opacity-60' : ''
+      }`}
     >
-      <div className="flex items-center gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="tabular-nums truncate text-[16px] font-semibold text-grey-900">
-            {roomLabel}
-            {room.isSpecialRoom && (
-              <span className="ml-1.5 text-[13px] font-normal text-grey-500">실습실</span>
-            )}
-            {badgeText && (
-              <span
-                className={`ml-1.5 inline-flex items-center rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold ${
-                  badgeIsRestricted
-                    ? 'bg-vermilion-soft text-vermilion'
-                    : 'bg-ochre-soft text-ochre'
-                }`}
-              >
-                {badgeText}
-                {extraBadgeCount > 0 ? ` +${extraBadgeCount}` : ''}
-              </span>
-            )}
-          </div>
-          <div className="mt-0.5 truncate text-[14px] text-grey-600">
-            <span className={`font-semibold ${statusColor}`}>{statusText}</span>
-            {detailText && <span> · {detailText}</span>}
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${statusDot}`} aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <div className="tabular-nums truncate text-[15px] font-bold text-grey-900">
+              {roomLabel}
+              {room.isSpecialRoom && (
+                <span className="ml-1.5 text-[12.5px] font-normal text-grey-500">실습실</span>
+              )}
+              {badgeText && (
+                <span
+                  className={`ml-1.5 inline-flex items-center rounded-full px-2 py-0.5 align-middle text-[11px] font-semibold ${
+                    badgeIsRestricted
+                      ? 'bg-vermilion-soft text-vermilion'
+                      : 'bg-ochre-soft text-ochre'
+                  }`}
+                >
+                  {badgeText}
+                  {extraBadgeCount > 0 ? ` +${extraBadgeCount}` : ''}
+                </span>
+              )}
+            </div>
+            <div className="mt-0.5 truncate text-[12.5px] text-grey-600">{detailText}</div>
           </div>
         </div>
 
         {rightText && (
-          <div
-            className={`tabular-nums shrink-0 text-right text-[15px] font-semibold ${rightColor}`}
-          >
+          <div className={`tabular-nums shrink-0 text-right text-[14.5px] ${rightColor}`}>
             {rightText}
           </div>
         )}

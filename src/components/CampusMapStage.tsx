@@ -510,12 +510,14 @@ export function CampusMapStage({
                 style={{
                   left: `${node.x}%`,
                   top: `${node.y}%`,
-                  transform: `translate(-50%, -92%) scale(${
+                  transform: `translate(-50%, ${node.tier === 'minor' && !forceNamed ? '-50%' : '-92%'}) scale(${
                     pinCounterScale * (isSelected ? 1.08 : isHovered ? 1.04 : 1)
                   })`,
                 }}
                 aria-label={`${node.shortLabel} 빈 강의실 ${stats.empty}곳 (전체 ${stats.total}곳)`}
-                className={`group absolute flex cursor-pointer flex-col items-center focus:outline-none ${
+                className={`group absolute flex cursor-pointer flex-col items-center justify-center focus:outline-none ${
+                  node.tier === 'minor' && !forceNamed ? 'min-h-[44px] min-w-[44px]' : ''
+                } ${
                   isSelected ? 'z-30' : isHovered ? 'z-25' : node.tier === 'major' ? 'z-20' : 'z-15'
                 } ${dimmed ? 'opacity-72 hover:opacity-100' : 'opacity-100'}`}
               >
@@ -542,7 +544,7 @@ export function CampusMapStage({
             bottom: 'calc(var(--mobile-sheet-covered, 20px) + 12px)',
             opacity: 'var(--mobile-controls-opacity, 1)',
           }}
-          className={`absolute right-3 z-30 flex items-center rounded-full bg-white/90 p-1 shadow-[0_3px_14px_rgba(25,31,40,0.1)] ring-1 ring-black/6 backdrop-blur-md lg:right-4 lg:!bottom-4 lg:!opacity-100 ${
+          className={`glass-pill absolute right-3 z-30 flex items-center rounded-full p-1 lg:right-[428px] lg:!bottom-4 lg:!opacity-100 xl:right-[456px] ${
             isSheetDragging
               ? 'transition-none'
               : 'transition-[bottom,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
