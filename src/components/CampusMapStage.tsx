@@ -51,8 +51,9 @@ function clampPan(
   content: HTMLElement | null,
 ): MapPan {
   if (zoom <= PAN_LOCK_ZOOM) return { x: 0, y: 0 };
-  const stageW = stage?.clientWidth ?? 0;
-  const stageH = stage?.clientHeight ?? 0;
+  const visibleArea = content?.parentElement;
+  const stageW = visibleArea?.clientWidth ?? stage?.clientWidth ?? 0;
+  const stageH = visibleArea?.clientHeight ?? stage?.clientHeight ?? 0;
   const baseW = content?.offsetWidth ?? 0;
   const baseH = content?.offsetHeight ?? 0;
 
@@ -379,21 +380,22 @@ export function CampusMapStage({
         style={{
           transform: 'translate3d(0, var(--mobile-map-shift, 0px), 0)',
         }}
-        className={`flex h-full w-full items-center justify-center lg:!transform-none ${
+        className={`h-full w-full lg:!transform-none lg:pr-[416px] xl:pr-[444px] ${
           isSheetDragging
             ? 'transition-none'
             : 'transition-transform duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)]'
         }`}
       >
-        <div
-          ref={contentRef}
-          style={{
-            transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-          }}
-          className={`relative aspect-[1800/1005] w-full max-w-[1180px] shrink-0 ${
-            isDragging ? '' : 'transition-transform duration-150 ease-out'
-          }`}
-        >
+        <div className="flex h-full w-full items-center justify-center">
+          <div
+            ref={contentRef}
+            style={{
+              transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
+            }}
+            className={`relative aspect-[1800/1005] w-full max-w-[1180px] shrink-0 ${
+              isDragging ? '' : 'transition-transform duration-150 ease-out'
+            }`}
+          >
           <img
             src={`${import.meta.env.BASE_URL}campus-map-official-3d.webp`}
             alt="아주대학교 3D 캠퍼스 미니어처 지도"
@@ -532,6 +534,7 @@ export function CampusMapStage({
               </button>
             );
           })}
+          </div>
         </div>
       </div>
 
