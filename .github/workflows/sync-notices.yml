@@ -20,7 +20,8 @@ concurrency:
 
 jobs:
   sync-notices:
-    runs-on: ubuntu-latest
+    # 아주대 사이트가 GitHub 리눅스·윈도우 실행기(Azure IP)에서는 접속이 막혀 macOS 실행기를 사용합니다.
+    runs-on: macos-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
