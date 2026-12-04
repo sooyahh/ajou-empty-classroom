@@ -36,9 +36,7 @@ export function AjouAuthInlineBox({
       <div className="flex items-center justify-between gap-2 rounded-[16px] border border-sage-border/70 bg-sage-soft/90 px-3.5 py-2.5 text-[12.5px]">
         <div className="flex min-w-0 items-center gap-2 text-sage">
           <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.9} />
-          <span className="truncate font-bold">
-            아주대 인증됨 · {maskAjouEmail(session.email)}
-          </span>
+          <span className="truncate font-bold">아주대 인증됨 · {maskAjouEmail(session.email)}</span>
         </div>
         <button
           type="button"

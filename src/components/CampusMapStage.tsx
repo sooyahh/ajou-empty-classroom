@@ -225,7 +225,15 @@ export function CampusMapStage({
       );
       const center = layoutCenterOf(contentRef.current);
       const raw = center
-        ? panKeepingFocus(prevZoom, prevPan, nextZoom, event.clientX, event.clientY, center.x, center.y)
+        ? panKeepingFocus(
+            prevZoom,
+            prevPan,
+            nextZoom,
+            event.clientX,
+            event.clientY,
+            center.x,
+            center.y,
+          )
         : prevPan;
       const nextPan = clampPan(raw.x, raw.y, nextZoom, stageRef.current, contentRef.current);
       if (
@@ -361,7 +369,8 @@ export function CampusMapStage({
 
   const hasSelection = selectedBuilding !== 'all';
   const pinCounterScale = 1 / Math.pow(zoom, 0.42);
-  const showReset = Math.abs(zoom - DEFAULT_ZOOM) > 0.02 || hasSelection || pan.x !== 0 || pan.y !== 0;
+  const showReset =
+    Math.abs(zoom - DEFAULT_ZOOM) > 0.02 || hasSelection || pan.x !== 0 || pan.y !== 0;
 
   return (
     <div
@@ -396,144 +405,152 @@ export function CampusMapStage({
               isDragging ? '' : 'transition-transform duration-150 ease-out'
             }`}
           >
-          <img
-            src={`${import.meta.env.BASE_URL}campus-map-official-3d.webp`}
-            alt="아주대학교 3D 캠퍼스 미니어처 지도"
-            draggable={false}
-            style={{
-              WebkitMaskImage:
-                'linear-gradient(to bottom, transparent 0%, black 2.5%, black 97.5%, transparent 100%), linear-gradient(to right, transparent 0%, black 2.5%, black 97.5%, transparent 100%)',
-              WebkitMaskComposite: 'source-in',
-              maskImage:
-                'linear-gradient(to bottom, transparent 0%, black 2.5%, black 97.5%, transparent 100%), linear-gradient(to right, transparent 0%, black 2.5%, black 97.5%, transparent 100%)',
-              maskComposite: 'intersect',
-            }}
-            className="map-image pointer-events-none block h-full w-full object-contain select-none"
-          />
-
-          {/* Non-interactive Campus Orientation Landmarks (Desktop / Tablet) */}
-          {CAMPUS_LANDMARKS.map((lm) => (
-            <div
-              key={lm.id}
+            <img
+              src={`${import.meta.env.BASE_URL}campus-map-official-3d.webp`}
+              alt="아주대학교 3D 캠퍼스 미니어처 지도"
+              draggable={false}
               style={{
-                left: `${lm.x}%`,
-                top: `${lm.y}%`,
-                transform: `translate(-50%, -50%) scale(${pinCounterScale})`,
+                WebkitMaskImage:
+                  'linear-gradient(to bottom, transparent 0%, black 2.5%, black 97.5%, transparent 100%), linear-gradient(to right, transparent 0%, black 2.5%, black 97.5%, transparent 100%)',
+                WebkitMaskComposite: 'source-in',
+                maskImage:
+                  'linear-gradient(to bottom, transparent 0%, black 2.5%, black 97.5%, transparent 100%), linear-gradient(to right, transparent 0%, black 2.5%, black 97.5%, transparent 100%)',
+                maskComposite: 'intersect',
               }}
-              className="pointer-events-none absolute z-10 hidden rounded-full bg-[#2B302C]/55 px-2 py-0.5 text-[10px] font-medium tracking-tight whitespace-nowrap text-on-color/95 backdrop-blur-[2px] sm:block"
-            >
-              {lm.label}
-            </div>
-          ))}
+              className="map-image pointer-events-none block h-full w-full object-contain select-none"
+            />
 
-          {/* Interactive Classroom Building Markers */}
-          {CAMPUS_MAP_NODES.map((node) => {
-            const stats = buildingStats[node.code];
-            if (!stats) return null;
+            {/* Non-interactive Campus Orientation Landmarks (Desktop / Tablet) */}
+            {CAMPUS_LANDMARKS.map((lm) => (
+              <div
+                key={lm.id}
+                style={{
+                  left: `${lm.x}%`,
+                  top: `${lm.y}%`,
+                  transform: `translate(-50%, -50%) scale(${pinCounterScale})`,
+                }}
+                className="pointer-events-none absolute z-10 hidden rounded-full bg-[#2B302C]/55 px-2 py-0.5 text-[10px] font-medium tracking-tight whitespace-nowrap text-on-color/95 backdrop-blur-[2px] sm:block"
+              >
+                {lm.label}
+              </div>
+            ))}
 
-            const isSelected = selectedBuilding === node.code;
-            const isHovered = hoveredCode === node.code;
-            const tone = getEmptyTone(stats.empty, stats.total);
-            const dimmed = hasSelection && !isSelected && !isHovered;
-            const forceNamed = isSelected || isHovered;
-            const minorNumbersVisible = zoom >= MINOR_LABEL_ZOOM;
-            // major: 이름 핀 / minor: 기본은 초소형 점, 줌인 시 숫자만, 선택·호버 시 이름 핀
-            const isCompactMajor = node.tier === 'major' && node.mobileCompact;
+            {/* Interactive Classroom Building Markers */}
+            {CAMPUS_MAP_NODES.map((node) => {
+              const stats = buildingStats[node.code];
+              if (!stats) return null;
 
-            const namedPin = (
-              <>
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11.5px] font-semibold whitespace-nowrap tabular-nums shadow-[var(--shadow-pin)] sm:gap-1.5 sm:px-2 sm:py-1 sm:text-[12px] ${
-                    isSelected
-                      ? 'bg-brand text-on-color shadow-[0_8px_22px_rgba(26,115,232,0.42)] ring-2 ring-on-color'
-                      : 'bg-[rgba(255,255,255,0.94)] text-[#111827]'
-                  }`}
-                >
-                  <i
-                    aria-hidden="true"
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                      isSelected ? 'bg-on-color' : TONE_DOT[tone]
-                    }`}
-                  />
-                  <span className="sm:hidden">{isSelected ? node.shortLabel : node.mobileLabel}</span>
-                  <span className="hidden sm:inline">{node.shortLabel}</span>
+              const isSelected = selectedBuilding === node.code;
+              const isHovered = hoveredCode === node.code;
+              const tone = getEmptyTone(stats.empty, stats.total);
+              const dimmed = hasSelection && !isSelected && !isHovered;
+              const forceNamed = isSelected || isHovered;
+              const minorNumbersVisible = zoom >= MINOR_LABEL_ZOOM;
+              // major: 이름 핀 / minor: 기본은 초소형 점, 줌인 시 숫자만, 선택·호버 시 이름 핀
+              const isCompactMajor = node.tier === 'major' && node.mobileCompact;
+
+              const namedPin = (
+                <>
                   <span
-                    className={`font-bold tabular-nums ${
-                      isSelected ? 'text-on-color' : TONE_TEXT[tone]
+                    className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11.5px] font-semibold whitespace-nowrap tabular-nums shadow-[var(--shadow-pin)] sm:gap-1.5 sm:px-2 sm:py-1 sm:text-[12px] ${
+                      isSelected
+                        ? 'bg-brand text-on-color shadow-[0_8px_22px_rgba(26,115,232,0.42)] ring-2 ring-on-color'
+                        : 'bg-[rgba(255,255,255,0.94)] text-[#111827]'
                     }`}
                   >
-                    {stats.empty}
+                    <i
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        isSelected ? 'bg-on-color' : TONE_DOT[tone]
+                      }`}
+                    />
+                    <span className="sm:hidden">
+                      {isSelected ? node.shortLabel : node.mobileLabel}
+                    </span>
+                    <span className="hidden sm:inline">{node.shortLabel}</span>
+                    <span
+                      className={`font-bold tabular-nums ${
+                        isSelected ? 'text-on-color' : TONE_TEXT[tone]
+                      }`}
+                    >
+                      {stats.empty}
+                    </span>
                   </span>
-                </span>
+                  <span
+                    aria-hidden="true"
+                    className={`-mt-1 h-1.5 w-1.5 rotate-45 ${
+                      isSelected ? 'bg-brand' : 'bg-white shadow-[1px_1px_2px_rgba(0,0,0,0.12)]'
+                    }`}
+                  />
+                </>
+              );
+
+              const whisperDot = (
                 <span
+                  title={`${node.shortLabel} (${stats.empty}/${stats.total})`}
                   aria-hidden="true"
-                  className={`-mt-1 h-1.5 w-1.5 rotate-45 ${
-                    isSelected ? 'bg-brand' : 'bg-white shadow-[1px_1px_2px_rgba(0,0,0,0.12)]'
-                  }`}
+                  className={`block h-1.5 w-1.5 rounded-full opacity-65 shadow-[0_0_0_2px_rgba(255,255,255,0.75)] ${TONE_DOT[tone]}`}
                 />
-              </>
-            );
+              );
 
-            const whisperDot = (
-              <span
-                title={`${node.shortLabel} (${stats.empty}/${stats.total})`}
-                aria-hidden="true"
-                className={`block h-1.5 w-1.5 rounded-full opacity-65 shadow-[0_0_0_2px_rgba(255,255,255,0.75)] ${TONE_DOT[tone]}`}
-              />
-            );
-
-            const numberBadge = (
-              <span
-                title={`${node.shortLabel} (${stats.empty}/${stats.total})`}
-                className={`tabular-nums inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[rgba(255,255,255,0.94)] px-1.5 text-[10px] font-bold shadow-[var(--shadow-pin)] ${TONE_TEXT[tone]}`}
-              >
-                {stats.empty}
-              </span>
-            );
-
-            const renderPin = (preferNamed: boolean, allowCompactNumber: boolean) => {
-              if (forceNamed || preferNamed) return namedPin;
-              if (allowCompactNumber && minorNumbersVisible) return numberBadge;
-              if (node.tier === 'minor' || isCompactMajor) return whisperDot;
-              return namedPin;
-            };
-
-            return (
-              <button
-                key={node.code}
-                type="button"
-                onMouseEnter={() => setHoveredCode(node.code)}
-                onMouseLeave={() => setHoveredCode((prev) => (prev === node.code ? null : prev))}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (dragRef.current.moved) return;
-                  onSelectBuilding(isSelected ? 'all' : node.code);
-                }}
-                style={{
-                  left: `${node.x}%`,
-                  top: `${node.y}%`,
-                  transform: `translate(-50%, ${node.tier === 'minor' && !forceNamed ? '-50%' : '-92%'}) scale(${
-                    pinCounterScale * (isSelected ? 1.08 : isHovered ? 1.04 : 1)
-                  })`,
-                }}
-                aria-label={`${node.shortLabel} 빈 강의실 ${stats.empty}곳 (전체 ${stats.total}곳)`}
-                className={`group absolute flex cursor-pointer flex-col items-center justify-center focus:outline-none ${
-                  node.tier === 'minor' && !forceNamed ? 'min-h-[44px] min-w-[44px]' : ''
-                } ${
-                  isSelected ? 'z-30' : isHovered ? 'z-25' : node.tier === 'major' ? 'z-20' : 'z-15'
-                } ${dimmed ? 'opacity-72 hover:opacity-100' : 'opacity-100'}`}
-              >
-                {/* Mobile representation (< sm) */}
-                <span className="flex flex-col items-center sm:hidden">
-                  {renderPin(node.tier === 'major' && !node.mobileCompact, true)}
+              const numberBadge = (
+                <span
+                  title={`${node.shortLabel} (${stats.empty}/${stats.total})`}
+                  className={`tabular-nums inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[rgba(255,255,255,0.94)] px-1.5 text-[10px] font-bold shadow-[var(--shadow-pin)] ${TONE_TEXT[tone]}`}
+                >
+                  {stats.empty}
                 </span>
-                {/* Desktop / Tablet representation (>= sm) */}
-                <span className="hidden sm:flex sm:flex-col sm:items-center">
-                  {renderPin(node.tier === 'major', true)}
-                </span>
-              </button>
-            );
-          })}
+              );
+
+              const renderPin = (preferNamed: boolean, allowCompactNumber: boolean) => {
+                if (forceNamed || preferNamed) return namedPin;
+                if (allowCompactNumber && minorNumbersVisible) return numberBadge;
+                if (node.tier === 'minor' || isCompactMajor) return whisperDot;
+                return namedPin;
+              };
+
+              return (
+                <button
+                  key={node.code}
+                  type="button"
+                  onMouseEnter={() => setHoveredCode(node.code)}
+                  onMouseLeave={() => setHoveredCode((prev) => (prev === node.code ? null : prev))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (dragRef.current.moved) return;
+                    onSelectBuilding(isSelected ? 'all' : node.code);
+                  }}
+                  style={{
+                    left: `${node.x}%`,
+                    top: `${node.y}%`,
+                    transform: `translate(-50%, ${node.tier === 'minor' && !forceNamed ? '-50%' : '-92%'}) scale(${
+                      pinCounterScale * (isSelected ? 1.08 : isHovered ? 1.04 : 1)
+                    })`,
+                  }}
+                  aria-label={`${node.shortLabel} 빈 강의실 ${stats.empty}곳 (전체 ${stats.total}곳)`}
+                  className={`group absolute flex cursor-pointer flex-col items-center justify-center focus:outline-none ${
+                    node.tier === 'minor' && !forceNamed ? 'min-h-[44px] min-w-[44px]' : ''
+                  } ${
+                    isSelected
+                      ? 'z-30'
+                      : isHovered
+                        ? 'z-25'
+                        : node.tier === 'major'
+                          ? 'z-20'
+                          : 'z-15'
+                  } ${dimmed ? 'opacity-72 hover:opacity-100' : 'opacity-100'}`}
+                >
+                  {/* Mobile representation (< sm) */}
+                  <span className="flex flex-col items-center sm:hidden">
+                    {renderPin(node.tier === 'major' && !node.mobileCompact, true)}
+                  </span>
+                  {/* Desktop / Tablet representation (>= sm) */}
+                  <span className="hidden sm:flex sm:flex-col sm:items-center">
+                    {renderPin(node.tier === 'major', true)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

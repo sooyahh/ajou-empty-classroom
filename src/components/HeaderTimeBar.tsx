@@ -186,7 +186,9 @@ export function TimeSelector({
             aria-hidden="true"
           />
           <span className="tabular-nums truncate">
-            {isLive ? `지금 ${timeStr}` : `${formatKoreanDate(selectedDate, selectedDay).replace(/요일$/, '')} ${timeStr}`}
+            {isLive
+              ? `지금 ${timeStr}`
+              : `${formatKoreanDate(selectedDate, selectedDay).replace(/요일$/, '')} ${timeStr}`}
           </span>
           <ChevronDown
             className={`h-3.5 w-3.5 shrink-0 transition-transform ${

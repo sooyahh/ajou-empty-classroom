@@ -1,5 +1,9 @@
 import type { CommunitySchedule, LiveReport } from '../types/timetable';
-import { computeScheduleExpiresAt, getRequiredConfirmations, REPORT_HIDE_THRESHOLD } from './availability';
+import {
+  computeScheduleExpiresAt,
+  getRequiredConfirmations,
+  REPORT_HIDE_THRESHOLD,
+} from './availability';
 
 const CLIENT_TOKEN_KEY = 'ajou_client_token_v1';
 const LOCAL_STORAGE_COMMUNITY_KEY = 'ajou_community_fallback_v1';

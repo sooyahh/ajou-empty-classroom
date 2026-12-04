@@ -26,8 +26,7 @@ const FREE_CHIPS: readonly (readonly [MinFreeFilter, string])[] = [
   ['rest', '오늘 계속 비는 곳'],
 ];
 
-const CHIP_BASE =
-  'tactile-press h-9 shrink-0 rounded-full px-3.5 text-[13.5px] font-semibold';
+const CHIP_BASE = 'tactile-press h-9 shrink-0 rounded-full px-3.5 text-[13.5px] font-semibold';
 const CHIP_OFF = 'bg-white/65 text-grey-800 ring-1 ring-white/80 hover:bg-white/85';
 const CHIP_ON = 'bg-filter text-filter-text';
 

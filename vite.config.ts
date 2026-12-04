@@ -251,7 +251,8 @@ function localCommunityApiPlugin(): Plugin {
               });
               if (!ok) {
                 return sendJson(res, 400, {
-                  error: 'AI 증빙 검수 결과가 만료됐거나 입력 내용과 달라요. 증빙을 다시 확인해 주세요.',
+                  error:
+                    'AI 증빙 검수 결과가 만료됐거나 입력 내용과 달라요. 증빙을 다시 확인해 주세요.',
                 });
               }
             }
@@ -261,7 +262,9 @@ function localCommunityApiPlugin(): Plugin {
               status: verificationMethod === 'AI_PROOF' ? 'APPROVED' : 'PENDING',
               verificationMethod,
               proofSummary:
-                verificationMethod === 'AI_PROOF' ? String(body.proofSummary ?? '').slice(0, 160) : '',
+                verificationMethod === 'AI_PROOF'
+                  ? String(body.proofSummary ?? '').slice(0, 160)
+                  : '',
               reportCount: 0,
               confirmedBy: [],
               reportedBy: [],

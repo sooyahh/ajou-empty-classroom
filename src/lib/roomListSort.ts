@@ -45,8 +45,7 @@ export function compareRoomsForList(a: RoomListSortItem, b: RoomListSortItem): n
   }
   if (ra === 2) {
     return (
-      (a.availability.currentEndsInMinutes ?? 9999) -
-      (b.availability.currentEndsInMinutes ?? 9999)
+      (a.availability.currentEndsInMinutes ?? 9999) - (b.availability.currentEndsInMinutes ?? 9999)
     );
   }
   return b.availability.freeMinutes - a.availability.freeMinutes;

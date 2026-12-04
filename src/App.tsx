@@ -426,7 +426,6 @@ export default function App() {
     ],
   );
 
-
   const favoriteItems = useMemo(
     () => evaluatedRooms.filter((item) => favoriteIdSet.has(item.room.id)),
     [evaluatedRooms, favoriteIdSet],

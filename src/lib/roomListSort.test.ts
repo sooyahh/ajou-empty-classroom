@@ -31,15 +31,29 @@ function item(
 
 describe('compareRoomsForList', () => {
   it('puts special/lab rooms after regular rooms even when labs are empty and regulars are occupied', () => {
-    const emptyLab = item('lab', { special: true, status: 'EMPTY', isFreeRestOfDay: true, freeMinutes: 600 });
-    const occupiedRegular = item('reg', { special: false, status: 'OCCUPIED', currentEndsInMinutes: 30 });
+    const emptyLab = item('lab', {
+      special: true,
+      status: 'EMPTY',
+      isFreeRestOfDay: true,
+      freeMinutes: 600,
+    });
+    const occupiedRegular = item('reg', {
+      special: false,
+      status: 'OCCUPIED',
+      currentEndsInMinutes: 30,
+    });
 
     const sorted = [emptyLab, occupiedRegular].sort(compareRoomsForList);
     expect(sorted.map((x) => x.id)).toEqual(['reg', 'lab']);
   });
 
   it('keeps empty regular rooms ahead of empty labs', () => {
-    const lab = item('lab', { special: true, status: 'EMPTY', isFreeRestOfDay: true, freeMinutes: 600 });
+    const lab = item('lab', {
+      special: true,
+      status: 'EMPTY',
+      isFreeRestOfDay: true,
+      freeMinutes: 600,
+    });
     const regular = item('reg', { special: false, status: 'EMPTY', freeMinutes: 30 });
 
     const sorted = [lab, regular].sort(compareRoomsForList);

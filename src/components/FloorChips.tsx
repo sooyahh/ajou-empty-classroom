@@ -20,9 +20,7 @@ export function FloorChips({ floors, selected, onSelect, className = '' }: Floor
         : 'bg-white/65 text-grey-800 ring-1 ring-white/80 hover:bg-white/85'
     }`;
   return (
-    <div
-      className={`scroll-fade-x flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar ${className}`}
-    >
+    <div className={`scroll-fade-x flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar ${className}`}>
       <button type="button" onClick={() => onSelect('all')} className={chip(selected === 'all')}>
         전체 층
       </button>

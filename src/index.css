@@ -142,11 +142,7 @@
   }
 
   :root[data-theme='dark'] .glass-sheet {
-    background: linear-gradient(
-      165deg,
-      rgba(30, 30, 36, 0.76) 0%,
-      rgba(23, 23, 28, 0.64) 100%
-    );
+    background: linear-gradient(165deg, rgba(30, 30, 36, 0.76) 0%, rgba(23, 23, 28, 0.64) 100%);
     border-color: rgba(255, 255, 255, 0.12);
     box-shadow:
       0 12px 36px rgba(0, 0, 0, 0.36),
@@ -155,11 +151,7 @@
   }
 
   :root[data-theme='dark'] .glass-pill {
-    background: linear-gradient(
-      180deg,
-      rgba(39, 39, 46, 0.8) 0%,
-      rgba(30, 30, 36, 0.68) 100%
-    );
+    background: linear-gradient(180deg, rgba(39, 39, 46, 0.8) 0%, rgba(30, 30, 36, 0.68) 100%);
     border-color: rgba(255, 255, 255, 0.14);
     box-shadow:
       0 6px 20px rgba(0, 0, 0, 0.3),

@@ -42,10 +42,7 @@ function matchesPolicyScope(
   return true;
 }
 
-function isPolicyConditionActive(
-  condition: RoomPolicyCondition,
-  ctx: PolicyEvalContext,
-): boolean {
+function isPolicyConditionActive(condition: RoomPolicyCondition, ctx: PolicyEvalContext): boolean {
   switch (condition.type) {
     case 'ALWAYS':
       return true;

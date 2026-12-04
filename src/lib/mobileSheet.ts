@@ -96,7 +96,10 @@ export function resolveNextSheetMode(params: {
   return bestMode;
 }
 
-export function computeMobileMapMetrics(stageHeight: number, sheetY: number): {
+export function computeMobileMapMetrics(
+  stageHeight: number,
+  sheetY: number,
+): {
   coveredPx: number;
   mapShiftPx: number;
   controlsOpacity: number;
