@@ -1,45 +1,12 @@
-import {
-  applySheetRubberBand,
-  computeMobileMapMetrics,
-  computeSheetSnapPoints,
-  resolveNextSheetMode,
-  type MobileSheetMode,
-} from './lib/mobileSheet';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { AlertCircle, AlertTriangle, ArrowLeft, ChevronRight, ShieldAlert } from 'lucide-react';
-import type {
-  Classroom,
-  BuildingClosure,
-  CommunitySchedule,
-  CourseSection,
-  CoursesDataset,
-  CustomTimeBlock,
-  DayKey,
-  ExamPeriod,
-  LiveReport,
-  LiveReportType,
-  MyFreeGap,
-  MyTimetableState,
-  NoticeEvent,
-  NoticeEventsDataset,
-  RoomAvailability,
-  TimetableDataset,
-} from './types/timetable';
-import {
-  computeDayFreeGaps,
-  createEmptyMyTimetable,
-  loadMyTimetable,
-  rankRoomsForGap,
-  saveMyTimetable,
-  syncMyTimetableWithCatalog,
-} from './lib/myTimetable';
+import type { Classroom, DayKey, MyFreeGap, RoomAvailability } from './types/timetable';
+import { computeDayFreeGaps, rankRoomsForGap } from './lib/myTimetable';
 import {
   evaluateRoomAvailability,
   findActiveExamPeriod,
   formatDateYmd,
   getDateForDayInSameWeek,
-  getDayKeyFromDate,
-  getDayKeyFromYmd,
   getMinutesFromDate,
   getPendingCommunitySchedulesForRoom,
   isActiveLiveReport,
@@ -59,20 +26,13 @@ import {
   getCampusWideInfoPolicies,
   type PolicyEvalContext,
 } from './lib/roomPolicy';
-import {
-  confirmCommunitySchedule,
-  deleteCommunitySchedule,
-  deleteLiveReport,
-  fetchCommunityState,
-  generateId,
-  getClientToken,
-  reportCommunitySchedule,
-  submitCommunitySchedule,
-  submitLiveReport,
-  upvoteLiveReport,
-  type CommunityStorageMode,
-} from './lib/communityStore';
-import { getValidAjouSession, type AjouAuthSession } from './lib/ajouAuth';
+import { useCampusData } from './hooks/useCampusData';
+import { useQueryTime } from './hooks/useQueryTime';
+import { useFavorites } from './hooks/useFavorites';
+import { useMyTimetable } from './hooks/useMyTimetable';
+import { useMobileSheet } from './hooks/useMobileSheet';
+import { useCommunityActions } from './hooks/useCommunityActions';
+
 import { HeaderTimeBar, TimeSelector } from './components/HeaderTimeBar';
 import { BuildingRatioSummary, RatioRing } from './components/RatioRing';
 import { FloorChips, collectFloors } from './components/FloorChips';
@@ -90,7 +50,6 @@ import { MyTimetableStrip } from './components/MyTimetableStrip';
 import { MyTimetableModal } from './components/MyTimetableModal';
 import { GapRecommendationPanel } from './components/GapRecommendationPanel';
 
-const FAVORITES_STORAGE_KEY = 'ajou_empty_favorites_v1';
 const GROUP_PREVIEW_COUNT = 5;
 
 const DESKTOP_DOCK_CHIPS: readonly (readonly [MinFreeFilter, string])[] = [
@@ -100,17 +59,6 @@ const DESKTOP_DOCK_CHIPS: readonly (readonly [MinFreeFilter, string])[] = [
   ['180', '3시간 이상'],
   ['rest', '오늘 계속'],
 ];
-
-function loadFavorites(): string[] {
-  try {
-    const raw = localStorage.getItem(FAVORITES_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 function matchesMinFreeFilter(availability: RoomAvailability, minFree: MinFreeFilter): boolean {
   if (minFree === 'all') return true;
@@ -123,24 +71,37 @@ function matchesMinFreeFilter(availability: RoomAvailability, minFree: MinFreeFi
 }
 
 export default function App() {
-  const [dataset, setDataset] = useState<TimetableDataset | null>(null);
-  const [noticeEvents, setNoticeEvents] = useState<NoticeEvent[]>([]);
-  const [examPeriods, setExamPeriods] = useState<ExamPeriod[]>([]);
-  const [buildingClosures, setBuildingClosures] = useState<BuildingClosure[]>([]);
-  const [liveReports, setLiveReports] = useState<LiveReport[]>([]);
-  const [communitySchedules, setCommunitySchedules] = useState<CommunitySchedule[]>([]);
-  const [storageMode, setStorageMode] = useState<CommunityStorageMode>('local-api');
-  const [ajouSession, setAjouSession] = useState<AjouAuthSession | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const clientToken = useMemo(() => getClientToken(), []);
+  const {
+    dataset,
+    noticeEvents,
+    examPeriods,
+    buildingClosures,
+    liveReports,
+    communitySchedules,
+    storageMode,
+    ajouSession,
+    setAjouSession,
+    loading,
+    error,
+    refreshCommunity,
+  } = useCampusData();
 
   // Date & Time state
-  const [isLive, setIsLive] = useState(true);
-  const [nowDate, setNowDate] = useState<Date>(() => new Date());
-  const [customDateYmd, setCustomDateYmd] = useState<string>(() => formatDateYmd(new Date()));
-  const [customMin, setCustomMin] = useState<number>(() => getMinutesFromDate(new Date()));
+  const {
+    isLive,
+    setIsLive,
+    nowDate,
+    setCustomDateYmd,
+    setCustomMin,
+    activeDateYmd,
+    activeDay,
+    activeMin,
+    handleSelectDate,
+    handleSelectDay,
+    handleChangeMinutes,
+    handleShiftMinutes,
+    handleResetLive,
+  } = useQueryTime();
 
   // Filters & search
   const [searchQuery, setSearchQuery] = useState('');
@@ -153,8 +114,7 @@ export default function App() {
   const [excludeRestricted, setExcludeRestricted] = useState(false);
 
   // Favorites, My Timetable & Modals
-  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavorites());
-  const [myTimetable, setMyTimetable] = useState<MyTimetableState>(() => loadMyTimetable());
+  const { favoriteIdSet, toggleFavorite } = useFavorites();
   const [showMyTimetableModal, setShowMyTimetableModal] = useState(false);
   const [activeGap, setActiveGap] = useState<MyFreeGap | null>(null);
   const [gapUseNowStart, setGapUseNowStart] = useState(true);
@@ -163,498 +123,38 @@ export default function App() {
   const [registerModalRoom, setRegisterModalRoom] = useState<Classroom | null | undefined>(
     undefined,
   );
-  const [mobileSheetMode, setMobileSheetMode] = useState<MobileSheetMode>('default');
-  const [isDraggingSheetHandle, setIsDraggingSheetHandle] = useState(false);
-  const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.matchMedia('(max-width: 1023px)').matches : false,
-  );
-  const [stageHeight, setStageHeight] = useState(() =>
-    typeof window !== 'undefined' ? Math.max(420, window.innerHeight) : 640,
-  );
+  const {
+    myTimetable,
+    handleAddCourse,
+    handleRemoveCourse,
+    handleAddCustomBlock,
+    handleRemoveCustomBlock,
+    handleClearMyTimetable,
+    handleApplyImportedTimetable,
+    handleSyncCatalog,
+  } = useMyTimetable(dataset?.semesterCode, setActiveGap);
 
-  const mobileStageRef = useRef<HTMLDivElement | null>(null);
-  const sheetRef = useRef<HTMLElement | null>(null);
-  const listScrollRef = useRef<HTMLDivElement | null>(null);
-  const sheetYRef = useRef(0);
-  const mobileSheetModeRef = useRef<MobileSheetMode>(mobileSheetMode);
-  mobileSheetModeRef.current = mobileSheetMode;
-
-  const sheetDragRef = useRef<{
-    active: boolean;
-    pointerId: number | null;
-    source: 'handle' | 'header';
-    startX: number;
-    startY: number;
-    startSheetY: number;
-    lockedAxis: 'x' | 'y' | null;
-    moved: boolean;
-    lastY: number;
-    lastTime: number;
-    velocityY: number;
-    startMode: MobileSheetMode;
-  }>({
-    active: false,
-    pointerId: null,
-    source: 'handle',
-    startX: 0,
-    startY: 0,
-    startSheetY: 0,
-    lockedAxis: null,
-    moved: false,
-    lastY: 0,
-    lastTime: 0,
-    velocityY: 0,
-    startMode: 'default',
-  });
-
-  const sheetSnapPoints = useMemo(() => computeSheetSnapPoints(stageHeight), [stageHeight]);
-
-  const applySheetYToDom = useCallback(
-    (y: number) => {
-      if (!isMobileViewport) return;
-      if (sheetRef.current) {
-        sheetRef.current.style.transform = `translate3d(0, ${y}px, 0)`;
-      }
-      if (mobileStageRef.current) {
-        const { coveredPx, mapShiftPx, controlsOpacity } = computeMobileMapMetrics(stageHeight, y);
-        mobileStageRef.current.style.setProperty('--mobile-sheet-covered', `${coveredPx}px`);
-        mobileStageRef.current.style.setProperty('--mobile-map-shift', `${mapShiftPx}px`);
-        mobileStageRef.current.style.setProperty('--mobile-controls-opacity', `${controlsOpacity}`);
-      }
-    },
-    [isMobileViewport, stageHeight],
-  );
-
-  useEffect(() => {
-    const mql = window.matchMedia('(max-width: 1023px)');
-    const onChange = () => setIsMobileViewport(mql.matches);
-    onChange();
-    mql.addEventListener('change', onChange);
-    return () => mql.removeEventListener('change', onChange);
-  }, []);
-
-  useEffect(() => {
-    if (!isMobileViewport || loading) return;
-    const el = mobileStageRef.current;
-    if (!el) return;
-    const measure = () => {
-      if (el.clientHeight > 0) setStageHeight(el.clientHeight);
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [isMobileViewport, loading]);
-
-  useEffect(() => {
-    if (!isMobileViewport) {
-      sheetRef.current?.style.removeProperty('transform');
-      if (mobileStageRef.current) {
-        mobileStageRef.current.style.removeProperty('--mobile-sheet-covered');
-        mobileStageRef.current.style.removeProperty('--mobile-map-shift');
-        mobileStageRef.current.style.removeProperty('--mobile-controls-opacity');
-      }
-      return;
-    }
-    // 로딩이 끝나 시트가 마운트된 뒤에 스냅을 적용해야 한다.
-    // (풀블리드 전환 후 stageHeight가 초기값과 같아도 이 effect가 다시 돌도록 loading을 deps에 포함한다.)
-    if (loading || isDraggingSheetHandle) return;
-    const targetY = sheetSnapPoints[mobileSheetMode];
-    sheetYRef.current = targetY;
-    applySheetYToDom(targetY);
-  }, [
-    isMobileViewport,
-    loading,
+  const {
     mobileSheetMode,
-    sheetSnapPoints,
+    setMobileSheetMode,
+    mobileSheetModeRef,
     isDraggingSheetHandle,
-    applySheetYToDom,
-  ]);
+    isMobileViewport,
+    stageHeight,
+    mobileStageRef,
+    sheetRef,
+    listScrollRef,
+    handleSheetHandlePointerDown,
+    handleSheetHeaderPointerDown,
+    handleSheetPointerMove,
+    handleSheetPointerEnd,
+    handleSheetHandleKeyDown,
+  } = useMobileSheet(loading);
 
-  const handleSheetHandlePointerDown = useCallback(
-    (e: React.PointerEvent<HTMLButtonElement>) => {
-      if (!isMobileViewport || e.button !== 0) return;
-      sheetDragRef.current = {
-        active: true,
-        pointerId: e.pointerId,
-        source: 'handle',
-        startX: e.clientX,
-        startY: e.clientY,
-        startSheetY: sheetYRef.current,
-        lockedAxis: 'y',
-        moved: false,
-        lastY: e.clientY,
-        lastTime: performance.now(),
-        velocityY: 0,
-        startMode: mobileSheetModeRef.current,
-      };
-      setIsDraggingSheetHandle(true);
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // ignore
-      }
-    },
-    [isMobileViewport],
-  );
-
-  const handleSheetHeaderPointerDown = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!isMobileViewport || e.button !== 0) return;
-      sheetDragRef.current = {
-        active: true,
-        pointerId: e.pointerId,
-        source: 'header',
-        startX: e.clientX,
-        startY: e.clientY,
-        startSheetY: sheetYRef.current,
-        lockedAxis: null,
-        moved: false,
-        lastY: e.clientY,
-        lastTime: performance.now(),
-        velocityY: 0,
-        startMode: mobileSheetModeRef.current,
-      };
-    },
-    [isMobileViewport],
-  );
-
-  const handleSheetPointerMove = useCallback(
-    (e: React.PointerEvent<HTMLElement>) => {
-      const drag = sheetDragRef.current;
-      if (!drag.active || drag.pointerId !== e.pointerId) return;
-
-      const dx = e.clientX - drag.startX;
-      const dy = e.clientY - drag.startY;
-
-      if (drag.lockedAxis === null) {
-        if (Math.hypot(dx, dy) < 6) return;
-        if (Math.abs(dx) >= Math.abs(dy)) {
-          drag.lockedAxis = 'x';
-          drag.active = false;
-          return;
-        }
-        drag.lockedAxis = 'y';
-        drag.startY = e.clientY;
-        drag.startSheetY = sheetYRef.current;
-        drag.lastY = e.clientY;
-        drag.lastTime = performance.now();
-        setIsDraggingSheetHandle(true);
-        if (dy > 0 && document.activeElement instanceof HTMLElement) {
-          document.activeElement.blur();
-        }
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {
-          // ignore
-        }
-      }
-
-      if (drag.lockedAxis !== 'y') return;
-      if (Math.abs(e.clientY - drag.startY) > 6) {
-        drag.moved = true;
-      }
-
-      const now = performance.now();
-      const dt = Math.max(1, now - drag.lastTime);
-      const instantV = (e.clientY - drag.lastY) / dt;
-      drag.velocityY = drag.velocityY * 0.35 + instantV * 0.65;
-      drag.lastY = e.clientY;
-      drag.lastTime = now;
-
-      const rawY = drag.startSheetY + (e.clientY - drag.startY);
-      const nextY = applySheetRubberBand(rawY, sheetSnapPoints.expanded, sheetSnapPoints.collapsed);
-      sheetYRef.current = nextY;
-      applySheetYToDom(nextY);
-    },
-    [applySheetYToDom, sheetSnapPoints],
-  );
-
-  const handleSheetPointerEnd = useCallback(
-    (e: React.PointerEvent<HTMLElement>) => {
-      const drag = sheetDragRef.current;
-      if (!drag.active || drag.pointerId !== e.pointerId) return;
-      drag.active = false;
-
-      try {
-        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.releasePointerCapture(e.pointerId);
-        }
-      } catch {
-        // ignore
-      }
-
-      if (drag.lockedAxis !== 'y') return;
-
-      setIsDraggingSheetHandle(false);
-      let nextMode: MobileSheetMode;
-      if (drag.source === 'handle' && !drag.moved) {
-        nextMode = drag.startMode === 'default' ? 'collapsed' : 'default';
-      } else {
-        nextMode = resolveNextSheetMode({
-          currentY: sheetYRef.current,
-          startMode: drag.startMode,
-          velocityY: drag.velocityY,
-          snapPoints: sheetSnapPoints,
-        });
-      }
-      setMobileSheetMode(nextMode);
-      sheetYRef.current = sheetSnapPoints[nextMode];
-      applySheetYToDom(sheetYRef.current);
-    },
-    [applySheetYToDom, sheetSnapPoints],
-  );
-
-  const handleSheetHandleKeyDown = useCallback((e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      setMobileSheetMode((prev) => (prev === 'default' ? 'collapsed' : 'default'));
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!isMobileViewport || loading) return;
-    const el = listScrollRef.current;
-    if (!el) return;
-
-    const touchState = {
-      active: false,
-      startX: 0,
-      startY: 0,
-      startSheetY: 0,
-      locked: null as 'scroll' | 'sheet' | null,
-      lastY: 0,
-      lastTime: 0,
-      velocityY: 0,
-      startMode: 'default' as MobileSheetMode,
-    };
-
-    const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1) return;
-      const t = e.touches[0];
-      touchState.active = true;
-      touchState.startX = t.clientX;
-      touchState.startY = t.clientY;
-      touchState.startSheetY = sheetYRef.current;
-      touchState.locked = null;
-      touchState.lastY = t.clientY;
-      touchState.lastTime = performance.now();
-      touchState.velocityY = 0;
-      touchState.startMode = mobileSheetModeRef.current;
-    };
-
-    const onTouchMove = (e: TouchEvent) => {
-      if (!touchState.active || e.touches.length !== 1) return;
-      const t = e.touches[0];
-      const dx = t.clientX - touchState.startX;
-      const dy = t.clientY - touchState.startY;
-
-      if (touchState.locked === null) {
-        if (Math.hypot(dx, dy) < 8) return;
-        if (Math.abs(dx) >= Math.abs(dy)) {
-          touchState.locked = 'scroll';
-          return;
-        }
-        const pullingDownAtTop = el.scrollTop <= 0 && dy > 0;
-        const pullingUpWhenNotExpanded = mobileSheetModeRef.current !== 'expanded' && dy < 0;
-        if (pullingDownAtTop || pullingUpWhenNotExpanded) {
-          touchState.locked = 'sheet';
-          touchState.startY = t.clientY;
-          touchState.startSheetY = sheetYRef.current;
-          touchState.lastY = t.clientY;
-          touchState.lastTime = performance.now();
-          setIsDraggingSheetHandle(true);
-        } else {
-          touchState.locked = 'scroll';
-          return;
-        }
-      }
-
-      if (touchState.locked === 'sheet') {
-        e.preventDefault();
-        const now = performance.now();
-        const dt = Math.max(1, now - touchState.lastTime);
-        const instantV = (t.clientY - touchState.lastY) / dt;
-        touchState.velocityY = touchState.velocityY * 0.35 + instantV * 0.65;
-        touchState.lastY = t.clientY;
-        touchState.lastTime = now;
-
-        const rawY = touchState.startSheetY + (t.clientY - touchState.startY);
-        const nextY = applySheetRubberBand(
-          rawY,
-          sheetSnapPoints.expanded,
-          sheetSnapPoints.collapsed,
-        );
-        sheetYRef.current = nextY;
-        applySheetYToDom(nextY);
-      }
-    };
-
-    const onTouchEnd = () => {
-      if (!touchState.active) return;
-      touchState.active = false;
-      if (touchState.locked === 'sheet') {
-        setIsDraggingSheetHandle(false);
-        const nextMode = resolveNextSheetMode({
-          currentY: sheetYRef.current,
-          startMode: touchState.startMode,
-          velocityY: touchState.velocityY,
-          snapPoints: sheetSnapPoints,
-        });
-        setMobileSheetMode(nextMode);
-        sheetYRef.current = sheetSnapPoints[nextMode];
-        applySheetYToDom(sheetYRef.current);
-      }
-    };
-
-    el.addEventListener('touchstart', onTouchStart, { passive: true });
-    el.addEventListener('touchmove', onTouchMove, { passive: false });
-    el.addEventListener('touchend', onTouchEnd, { passive: true });
-    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
-
-    return () => {
-      el.removeEventListener('touchstart', onTouchStart);
-      el.removeEventListener('touchmove', onTouchMove);
-      el.removeEventListener('touchend', onTouchEnd);
-      el.removeEventListener('touchcancel', onTouchEnd);
-    };
-  }, [isMobileViewport, loading, sheetSnapPoints, applySheetYToDom]);
-
-  const refreshCommunity = useCallback(
-    async (userIdOverride?: string | null) => {
-      const targetUserId =
-        userIdOverride !== undefined ? userIdOverride : (ajouSession?.userId ?? null);
-      const state = await fetchCommunityState(targetUserId);
-      setLiveReports(state.reports);
-      setCommunitySchedules(state.schedules);
-      setStorageMode(state.mode);
-    },
-    [ajouSession?.userId],
-  );
-
-  // Load static timetable JSON, notice events JSON, auth session, and community state
-  useEffect(() => {
-    let active = true;
-    const base = import.meta.env.BASE_URL;
-
-    getValidAjouSession()
-      .then((session) => {
-        if (!active) return null;
-        setAjouSession(session);
-        return session;
-      })
-      .then((session) =>
-        Promise.all([
-          fetch(`${base}data/ajou-timetable.json`).then((res) => {
-            if (!res.ok)
-              throw new Error(`시간표 데이터를 불러오지 못했습니다 (HTTP ${res.status})`);
-            return res.json() as Promise<TimetableDataset>;
-          }),
-          fetch(`${base}data/ajou-events.json`)
-            .then((res) => (res.ok ? (res.json() as Promise<NoticeEventsDataset>) : null))
-            .catch(() => null),
-          fetchCommunityState(session?.userId ?? null),
-        ]),
-      )
-      .then((results) => {
-        if (!active || !results) return;
-        const [ttData, evData, commState] = results;
-        setDataset(ttData);
-        setNoticeEvents(evData?.events ?? []);
-        setExamPeriods(evData?.examPeriods ?? []);
-        setBuildingClosures(evData?.buildingClosures ?? []);
-        setLiveReports(commState.reports);
-        setCommunitySchedules(commState.schedules);
-        setStorageMode(commState.mode);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
-        if (active) {
-          setError(err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.');
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  // Tick every 30s in live mode
-  useEffect(() => {
-    if (!isLive) return;
-    const id = window.setInterval(() => setNowDate(new Date()), 30_000);
-    return () => window.clearInterval(id);
-  }, [isLive]);
-
-  // Persist favorites
-  useEffect(() => {
-    try {
-      localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteIds));
-    } catch {
-      // ignore
-    }
-  }, [favoriteIds]);
-
-  // Persist my timetable
-  useEffect(() => {
-    saveMyTimetable(myTimetable);
-  }, [myTimetable]);
-
-  const activeDateYmd: string = isLive ? formatDateYmd(nowDate) : customDateYmd;
-  const activeDay: DayKey = isLive ? getDayKeyFromDate(nowDate) : getDayKeyFromYmd(customDateYmd);
-  const activeMin: number = isLive ? getMinutesFromDate(nowDate) : customMin;
   const activeExamPeriod = useMemo(
     () => findActiveExamPeriod(activeDateYmd, examPeriods),
     [activeDateYmd, examPeriods],
   );
-
-  const handleSelectDate = (ymd: string) => {
-    if (isLive) {
-      setCustomMin(getMinutesFromDate(nowDate));
-      setIsLive(false);
-    }
-    setCustomDateYmd(ymd);
-  };
-
-  const handleSelectDay = (day: DayKey) => {
-    const baseYmd = isLive ? formatDateYmd(nowDate) : customDateYmd;
-    const nextYmd = getDateForDayInSameWeek(baseYmd, day);
-    if (isLive) {
-      setCustomMin(getMinutesFromDate(nowDate));
-      setIsLive(false);
-    }
-    setCustomDateYmd(nextYmd);
-  };
-
-  const handleChangeMinutes = (minutes: number) => {
-    const clamped = Math.max(0, Math.min(23 * 60 + 59, minutes));
-    if (isLive) {
-      setCustomDateYmd(formatDateYmd(nowDate));
-      setIsLive(false);
-    }
-    setCustomMin(clamped);
-  };
-
-  const handleShiftMinutes = (delta: number) => {
-    const base = isLive ? getMinutesFromDate(nowDate) : customMin;
-    handleChangeMinutes(base + delta);
-  };
-
-  const handleResetLive = () => {
-    const fresh = new Date();
-    setNowDate(fresh);
-    setCustomDateYmd(formatDateYmd(fresh));
-    setCustomMin(getMinutesFromDate(fresh));
-    setIsLive(true);
-  };
-
-  const toggleFavorite = (roomId: string) => {
-    setFavoriteIds((prev) =>
-      prev.includes(roomId) ? prev.filter((id) => id !== roomId) : [...prev, roomId],
-    );
-  };
 
   // Merge regular timetable + notice events + community schedules + live reports
   const mergedCampus = useMemo(() => {
@@ -743,81 +243,22 @@ export default function App() {
   const selectedRoom = selectedRoomItem?.room ?? null;
 
   // Community mutation handlers
-  const handleCreateReport = async (
-    roomId: string,
-    reportType: LiveReportType,
-    reason: string,
-    durationMin: number,
-  ) => {
-    const startMin = activeMin;
-    const endMin = Math.min(23 * 60 + 59, startMin + durationMin);
-    const now = new Date();
-    const expires = new Date(now.getTime() + durationMin * 60_000);
-    const report: LiveReport = {
-      id: generateId('rep'),
-      roomId,
-      reportType,
-      reason,
-      date: activeDateYmd,
-      startMin,
-      endMin,
-      createdAt: now.toISOString(),
-      expiresAt: expires.toISOString(),
-      upvotes: 1,
-      reporterToken: clientToken,
-    };
-    await submitLiveReport(report, storageMode);
-    await refreshCommunity();
-  };
-
-  const handleUpvoteReport = async (reportId: string) => {
-    await upvoteLiveReport(reportId, storageMode);
-    await refreshCommunity();
-  };
-
-  const handleDeleteReport = async (reportId: string) => {
-    await deleteLiveReport(reportId, clientToken, storageMode);
-    await refreshCommunity();
-  };
-
-  const handleSubmitSchedule = async (schedule: CommunitySchedule) => {
-    await submitCommunitySchedule(
-      schedule,
-      storageMode,
-      ajouSession?.accessToken,
-      ajouSession?.userId,
-    );
-    await refreshCommunity();
-  };
-
-  const handleDeleteSchedule = async (scheduleId: string) => {
-    await deleteCommunitySchedule(
-      scheduleId,
-      clientToken,
-      storageMode,
-      ajouSession?.accessToken,
-      ajouSession?.userId,
-    );
-    await refreshCommunity();
-  };
-
-  const handleConfirmSchedule = async (scheduleId: string) => {
-    const voterId = ajouSession?.userId || clientToken;
-    await confirmCommunitySchedule(scheduleId, storageMode, voterId, ajouSession?.accessToken);
-    await refreshCommunity();
-  };
-
-  const handleReportSchedule = async (scheduleId: string, reason: string) => {
-    const reporterId = ajouSession?.userId || clientToken;
-    await reportCommunitySchedule(
-      scheduleId,
-      reason,
-      storageMode,
-      reporterId,
-      ajouSession?.accessToken,
-    );
-    await refreshCommunity();
-  };
+  const {
+    clientToken,
+    handleCreateReport,
+    handleUpvoteReport,
+    handleDeleteReport,
+    handleSubmitSchedule,
+    handleDeleteSchedule,
+    handleConfirmSchedule,
+    handleReportSchedule,
+  } = useCommunityActions({
+    activeDateYmd,
+    activeMin,
+    storageMode,
+    ajouSession,
+    refreshCommunity,
+  });
 
   const handleJumpToEvent = (ymd: string, startMin: number, roomId: string) => {
     setShowEventsDrawer(false);
@@ -826,84 +267,6 @@ export default function App() {
     setCustomMin(startMin);
     setSelectedRoomId(roomId);
   };
-
-  const handleAddCourse = useCallback(
-    (course: CourseSection) => {
-      setMyTimetable((prev) => {
-        if (prev.courses.some((c) => c.id === course.id)) return prev;
-        return {
-          ...prev,
-          semesterCode: dataset?.semesterCode ?? prev.semesterCode,
-          courses: [...prev.courses, course],
-        };
-      });
-    },
-    [dataset?.semesterCode],
-  );
-
-  const handleRemoveCourse = useCallback((courseId: string) => {
-    setMyTimetable((prev) => ({
-      ...prev,
-      courses: prev.courses.filter((c) => c.id !== courseId),
-    }));
-  }, []);
-
-  const handleAddCustomBlock = useCallback(
-    (block: CustomTimeBlock) => {
-      setMyTimetable((prev) => ({
-        ...prev,
-        semesterCode: dataset?.semesterCode ?? prev.semesterCode,
-        customBlocks: [...prev.customBlocks, block],
-      }));
-    },
-    [dataset?.semesterCode],
-  );
-
-  const handleRemoveCustomBlock = useCallback((blockId: string) => {
-    setMyTimetable((prev) => ({
-      ...prev,
-      customBlocks: prev.customBlocks.filter((b) => b.id !== blockId),
-    }));
-  }, []);
-
-  const handleClearMyTimetable = useCallback(() => {
-    setMyTimetable(createEmptyMyTimetable(dataset?.semesterCode ?? ''));
-    setActiveGap(null);
-  }, [dataset?.semesterCode]);
-
-  const handleApplyImportedTimetable = useCallback(
-    (courses: CourseSection[], customBlocks: CustomTimeBlock[], mode: 'replace' | 'merge') => {
-      setMyTimetable((prev) => {
-        const semesterCode = dataset?.semesterCode ?? prev.semesterCode;
-        if (mode === 'replace') {
-          return { semesterCode, courses, customBlocks };
-        }
-        const existingCourseIds = new Set(prev.courses.map((c) => c.id));
-        const nextCourses = [
-          ...prev.courses,
-          ...courses.filter((c) => !existingCourseIds.has(c.id)),
-        ];
-        const existingCustomKeys = new Set(
-          prev.customBlocks.map((b) => `${b.day}-${b.startMin}-${b.endMin}-${b.title}`),
-        );
-        const nextCustom = [
-          ...prev.customBlocks,
-          ...customBlocks.filter(
-            (b) => !existingCustomKeys.has(`${b.day}-${b.startMin}-${b.endMin}-${b.title}`),
-          ),
-        ];
-        return { semesterCode, courses: nextCourses, customBlocks: nextCustom };
-      });
-      if (mode === 'replace') {
-        setActiveGap(null);
-      }
-    },
-    [dataset?.semesterCode],
-  );
-
-  const handleSyncCatalog = useCallback((catalog: CoursesDataset) => {
-    setMyTimetable((prev) => syncMyTimetableWithCatalog(prev, catalog));
-  }, []);
 
   const handleSelectGap = useCallback(
     (gap: MyFreeGap) => {
@@ -924,7 +287,7 @@ export default function App() {
       setExcludeSpecial(true);
       setExcludeRestricted(true);
     },
-    [activeDateYmd, nowDate],
+    [activeDateYmd, nowDate, setCustomDateYmd, setCustomMin, setIsLive],
   );
 
   const handleToggleGapNowStart = useCallback(
@@ -935,7 +298,7 @@ export default function App() {
       setIsLive(false);
       setCustomMin(nextStart);
     },
-    [activeGap, nowDate],
+    [activeGap, nowDate, setCustomMin, setIsLive],
   );
 
   const activeDayGaps = useMemo(
@@ -1052,10 +415,17 @@ export default function App() {
         setSelectedFloor('all');
       }
     },
-    [evaluatedRooms, excludeSpecial, excludeRestricted, groupFloors, isMobileViewport],
+    [
+      evaluatedRooms,
+      excludeSpecial,
+      excludeRestricted,
+      groupFloors,
+      isMobileViewport,
+      mobileSheetModeRef,
+      setMobileSheetMode,
+    ],
   );
 
-  const favoriteIdSet = useMemo(() => new Set(favoriteIds), [favoriteIds]);
 
   const favoriteItems = useMemo(
     () => evaluatedRooms.filter((item) => favoriteIdSet.has(item.room.id)),
