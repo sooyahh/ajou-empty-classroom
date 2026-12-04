@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 import sys
+import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -18,6 +19,8 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 from notice_parser import (
+    CLOSURE_TITLE_KEYWORDS,
+    extract_building_closures_from_notice,
     extract_events_from_notice,
     extract_events_with_gemini,
     parse_academic_calendar_exam_periods,
@@ -67,10 +70,32 @@ def collect_candidate_articles(lookback_days: int, max_pages: int = 3, page_size
     return sorted(by_id.values(), key=lambda x: int(x["articleNo"]), reverse=True)
 
 
+def collect_closure_candidate_articles(lookback_days: int) -> list[dict[str, Any]]:
+    """Title-search the board for access-closure notices.
+
+    Closure notices (e.g. 논술고사 고사건물 출입통제) are posted weeks before the closure, so they
+    can fall outside the newest list pages read by collect_candidate_articles.
+    """
+    cutoff = (date.today() - timedelta(days=lookback_days)).isoformat()
+    by_id: dict[str, dict[str, Any]] = {}
+    query = urllib.parse.quote("출입")
+    url = f"{NOTICE_BASE_URL}?mode=list&srSearchKey=article_title&srSearchVal={query}&articleLimit=50"
+    try:
+        for item in parse_notice_list_html(fetch_html(url)):
+            if item["postDate"] and item["postDate"] < cutoff:
+                continue
+            if not any(k in item["title"] for k in CLOSURE_TITLE_KEYWORDS):
+                continue
+            by_id[item["articleNo"]] = item
+    except Exception as err:
+        print(f"  [warn] closure notice search failed: {err}", file=sys.stderr)
+    return list(by_id.values())
+
+
 def _fetch_and_extract(
     item: dict[str, Any],
     api_key: str,
-) -> tuple[bool, list[dict[str, Any]]]:
+) -> tuple[bool, list[dict[str, Any]], list[dict[str, Any]]]:
     art_no = item["articleNo"]
     detail_url = f"{NOTICE_BASE_URL}?mode=view&articleNo={art_no}"
     try:
@@ -81,12 +106,13 @@ def _fetch_and_extract(
         if not detail["postDate"]:
             detail["postDate"] = item["postDate"]
     except Exception:
-        return (False, [])
+        return (False, [], [])
 
     extracted = extract_events_from_notice(detail)
     if not extracted and api_key and detail.get("category") in ("행사", "취업", "비교과", "학술", "학사"):
         extracted = extract_events_with_gemini(detail, api_key)
-    return (True, extracted)
+    closures = extract_building_closures_from_notice(detail)
+    return (True, extracted, closures)
 
 
 def main() -> int:
@@ -110,6 +136,13 @@ def main() -> int:
 
     print(f"Collecting recent Ajou notices (last {args.lookback_days} days, up to {args.pages * 50} items)...")
     candidates = collect_candidate_articles(args.lookback_days, max_pages=args.pages)
+    known_ids = {item["articleNo"] for item in candidates}
+    extra_closure_items = [
+        item for item in collect_closure_candidate_articles(args.lookback_days) if item["articleNo"] not in known_ids
+    ]
+    if extra_closure_items:
+        print(f"  Added {len(extra_closure_items)} older building-closure notices from title search.")
+        candidates.extend(extra_closure_items)
     print(f"  Found {len(candidates)} recent notices. Fetching details in parallel...")
 
     all_events: list[dict[str, Any]] = []
@@ -118,6 +151,7 @@ def main() -> int:
 
     # Collect in parallel, then deduplicate newest articleNo first (removes 당일재공지 duplicates)
     fetched_pairs: list[tuple[int, list[dict[str, Any]]]] = []
+    closure_pairs: list[tuple[int, list[dict[str, Any]]]] = []
     with ThreadPoolExecutor(max_workers=6) as pool:
         future_to_art = {
             pool.submit(_fetch_and_extract, item, api_key): int(item["articleNo"])
@@ -125,11 +159,13 @@ def main() -> int:
         }
         for fut in as_completed(future_to_art):
             art_id = future_to_art[fut]
-            ok, extracted = fut.result()
+            ok, extracted, closures = fut.result()
             if ok:
                 scanned += 1
             if extracted:
                 fetched_pairs.append((art_id, extracted))
+            if closures:
+                closure_pairs.append((art_id, closures))
 
     fetched_pairs.sort(key=lambda x: x[0], reverse=True)
     for _, extracted in fetched_pairs:
@@ -141,6 +177,19 @@ def main() -> int:
             all_events.append(ev)
 
     all_events.sort(key=lambda e: (e["date"], e["startMin"], e["room"]["displayName"]))
+
+    # Building closures: newest notice wins for the same (date, building set)
+    closure_pairs.sort(key=lambda x: x[0], reverse=True)
+    building_closures: list[dict[str, Any]] = []
+    seen_closure_keys: set[tuple[str, tuple[str, ...]]] = set()
+    for _, closures in closure_pairs:
+        for cl in closures:
+            key = (cl["date"], tuple(sorted(b["code"] for b in cl["buildings"])))
+            if key in seen_closure_keys:
+                continue
+            seen_closure_keys.add(key)
+            building_closures.append(cl)
+    building_closures.sort(key=lambda c: (c["date"], c["startMin"], c["articleNo"]))
 
     if scanned == 0:
         print(
@@ -175,6 +224,7 @@ def main() -> int:
         "scannedNotices": scanned,
         "examPeriods": exam_periods,
         "events": all_events,
+        "buildingClosures": building_closures,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(output, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -189,6 +239,13 @@ def main() -> int:
         print(
             f"  - {ev['date']} {ev['startMin']//60:02d}:{ev['startMin']%60:02d}~"
             f"{ev['endMin']//60:02d}:{ev['endMin']%60:02d} | {ev['room']['displayName']} | {ev['title']}"
+        )
+    print(f"Closures        : {len(building_closures)}")
+    for cl in building_closures:
+        names = ", ".join(b["name"] for b in cl["buildings"])
+        print(
+            f"  # {cl['date']} {cl['startMin']//60:02d}:{cl['startMin']%60:02d}~"
+            f"{cl['endMin']//60:02d}:{cl['endMin']%60:02d} | {names} | {cl['title']}"
         )
     print(f"Output written  : {args.out}")
     return 0

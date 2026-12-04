@@ -21,6 +21,7 @@ interface RoomRowProps {
 
 function sourceLabel(source?: SessionSource): string | null {
   if (source === 'NOTICE') return '공지 행사';
+  if (source === 'CLOSURE') return '출입 통제';
   if (source === 'CLUB') return '동아리';
   if (source === 'MAKEUP') return '보강';
   if (source === 'SEMINAR') return '세미나';

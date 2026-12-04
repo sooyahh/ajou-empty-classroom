@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   DAY_LABELS,
+  type BuildingClosure,
   type CommunitySchedule,
   type ExamPeriod,
   type LiveReport,
@@ -52,9 +53,40 @@ function formatExpiryMmDd(iso?: string): string | null {
   return `${m}/${day}까지 유효`;
 }
 
+interface BuildingClosureGroup {
+  key: string;
+  title: string;
+  buildingNames: string;
+  sourceUrl: string;
+  items: BuildingClosure[];
+}
+
+/** 같은 공지·같은 건물들의 날짜별 통제를 한 줄로 묶어요 (예: 논술고사 12/5, 12/6). */
+export function groupBuildingClosures(closures: BuildingClosure[]): BuildingClosureGroup[] {
+  const groups = new Map<string, BuildingClosureGroup>();
+  for (const cl of closures) {
+    const buildingNames = cl.buildings.map((b) => b.name).join(', ');
+    const key = `${cl.articleNo}|${buildingNames}`;
+    const group = groups.get(key);
+    if (group) {
+      group.items.push(cl);
+    } else {
+      groups.set(key, {
+        key,
+        title: cl.title,
+        buildingNames,
+        sourceUrl: cl.sourceUrl,
+        items: [cl],
+      });
+    }
+  }
+  return Array.from(groups.values());
+}
+
 interface IrregularEventsDrawerProps {
   noticeEvents: NoticeEvent[];
   examPeriods: ExamPeriod[];
+  buildingClosures?: BuildingClosure[];
   communitySchedules: CommunitySchedule[];
   liveReports: LiveReport[];
   roomNameMap: Record<string, string>;
@@ -76,6 +108,7 @@ type DrawerTab = 'notice' | 'club' | 'reports';
 export function IrregularEventsDrawer({
   noticeEvents,
   examPeriods,
+  buildingClosures = [],
   communitySchedules,
   liveReports,
   roomNameMap,
@@ -272,6 +305,53 @@ export function IrregularEventsDrawer({
                       </button>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {buildingClosures.length > 0 && (
+                <div className="rounded-[18px] border border-vermilion-border/70 bg-vermilion-soft/80 px-4 py-3 text-[12.5px]">
+                  <div className="flex items-center gap-1.5 font-bold text-vermilion">
+                    <Lock className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    <span>건물 출입 통제</span>
+                  </div>
+                  <ul className="mt-2 space-y-2.5">
+                    {groupBuildingClosures(buildingClosures).map((group) => (
+                      <li key={group.key} className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap gap-1.5">
+                            {group.items.map((cl) => (
+                              <button
+                                key={cl.id}
+                                type="button"
+                                onClick={() => {
+                                  onJumpToDate(cl.date);
+                                  onClose();
+                                }}
+                                className="rounded-full bg-white px-2.5 py-0.5 text-[12px] font-bold text-vermilion tabular-nums shadow-xs hover:bg-grey-50"
+                              >
+                                {cl.date.slice(5)}({DAY_LABELS[getDayKeyFromYmd(cl.date)]}){' '}
+                                {formatMinutes(cl.startMin)}–{formatMinutes(cl.endMin)}
+                              </button>
+                            ))}
+                          </div>
+                          <span className="mt-1 block font-semibold text-grey-900">
+                            {group.buildingNames}
+                          </span>
+                          <span className="block text-[12px] leading-snug text-grey-600">
+                            {group.title}
+                          </span>
+                        </div>
+                        <a
+                          href={group.sourceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex shrink-0 items-center gap-0.5 text-[12px] font-medium text-grey-500 hover:text-vermilion"
+                        >
+                          공지 <ExternalLink className="h-3 w-3" strokeWidth={1.75} />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
 

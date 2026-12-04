@@ -12,7 +12,8 @@ export const DAY_LABELS: Record<DayKey, string> = {
   sun: '일',
 };
 
-export type SessionSource = 'REGULAR' | 'NOTICE' | 'CLUB' | 'MAKEUP' | 'SEMINAR' | 'LIVE_REPORT';
+export type SessionSource =
+  'REGULAR' | 'NOTICE' | 'CLOSURE' | 'CLUB' | 'MAKEUP' | 'SEMINAR' | 'LIVE_REPORT';
 
 export interface LectureSession {
   startMin: number;
@@ -94,11 +95,26 @@ export interface ExamPeriod {
   sourceUrl: string;
 }
 
+/** 공지에서 뽑은 건물 단위 출입 통제 (날짜 하나당 한 항목, 예: 논술고사 고사건물 출입 금지) */
+export interface BuildingClosure {
+  id: string;
+  articleNo: string;
+  title: string;
+  noticeTitle: string;
+  date: string; // YYYY-MM-DD
+  startMin: number;
+  endMin: number;
+  buildings: { code: string; name: string }[];
+  sourceUrl: string;
+  postDate?: string;
+}
+
 export interface NoticeEventsDataset {
   updatedAt: string;
   scannedNotices: number;
   examPeriods?: ExamPeriod[];
   events: NoticeEvent[];
+  buildingClosures?: BuildingClosure[];
 }
 
 export type LiveReportType = 'IN_USE' | 'LOCKED';

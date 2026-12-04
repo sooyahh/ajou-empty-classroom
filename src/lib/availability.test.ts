@@ -19,7 +19,13 @@ import {
   matchesRoomSearch,
   mergeRoomsWithExternalEvents,
 } from './availability';
-import type { Classroom, CommunitySchedule, LiveReport, NoticeEvent } from '../types/timetable';
+import type {
+  BuildingClosure,
+  Classroom,
+  CommunitySchedule,
+  LiveReport,
+  NoticeEvent,
+} from '../types/timetable';
 
 function makeRoom(overrides: Partial<Classroom> = {}): Classroom {
   return {
@@ -221,6 +227,70 @@ describe('mergeRoomsWithExternalEvents (Notice + Club + LiveReport)', () => {
     expect(avDec10.status).toBe('EMPTY');
   });
 
+  it('blocks every room of a closed building only on the closure date and hours', () => {
+    const closure: BuildingClosure = {
+      id: 'closure-378716-2026-12-05',
+      articleNo: '378716',
+      title: '2027학년도 논술고사 실시에 따른 고사건물 출입통제',
+      noticeTitle: '2027학년도 논술고사 실시에 따른 고사건물 출입통제 및 출입허가신청 안내',
+      date: '2026-12-05',
+      startMin: 360,
+      endMin: 1380,
+      buildings: [{ code: baseRoom.buildingCode, name: baseRoom.buildingName }],
+      sourceUrl: 'https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378716',
+    };
+    const otherBuildingClosure: BuildingClosure = {
+      ...closure,
+      id: 'closure-other',
+      buildings: [{ code: 'not-this-building', name: '다른 건물' }],
+    };
+
+    const onSat = mergeRoomsWithExternalEvents(
+      [baseRoom],
+      baseBuildings,
+      '2026-12-05',
+      'sat',
+      [],
+      [],
+      [],
+      Date.now(),
+      [closure],
+    );
+    const avDuring = evaluateRoomAvailability(onSat.rooms[0], 'sat', 600); // 10:00
+    expect(avDuring.status).toBe('OCCUPIED');
+    expect(avDuring.currentSession?.source).toBe('CLOSURE');
+    expect(avDuring.currentSession?.title).toContain('출입 통제');
+    expect(evaluateRoomAvailability(onSat.rooms[0], 'sat', 1390).status).not.toBe('OCCUPIED'); // 23:10
+
+    const otherDay = mergeRoomsWithExternalEvents(
+      [baseRoom],
+      baseBuildings,
+      '2026-12-12',
+      'sat',
+      [],
+      [],
+      [],
+      Date.now(),
+      [closure],
+    );
+    expect(evaluateRoomAvailability(otherDay.rooms[0], 'sat', 600).status).not.toBe('OCCUPIED');
+
+    const otherBuilding = mergeRoomsWithExternalEvents(
+      [baseRoom],
+      baseBuildings,
+      '2026-12-05',
+      'sat',
+      [],
+      [],
+      [],
+      Date.now(),
+      [otherBuildingClosure],
+    );
+    expect(evaluateRoomAvailability(otherBuilding.rooms[0], 'sat', 600).status).not.toBe(
+      'OCCUPIED',
+    );
+  });
+
   it('applies WEEKLY club schedules on matching weekday', () => {
     const onWed = mergeRoomsWithExternalEvents(
       [baseRoom],
@@ -370,9 +440,7 @@ describe('timeline bar (목록 공통 범위)', () => {
   it('getTimelineTicks: 3시간 등간격 눈금만 표시한다', () => {
     expect(getTimelineTicks({ startMin: 540, endMin: 1080 })).toEqual([540, 720, 900, 1080]);
     // 22시(1320)로 끝나도 마지막 눈금은 21시(1260)
-    expect(getTimelineTicks({ startMin: 540, endMin: 1320 })).toEqual([
-      540, 720, 900, 1080, 1260,
-    ]);
+    expect(getTimelineTicks({ startMin: 540, endMin: 1320 })).toEqual([540, 720, 900, 1080, 1260]);
     expect(getTimelineTicks({ startMin: 0, endMin: 1320 })).toEqual([
       0, 180, 360, 540, 720, 900, 1080, 1260,
     ]);

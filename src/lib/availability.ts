@@ -1,5 +1,6 @@
 import {
   DAY_KEYS,
+  type BuildingClosure,
   type BuildingInfo,
   type Classroom,
   type CommunitySchedule,
@@ -84,6 +85,12 @@ export function isUpcomingNoticeEvent(ev: NoticeEvent, nowDate: Date): boolean {
   const todayYmd = formatDateYmd(nowDate);
   const nowMin = getMinutesFromDate(nowDate);
   return ev.date > todayYmd || (ev.date === todayYmd && ev.endMin > nowMin);
+}
+
+export function isUpcomingBuildingClosure(cl: BuildingClosure, nowDate: Date): boolean {
+  const todayYmd = formatDateYmd(nowDate);
+  const nowMin = getMinutesFromDate(nowDate);
+  return cl.date > todayYmd || (cl.date === todayYmd && cl.endMin > nowMin);
 }
 
 export function isUpcomingExamPeriod(ep: ExamPeriod, nowDate: Date): boolean {
@@ -205,7 +212,8 @@ function createEmptyRoom(meta: RoomMeta): Classroom {
 
 /**
  * Merge regular semester timetable with date-matched Ajou notice events,
- * user-registered club/makeup schedules (ONCE or WEEKLY), and active live reports.
+ * building access closures, user-registered club/makeup schedules (ONCE or WEEKLY),
+ * and active live reports.
  */
 export function mergeRoomsWithExternalEvents(
   baseRooms: Classroom[],
@@ -216,6 +224,7 @@ export function mergeRoomsWithExternalEvents(
   communitySchedules: CommunitySchedule[],
   liveReports: LiveReport[],
   nowMs: number = Date.now(),
+  buildingClosures: BuildingClosure[] = [],
 ): MergedCampusData {
   const roomMap = new Map<string, Classroom>();
   for (const r of baseRooms) {
@@ -274,6 +283,29 @@ export function mergeRoomsWithExternalEvents(
       organization: ev.department,
     });
     dirtyRoomIds.add(room.id);
+  }
+
+  // 1-1. Block every room of a closed building for the closure window (e.g. 논술고사 고사건물)
+  for (const cl of buildingClosures) {
+    if (cl.date !== targetDate) continue;
+    const closedCodes = new Set(cl.buildings.map((b) => b.code));
+    for (const room of roomMap.values()) {
+      if (!closedCodes.has(room.buildingCode)) continue;
+      room.schedules[targetDay].push({
+        startMin: cl.startMin,
+        endMin: cl.endMin,
+        title: `[출입 통제] ${cl.title}`,
+        professor: '학교 공지',
+        department: '건물 출입 통제',
+        courseCode: `CLOSURE-${cl.articleNo}`,
+        level: 'undergrad',
+        rawTime: `${formatMinutes(cl.startMin)}~${formatMinutes(cl.endMin)}`,
+        source: 'CLOSURE',
+        sourceUrl: cl.sourceUrl,
+        noticeTitle: cl.noticeTitle,
+      });
+      dirtyRoomIds.add(room.id);
+    }
   }
 
   // 2. Overlay verified community schedules (CLUB / MAKEUP / SEMINAR)

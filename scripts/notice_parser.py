@@ -490,6 +490,194 @@ def extract_events_from_notice(detail: dict[str, Any]) -> list[dict[str, Any]]:
     return events
 
 
+# ---------------------------------------------------------------------------
+# Building access closures ("고사건물 출입통제", "성호관 출입 제한" ...)
+# ---------------------------------------------------------------------------
+
+CLOSURE_TITLE_KEYWORDS = (
+    "출입통제",
+    "출입 통제",
+    "출입제한",
+    "출입 제한",
+    "출입금지",
+    "출입 금지",
+)
+
+# Full building name -> (buildingCode, buildingName), derived from parser.BUILDING_PREFIX_MAP
+_PREFIX_TO_BUILDING = {prefix: (code, name) for prefix, (code, name, _short) in BUILDING_PREFIX_MAP}
+CLOSURE_BUILDING_LOOKUP: dict[str, tuple[str, str]] = {
+    full_name: _PREFIX_TO_BUILDING[prefix]
+    for full_name, prefix in BUILDING_NAME_TO_PREFIX
+    if prefix in _PREFIX_TO_BUILDING
+}
+# Buildings without lecture rooms that closure notices still name (kept so the list matches the notice)
+CLOSURE_BUILDING_LOOKUP.update({"중앙도서관": ("library", "중앙도서관")})
+_CLOSURE_NAMES_RE = "|".join(
+    re.escape(n) for n in sorted(CLOSURE_BUILDING_LOOKUP, key=len, reverse=True)
+)
+# Lookbehind prevents "서관" matching inside "중앙도서관"
+CLOSURE_BUILDING_PATTERN = re.compile(rf"(?<![가-힣])({_CLOSURE_NAMES_RE})")
+CLOSURE_BUILDING_LABEL_PATTERN = re.compile(
+    r"(?:고사\s*건물|진행\s*건물|대상\s*건물|통제\s*건물|해당\s*건물|통제\s*구역|대상)\s*[:：]"
+)
+CLOSURE_TIME_LABEL_PATTERN = re.compile(
+    r"(?:기간|일시|진행\s*시간|통제\s*시간|통제\s*기간|시간)\s*[:：]"
+)
+_CLOSURE_TP = r"(오전|오후)?\s*(\d{1,2})\s*(?::\s*(\d{2})|시(?:\s*(\d{1,2})\s*분)?)?"
+_CLOSURE_TP_UNIT = r"(오전|오후)?\s*(\d{1,2})\s*(?::\s*(\d{2})|시(?:\s*(\d{1,2})\s*분)?)"
+# "06 ~ 23 시", "오전 8시 ~ 오후 5시", "06:00 ~ 18:00" (end hour must not be the month of a following date)
+CLOSURE_HOUR_RANGE_PATTERN = re.compile(
+    rf"(?<![\d.]){_CLOSURE_TP}\s*[~\-–]\s*{_CLOSURE_TP}(?!\d)(?!\s*[.월/]\s*\d)"
+)
+# Segment ending with an open range: "오전 8 시 ~" (continues to the next date)
+CLOSURE_OPEN_START_PATTERN = re.compile(rf"(?<![\d.]){_CLOSURE_TP_UNIT}\s*[~\-–]\s*$")
+# Segment starting with the closing time of an open range: "(일) 오후 5 시"
+CLOSURE_CLOSE_END_PATTERN = re.compile(rf"^\s*\.?\s*(?:\([^)]*\))?\s*{_CLOSURE_TP_UNIT}")
+CLOSURE_DATE_PATTERN = re.compile(
+    r"(?:(20\d{2})\s*[.\-/년]\s*)?(?<![\d:])(\d{1,2})\s*[./월]\s*(\d{1,2})(?!\d)\s*일?\.?"
+)
+
+
+def _closure_buildings(text: str) -> list[dict[str, str]]:
+    found: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for m in CLOSURE_BUILDING_PATTERN.finditer(text):
+        info = CLOSURE_BUILDING_LOOKUP.get(m.group(1))
+        if info and info[0] not in seen:
+            seen.add(info[0])
+            found.append({"code": info[0], "name": info[1]})
+    return found
+
+
+def _closure_time_point(ampm: str | None, hour: str, minute: str | None, minute_ko: str | None) -> int:
+    return _to_24h(int(hour), ampm) * 60 + int(minute or minute_ko or 0)
+
+
+def _closure_dated_ranges(
+    text: str, ref_year: int, ref_month: int, min_date: str = ""
+) -> list[tuple[str, int, int]]:
+    """Split text at each date and read an hour range after it.
+
+    "12.05.(토) 06 ~ 23 시, 12.06(일) 06 시 ~ 19 시" -> [(12-05, 360, 1380), (12-06, 360, 1140)]
+    "10월 31일(토) 오전 8시 ~ 11월 1일(일) 오후 5시" -> [(10-31, 480, 1440), (11-01, 0, 1020)]
+    A date with no hour range is a whole-day closure. Dates before ``min_date`` (e.g. the post
+    date) are dropped, which also filters out typo'd dates in notices.
+    """
+    matches: list[tuple[int, int, str]] = []
+    for m in CLOSURE_DATE_PATTERN.finditer(text):
+        y_s, mo_s, d_s = m.groups()
+        mo, d = int(mo_s), int(d_s)
+        if not (1 <= mo <= 12 and 1 <= d <= 31):
+            continue
+        tail = text[m.end() : m.end() + 1]
+        if tail in (":", "원", "명", "%"):
+            continue
+        year = int(y_s) if y_s else (ref_year + 1 if (ref_month >= 11 and mo <= 2) else ref_year)
+        try:
+            iso = date(year, mo, d).isoformat()
+        except ValueError:
+            continue
+        matches.append((m.start(), m.end(), iso))
+
+    results: list[tuple[str, int, int]] = []
+    carried_open = False
+    for idx, (_start, end, iso) in enumerate(matches):
+        seg_end = matches[idx + 1][0] if idx + 1 < len(matches) else len(text)
+        segment = text[end:seg_end]
+        start_min, end_min = 0, 1440
+
+        if carried_open:
+            # Previous date opened a range ("오전 8시 ~"); this date closes it.
+            carried_open = False
+            close = CLOSURE_CLOSE_END_PATTERN.search(segment)
+            if close:
+                end_min = _closure_time_point(*close.groups()) or 1440
+        else:
+            hr = CLOSURE_HOUR_RANGE_PATTERN.search(segment)
+            open_start = None if hr else CLOSURE_OPEN_START_PATTERN.search(segment)
+            if hr:
+                g = hr.groups()
+                s_val = _closure_time_point(*g[0:4])
+                e_val = _closure_time_point(*g[4:8])
+                if 0 <= s_val < e_val <= 1440:
+                    start_min, end_min = s_val, e_val
+            elif open_start and idx + 1 < len(matches):
+                start_min = _closure_time_point(*open_start.groups())
+                carried_open = True
+
+        if min_date and iso < min_date:
+            continue
+        if 0 <= start_min < end_min <= 1440:
+            results.append((iso, start_min, end_min))
+    return results
+
+
+def normalize_closure_title(raw_title: str) -> str:
+    t = re.sub(r"^\s*(?:\[[^\]]*\]\s*)+", "", raw_title.strip())
+    t = re.sub(r"\s*\([^)]*\d[^)]*\)\s*$", "", t)
+    t = re.sub(r"\s*및\s*\S+\s*안내\s*$", "", t)
+    t = re.sub(r"\s*안내\s*$", "", t)
+    return re.sub(r"\s+", " ", t).strip() or raw_title.strip()
+
+
+def extract_building_closures_from_notice(detail: dict[str, Any]) -> list[dict[str, Any]]:
+    """Extract whole-building access closures (one entry per date) from a parsed notice.
+
+    Only notices whose title announces an access closure are considered. Buildings come from a
+    labeled line ("고사건물: 다산관, 성호관 ...") or, failing that, from the title. Dates/hours come
+    from a labeled line ("기간 : 12.05.(토) 06 ~ 23 시 ...") or, failing that, from the title.
+    """
+    raw_title = detail.get("title") or ""
+    if not any(k in raw_title for k in CLOSURE_TITLE_KEYWORDS):
+        return []
+
+    post_date = detail.get("postDate") or ""
+    ref_year = int(post_date[:4]) if len(post_date) >= 4 else datetime.now().year
+    ref_month = int(post_date[5:7]) if len(post_date) >= 7 else datetime.now().month
+
+    lines = _strip_html_to_lines(detail.get("contentHtml") or "")
+
+    buildings: list[dict[str, str]] = []
+    ranges: list[tuple[str, int, int]] = []
+    for line in lines:
+        if _is_deadline_line(line):
+            continue
+        if not buildings and CLOSURE_BUILDING_LABEL_PATTERN.search(line):
+            buildings = _closure_buildings(line)
+        if not ranges and CLOSURE_TIME_LABEL_PATTERN.search(line):
+            ranges = _closure_dated_ranges(line, ref_year, ref_month, post_date)
+
+    if not buildings:
+        buildings = _closure_buildings(raw_title)
+    if not ranges:
+        ranges = _closure_dated_ranges(raw_title, ref_year, ref_month, post_date)
+    if not buildings or not ranges:
+        return []
+
+    title = normalize_closure_title(raw_title)
+    closures: list[dict[str, Any]] = []
+    seen_dates: set[str] = set()
+    for iso, start_min, end_min in ranges:
+        if iso in seen_dates:
+            continue
+        seen_dates.add(iso)
+        closures.append(
+            {
+                "id": f"closure-{detail['articleNo']}-{iso}",
+                "articleNo": detail["articleNo"],
+                "title": title,
+                "noticeTitle": raw_title,
+                "date": iso,
+                "startMin": start_min,
+                "endMin": end_min,
+                "buildings": buildings,
+                "sourceUrl": detail["sourceUrl"],
+                "postDate": post_date,
+            }
+        )
+    return closures
+
+
 def extract_events_with_gemini(detail: dict[str, Any], api_key: str) -> list[dict[str, Any]]:
     """Optional Gemini 2.5 Flash multimodal extractor when GEMINI_API_KEY is provided."""
     if not api_key:

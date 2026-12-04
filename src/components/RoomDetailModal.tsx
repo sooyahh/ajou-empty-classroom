@@ -71,11 +71,18 @@ type DetailViewMode = 'daily' | 'weekly';
 const IN_USE_REASONS = ['동아리·학회 모임', '보강·특강 진행', '팀플·스터디'];
 
 function isIrregularSource(source?: SessionSource): boolean {
-  return source === 'NOTICE' || source === 'CLUB' || source === 'MAKEUP' || source === 'SEMINAR';
+  return (
+    source === 'NOTICE' ||
+    source === 'CLOSURE' ||
+    source === 'CLUB' ||
+    source === 'MAKEUP' ||
+    source === 'SEMINAR'
+  );
 }
 
 function getSessionStamp(s: LectureSession): string | null {
   if (s.source === 'NOTICE') return '공지 행사';
+  if (s.source === 'CLOSURE') return '출입 통제';
   if (s.source === 'CLUB') return '동아리';
   if (s.source === 'MAKEUP') return '보강·시험';
   if (s.source === 'SEMINAR') return '세미나';
@@ -323,7 +330,9 @@ export function RoomDetailModal({
               <div className="mt-1.5">
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="text-[18px] font-extrabold text-grey-900">
-                    {formatMinutes(availability.currentSession.endMin)}에 수업이 끝나요
+                    {availability.currentSession.source === 'CLOSURE'
+                      ? `${formatMinutes(availability.currentSession.endMin)}까지 출입 통제예요`
+                      : `${formatMinutes(availability.currentSession.endMin)}에 수업이 끝나요`}
                   </p>
                   <span className="shrink-0 text-[13.5px] font-bold text-grey-600 tabular-nums">
                     {availability.currentEndsInMinutes}분 남음
@@ -448,8 +457,7 @@ export function RoomDetailModal({
                     <div className="flex items-start gap-2 rounded-[12px] bg-ochre-soft px-3.5 py-2.5 text-[12.5px] text-ochre">
                       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} />
                       <span className="leading-snug">
-                        {room.roomNote ||
-                          '실습·특수 강의실이라 평시 출입문이 잠겨 있을 수 있어요.'}
+                        {room.roomNote || '실습·특수 강의실이라 평시 출입문이 잠겨 있을 수 있어요.'}
                       </span>
                     </div>
                   )}
@@ -528,7 +536,10 @@ export function RoomDetailModal({
                         key={pol.id}
                         className="flex items-start gap-2 rounded-[12px] bg-white/75 px-3.5 py-2.5 text-[12.5px] text-grey-700"
                       >
-                        <Moon className="mt-0.5 h-4 w-4 shrink-0 text-grey-500" strokeWidth={1.75} />
+                        <Moon
+                          className="mt-0.5 h-4 w-4 shrink-0 text-grey-500"
+                          strokeWidth={1.75}
+                        />
                         <div className="min-w-0 leading-snug">
                           <div className="font-semibold text-grey-900">{pol.title}</div>
                           <p className="mt-0.5 text-[12px] text-grey-600">
@@ -864,181 +875,184 @@ export function RoomDetailModal({
               /* Weekly Timetable Grid (White Glass Blocks) */
               <div>
                 <div className="overflow-hidden rounded-[14px] border border-white/80 bg-white/75">
-                {/* Day Columns Header */}
-                <div
-                  className="grid border-b border-grey-200 bg-grey-50 text-center text-[12px] font-semibold text-grey-600"
-                  style={{
-                    gridTemplateColumns: `34px repeat(${visibleDays.length}, minmax(0, 1fr))`,
-                  }}
-                >
-                  <div className="py-2" />
-                  {visibleDays.map((d) => {
-                    const isTodayCol = d === initialDay;
-                    return (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => {
-                          setActiveDay(d);
-                          setViewMode('daily');
-                        }}
-                        className={`border-l border-grey-200 py-2 transition-colors hover:bg-grey-100 ${
-                          isTodayCol ? 'text-brand' : 'text-grey-700'
-                        }`}
-                      >
-                        {DAY_LABELS[d]}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Time Axis + Day Columns */}
-                <div
-                  className="grid"
-                  style={{
-                    gridTemplateColumns: `34px repeat(${visibleDays.length}, minmax(0, 1fr))`,
-                    height: `${totalGridHeightPx}px`,
-                  }}
-                >
-                  {/* Hour Labels */}
-                  <div className="relative bg-grey-50/50 text-right text-[10px] font-medium text-grey-400">
-                    {gridHours.map((h, i) => (
-                      <div
-                        key={h}
-                        style={{ top: `${i * hourHeightPx}px`, height: `${hourHeightPx}px` }}
-                        className="absolute inset-x-0 border-t border-grey-100 pr-1.5 pt-0.5 first:border-t-0"
-                      >
-                        {h}
-                      </div>
-                    ))}
+                  {/* Day Columns Header */}
+                  <div
+                    className="grid border-b border-grey-200 bg-grey-50 text-center text-[12px] font-semibold text-grey-600"
+                    style={{
+                      gridTemplateColumns: `34px repeat(${visibleDays.length}, minmax(0, 1fr))`,
+                    }}
+                  >
+                    <div className="py-2" />
+                    {visibleDays.map((d) => {
+                      const isTodayCol = d === initialDay;
+                      return (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => {
+                            setActiveDay(d);
+                            setViewMode('daily');
+                          }}
+                          className={`border-l border-grey-200 py-2 transition-colors hover:bg-grey-100 ${
+                            isTodayCol ? 'text-brand' : 'text-grey-700'
+                          }`}
+                        >
+                          {DAY_LABELS[d]}
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  {/* Columns per Day */}
-                  {visibleDays.map((d) => {
-                    const sessions = room.schedules[d] ?? [];
-                    const isQueryCol = d === initialDay;
-                    const nowLineTopPct =
-                      isQueryCol && queryMin >= gridStartMin && queryMin <= gridEndMin
-                        ? ((queryMin - gridStartMin) / gridSpanMin) * 100
-                        : null;
+                  {/* Time Axis + Day Columns */}
+                  <div
+                    className="grid"
+                    style={{
+                      gridTemplateColumns: `34px repeat(${visibleDays.length}, minmax(0, 1fr))`,
+                      height: `${totalGridHeightPx}px`,
+                    }}
+                  >
+                    {/* Hour Labels */}
+                    <div className="relative bg-grey-50/50 text-right text-[10px] font-medium text-grey-400">
+                      {gridHours.map((h, i) => (
+                        <div
+                          key={h}
+                          style={{ top: `${i * hourHeightPx}px`, height: `${hourHeightPx}px` }}
+                          className="absolute inset-x-0 border-t border-grey-100 pr-1.5 pt-0.5 first:border-t-0"
+                        >
+                          {h}
+                        </div>
+                      ))}
+                    </div>
 
-                    return (
-                      <div key={d} className="relative border-l border-grey-100">
-                        {gridHours.map((h, i) => (
-                          <div
-                            key={h}
-                            style={{ top: `${i * hourHeightPx}px`, height: `${hourHeightPx}px` }}
-                            className="pointer-events-none absolute inset-x-0 border-t border-grey-100 first:border-t-0"
-                          />
-                        ))}
+                    {/* Columns per Day */}
+                    {visibleDays.map((d) => {
+                      const sessions = room.schedules[d] ?? [];
+                      const isQueryCol = d === initialDay;
+                      const nowLineTopPct =
+                        isQueryCol && queryMin >= gridStartMin && queryMin <= gridEndMin
+                          ? ((queryMin - gridStartMin) / gridSpanMin) * 100
+                          : null;
 
-                        {sessions.map((s, idx) => {
-                          const clampedStart = Math.max(
-                            gridStartMin,
-                            Math.min(gridEndMin, s.startMin),
-                          );
-                          const clampedEnd = Math.max(gridStartMin, Math.min(gridEndMin, s.endMin));
-                          if (clampedEnd <= clampedStart) return null;
+                      return (
+                        <div key={d} className="relative border-l border-grey-100">
+                          {gridHours.map((h, i) => (
+                            <div
+                              key={h}
+                              style={{ top: `${i * hourHeightPx}px`, height: `${hourHeightPx}px` }}
+                              className="pointer-events-none absolute inset-x-0 border-t border-grey-100 first:border-t-0"
+                            />
+                          ))}
 
-                          const topPct = ((clampedStart - gridStartMin) / gridSpanMin) * 100;
-                          const heightPct = ((clampedEnd - clampedStart) / gridSpanMin) * 100;
-                          const isIrregular = isIrregularSource(s.source);
-                          const isLiveReport = s.source === 'LIVE_REPORT';
-                          const isPicked =
-                            selectedSession?.day === d && selectedSession?.session === s;
+                          {sessions.map((s, idx) => {
+                            const clampedStart = Math.max(
+                              gridStartMin,
+                              Math.min(gridEndMin, s.startMin),
+                            );
+                            const clampedEnd = Math.max(
+                              gridStartMin,
+                              Math.min(gridEndMin, s.endMin),
+                            );
+                            if (clampedEnd <= clampedStart) return null;
 
-                          const blockTone = isLiveReport
-                            ? 'bg-vermilion-soft border-l-vermilion text-grey-900'
-                            : isIrregular
-                              ? 'bg-ochre-soft border-l-ochre-dot text-grey-900'
-                              : 'bg-brand-soft border-l-brand text-grey-900';
+                            const topPct = ((clampedStart - gridStartMin) / gridSpanMin) * 100;
+                            const heightPct = ((clampedEnd - clampedStart) / gridSpanMin) * 100;
+                            const isIrregular = isIrregularSource(s.source);
+                            const isLiveReport = s.source === 'LIVE_REPORT';
+                            const isPicked =
+                              selectedSession?.day === d && selectedSession?.session === s;
 
-                          return (
-                            <button
-                              key={`${d}-${s.startMin}-${idx}`}
-                              type="button"
-                              onClick={() => setSelectedSession({ day: d, session: s })}
-                              style={{
-                                top: `${topPct}%`,
-                                height: `${heightPct}%`,
-                              }}
-                              className={`absolute inset-x-[2px] overflow-hidden rounded-[4px] border-l-[2.5px] px-1 py-0.5 text-left transition-shadow ${blockTone} ${
-                                isPicked ? 'z-20 ring-2 ring-brand' : 'z-10 hover:brightness-97'
-                              }`}
-                            >
-                              <div className="line-clamp-2 text-[10px] font-semibold leading-[1.2]">
-                                {s.title}
-                              </div>
-                              {s.endMin - s.startMin >= 70 && s.professor && (
-                                <div className="mt-0.5 truncate text-[9px] text-grey-600">
-                                  {s.professor}
+                            const blockTone = isLiveReport
+                              ? 'bg-vermilion-soft border-l-vermilion text-grey-900'
+                              : isIrregular
+                                ? 'bg-ochre-soft border-l-ochre-dot text-grey-900'
+                                : 'bg-brand-soft border-l-brand text-grey-900';
+
+                            return (
+                              <button
+                                key={`${d}-${s.startMin}-${idx}`}
+                                type="button"
+                                onClick={() => setSelectedSession({ day: d, session: s })}
+                                style={{
+                                  top: `${topPct}%`,
+                                  height: `${heightPct}%`,
+                                }}
+                                className={`absolute inset-x-[2px] overflow-hidden rounded-[4px] border-l-[2.5px] px-1 py-0.5 text-left transition-shadow ${blockTone} ${
+                                  isPicked ? 'z-20 ring-2 ring-brand' : 'z-10 hover:brightness-97'
+                                }`}
+                              >
+                                <div className="line-clamp-2 text-[10px] font-semibold leading-[1.2]">
+                                  {s.title}
                                 </div>
-                              )}
-                            </button>
-                          );
-                        })}
+                                {s.endMin - s.startMin >= 70 && s.professor && (
+                                  <div className="mt-0.5 truncate text-[9px] text-grey-600">
+                                    {s.professor}
+                                  </div>
+                                )}
+                              </button>
+                            );
+                          })}
 
-                        {nowLineTopPct !== null && (
-                          <div
-                            style={{ top: `${nowLineTopPct}%` }}
-                            className="pointer-events-none absolute inset-x-0 z-30 flex items-center"
-                          >
-                            <span className="-ml-1 h-2 w-2 rounded-full bg-sage" />
-                            <span className="h-[1.5px] flex-1 bg-sage" />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Selected Session Detail Card below Weekly Grid */}
-              {selectedSession ? (
-                (() => {
-                  const selectedSessionStamp = getSessionStamp(selectedSession.session);
-                  return (
-                    <div className="mt-3 rounded-[12px] bg-grey-50 px-3.5 py-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[12px] font-medium text-brand">
-                            {DAY_LABELS[selectedSession.day]}요일{' '}
-                            {formatMinutes(selectedSession.session.startMin)}–
-                            {formatMinutes(selectedSession.session.endMin)}
-                            {selectedSessionStamp ? ` · ${selectedSessionStamp}` : ''}
-                          </p>
-                          <p className="mt-0.5 text-[14px] font-bold text-grey-900">
-                            {selectedSession.session.title}
-                          </p>
-                          {(selectedSession.session.professor ||
-                            selectedSession.session.department) && (
-                            <p className="mt-0.5 text-[12px] text-grey-600">
-                              {[
-                                selectedSession.session.professor,
-                                selectedSession.session.department,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </p>
+                          {nowLineTopPct !== null && (
+                            <div
+                              style={{ top: `${nowLineTopPct}%` }}
+                              className="pointer-events-none absolute inset-x-0 z-30 flex items-center"
+                            >
+                              <span className="-ml-1 h-2 w-2 rounded-full bg-sage" />
+                              <span className="h-[1.5px] flex-1 bg-sage" />
+                            </div>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedSession(null)}
-                          aria-label="선택 닫기"
-                          className="rounded-full p-1 text-grey-400 hover:bg-grey-200 hover:text-grey-700"
-                        >
-                          <X className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Selected Session Detail Card below Weekly Grid */}
+                {selectedSession ? (
+                  (() => {
+                    const selectedSessionStamp = getSessionStamp(selectedSession.session);
+                    return (
+                      <div className="mt-3 rounded-[12px] bg-grey-50 px-3.5 py-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[12px] font-medium text-brand">
+                              {DAY_LABELS[selectedSession.day]}요일{' '}
+                              {formatMinutes(selectedSession.session.startMin)}–
+                              {formatMinutes(selectedSession.session.endMin)}
+                              {selectedSessionStamp ? ` · ${selectedSessionStamp}` : ''}
+                            </p>
+                            <p className="mt-0.5 text-[14px] font-bold text-grey-900">
+                              {selectedSession.session.title}
+                            </p>
+                            {(selectedSession.session.professor ||
+                              selectedSession.session.department) && (
+                              <p className="mt-0.5 text-[12px] text-grey-600">
+                                {[
+                                  selectedSession.session.professor,
+                                  selectedSession.session.department,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </p>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedSession(null)}
+                            aria-label="선택 닫기"
+                            className="rounded-full p-1 text-grey-400 hover:bg-grey-200 hover:text-grey-700"
+                          >
+                            <X className="h-3.5 w-3.5" strokeWidth={1.75} />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })()
-              ) : (
-                <p className="mt-2.5 text-center text-[12px] text-grey-500">
-                  수업 블록을 누르면 상세 정보를 볼 수 있어요
-                </p>
-              )}
+                    );
+                  })()
+                ) : (
+                  <p className="mt-2.5 text-center text-[12px] text-grey-500">
+                    수업 블록을 누르면 상세 정보를 볼 수 있어요
+                  </p>
+                )}
               </div>
             )}
           </div>

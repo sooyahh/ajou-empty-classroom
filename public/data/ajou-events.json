@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-04T11:41:22.431571+00:00",
-  "scannedNotices": 155,
+  "updatedAt": "2026-12-04T11:56:30.338138+00:00",
+  "scannedNotices": 158,
   "examPeriods": [
     {
       "id": "exam-2026-04-21-2026-04-27",
@@ -161,6 +161,141 @@
       },
       "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=379909",
       "postDate": "2026-11-24"
+    }
+  ],
+  "buildingClosures": [
+    {
+      "id": "closure-378135-2026-11-01",
+      "articleNo": "378135",
+      "title": "성호관 건물 10월 31일(토) ~11월 1일(일) 출입 통제",
+      "noticeTitle": "[과학영재교육원] 성호관 건물 10월 31일(토) ~11월 1일(일) 출입 통제 안내",
+      "date": "2026-11-01",
+      "startMin": 0,
+      "endMin": 1020,
+      "buildings": [
+        {
+          "code": "seongho",
+          "name": "성호관"
+        }
+      ],
+      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378135",
+      "postDate": "2026-10-28"
+    },
+    {
+      "id": "closure-378962-2026-11-14",
+      "articleNo": "378962",
+      "title": "제109회 한국어능력시험(TOPIK) 시행에 따른 성호관 출입 제한",
+      "noticeTitle": "제109회 한국어능력시험(TOPIK) 시행에 따른 성호관 출입 제한 안내(11.14~11.15)",
+      "date": "2026-11-14",
+      "startMin": 0,
+      "endMin": 1440,
+      "buildings": [
+        {
+          "code": "seongho",
+          "name": "성호관"
+        }
+      ],
+      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378962",
+      "postDate": "2026-11-09"
+    },
+    {
+      "id": "closure-378962-2026-11-15",
+      "articleNo": "378962",
+      "title": "제109회 한국어능력시험(TOPIK) 시행에 따른 성호관 출입 제한",
+      "noticeTitle": "제109회 한국어능력시험(TOPIK) 시행에 따른 성호관 출입 제한 안내(11.14~11.15)",
+      "date": "2026-11-15",
+      "startMin": 0,
+      "endMin": 1440,
+      "buildings": [
+        {
+          "code": "seongho",
+          "name": "성호관"
+        }
+      ],
+      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378962",
+      "postDate": "2026-11-09"
+    },
+    {
+      "id": "closure-378716-2026-12-05",
+      "articleNo": "378716",
+      "title": "2027학년도 논술고사 실시에 따른 고사건물 출입통제",
+      "noticeTitle": "2027학년도 논술고사 실시에 따른 고사건물 출입통제 및 출입허가신청 안내",
+      "date": "2026-12-05",
+      "startMin": 360,
+      "endMin": 1380,
+      "buildings": [
+        {
+          "code": "dasan",
+          "name": "다산관"
+        },
+        {
+          "code": "seongho",
+          "name": "성호관"
+        },
+        {
+          "code": "pharmacy",
+          "name": "약학관"
+        },
+        {
+          "code": "yulgok",
+          "name": "율곡관"
+        },
+        {
+          "code": "gym",
+          "name": "체육관"
+        },
+        {
+          "code": "paldal",
+          "name": "팔달관"
+        },
+        {
+          "code": "library",
+          "name": "중앙도서관"
+        }
+      ],
+      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378716",
+      "postDate": "2026-11-05"
+    },
+    {
+      "id": "closure-378716-2026-12-06",
+      "articleNo": "378716",
+      "title": "2027학년도 논술고사 실시에 따른 고사건물 출입통제",
+      "noticeTitle": "2027학년도 논술고사 실시에 따른 고사건물 출입통제 및 출입허가신청 안내",
+      "date": "2026-12-06",
+      "startMin": 360,
+      "endMin": 1140,
+      "buildings": [
+        {
+          "code": "dasan",
+          "name": "다산관"
+        },
+        {
+          "code": "seongho",
+          "name": "성호관"
+        },
+        {
+          "code": "pharmacy",
+          "name": "약학관"
+        },
+        {
+          "code": "yulgok",
+          "name": "율곡관"
+        },
+        {
+          "code": "gym",
+          "name": "체육관"
+        },
+        {
+          "code": "paldal",
+          "name": "팔달관"
+        },
+        {
+          "code": "library",
+          "name": "중앙도서관"
+        }
+      ],
+      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378716",
+      "postDate": "2026-11-05"
     }
   ]
 }

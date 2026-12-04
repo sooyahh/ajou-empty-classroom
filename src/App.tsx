@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, ArrowLeft, ChevronRight, ShieldAlert } from 'lucide-react';
 import type {
   Classroom,
+  BuildingClosure,
   CommunitySchedule,
   CourseSection,
   CoursesDataset,
@@ -43,6 +44,7 @@ import {
   getPendingCommunitySchedulesForRoom,
   isActiveLiveReport,
   isUpcomingCommunitySchedule,
+  isUpcomingBuildingClosure,
   isUpcomingExamPeriod,
   isUpcomingNoticeEvent,
   matchesRoomSearch,
@@ -124,6 +126,7 @@ export default function App() {
   const [dataset, setDataset] = useState<TimetableDataset | null>(null);
   const [noticeEvents, setNoticeEvents] = useState<NoticeEvent[]>([]);
   const [examPeriods, setExamPeriods] = useState<ExamPeriod[]>([]);
+  const [buildingClosures, setBuildingClosures] = useState<BuildingClosure[]>([]);
   const [liveReports, setLiveReports] = useState<LiveReport[]>([]);
   const [communitySchedules, setCommunitySchedules] = useState<CommunitySchedule[]>([]);
   const [storageMode, setStorageMode] = useState<CommunityStorageMode>('local-api');
@@ -560,6 +563,7 @@ export default function App() {
         setDataset(ttData);
         setNoticeEvents(evData?.events ?? []);
         setExamPeriods(evData?.examPeriods ?? []);
+        setBuildingClosures(evData?.buildingClosures ?? []);
         setLiveReports(commState.reports);
         setCommunitySchedules(commState.schedules);
         setStorageMode(commState.mode);
@@ -663,8 +667,18 @@ export default function App() {
       noticeEvents,
       communitySchedules,
       liveReports,
+      Date.now(),
+      buildingClosures,
     );
-  }, [dataset, activeDateYmd, activeDay, noticeEvents, communitySchedules, liveReports]);
+  }, [
+    dataset,
+    activeDateYmd,
+    activeDay,
+    noticeEvents,
+    communitySchedules,
+    liveReports,
+    buildingClosures,
+  ]);
 
   const roomNameMap = useMemo(() => {
     const map: Record<string, string> = {};
@@ -1143,6 +1157,10 @@ export default function App() {
   const upcomingNoticeEvents = useMemo(
     () => noticeEvents.filter((ev) => isUpcomingNoticeEvent(ev, nowDate)),
     [noticeEvents, nowDate],
+  );
+  const upcomingBuildingClosures = useMemo(
+    () => buildingClosures.filter((cl) => isUpcomingBuildingClosure(cl, nowDate)),
+    [buildingClosures, nowDate],
   );
   const upcomingExamPeriods = useMemo(
     () => examPeriods.filter((ep) => isUpcomingExamPeriod(ep, nowDate)),
@@ -1828,6 +1846,7 @@ export default function App() {
         <IrregularEventsDrawer
           noticeEvents={upcomingNoticeEvents}
           examPeriods={upcomingExamPeriods}
+          buildingClosures={upcomingBuildingClosures}
           communitySchedules={upcomingCommunitySchedules}
           liveReports={activeLiveReports}
           roomNameMap={roomNameMap}
