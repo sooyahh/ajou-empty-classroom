@@ -15,10 +15,10 @@ import {
   type TimelineSegment,
 } from '../types/timetable';
 
-export const DEFAULT_DAY_START_MIN = 8 * 60; // 08:00
+const DEFAULT_DAY_START_MIN = 8 * 60; // 08:00
 export const DEFAULT_DAY_END_MIN = 22 * 60; // 22:00
-export const SOON_THRESHOLD_MIN = 15;
-export const BACK_TO_BACK_GAP_MIN = 10;
+const SOON_THRESHOLD_MIN = 15;
+const BACK_TO_BACK_GAP_MIN = 10;
 
 export function getDayKeyFromDate(date: Date): DayKey {
   const map: DayKey[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -98,7 +98,7 @@ export function isUpcomingExamPeriod(ep: ExamPeriod, nowDate: Date): boolean {
   return ep.endDate >= todayYmd;
 }
 
-export const WEEKLY_SCHEDULE_TTL_DAYS = 28;
+const WEEKLY_SCHEDULE_TTL_DAYS = 28;
 export const REPORT_HIDE_THRESHOLD = 2;
 
 export function getRequiredConfirmations(scope: CommunityScheduleScope): number {
@@ -174,7 +174,7 @@ export function getPendingCommunitySchedulesForRoom(
   });
 }
 
-export interface MergedCampusData {
+interface MergedCampusData {
   rooms: Classroom[];
   buildings: BuildingInfo[];
   reportsByRoomOnDate: Record<string, LiveReport[]>;
@@ -587,16 +587,16 @@ export interface TimelineRange {
 
 export type TimelineBarKind = 'LECTURE_PAST' | 'LECTURE' | 'LECTURE_SOON' | 'FREE';
 
-export interface TimelineBarBlock {
+interface TimelineBarBlock {
   kind: TimelineBarKind;
   startMin: number;
   endMin: number;
 }
 
-export const TIMELINE_MIN_START = 9 * 60; // 09:00
-export const TIMELINE_MIN_END = 18 * 60; // 18:00
+const TIMELINE_MIN_START = 9 * 60; // 09:00
+const TIMELINE_MIN_END = 18 * 60; // 18:00
 /** 이보다 짧은 수업 사이 빈 틈은 막대에서 생략합니다. */
-export const TIMELINE_MIN_FREE_GAP = 20;
+const TIMELINE_MIN_FREE_GAP = 20;
 
 /**
  * 목록 하나(건물 그룹·즐겨찾기 등)에 속한 강의실들이 함께 쓸 타임라인 축 범위.

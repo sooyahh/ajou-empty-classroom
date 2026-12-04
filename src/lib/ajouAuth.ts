@@ -24,7 +24,7 @@ export function isAjouOtpCode(code: string): boolean {
   return new RegExp(`^\\d{${AJOU_OTP_LENGTH}}$`).test(code.trim());
 }
 
-export function normalizeAjouEmail(email: string): string {
+function normalizeAjouEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
@@ -36,7 +36,7 @@ export function maskAjouEmail(email: string): string {
   return `${local.slice(0, 2)}***@${domain}`;
 }
 
-export function loadAjouSession(): AjouAuthSession | null {
+function loadAjouSession(): AjouAuthSession | null {
   try {
     const raw = localStorage.getItem(AJOU_SESSION_STORAGE_KEY);
     if (!raw) return null;
@@ -63,7 +63,7 @@ export function loadAjouSession(): AjouAuthSession | null {
   }
 }
 
-export function saveAjouSession(session: AjouAuthSession): void {
+function saveAjouSession(session: AjouAuthSession): void {
   try {
     localStorage.setItem(AJOU_SESSION_STORAGE_KEY, JSON.stringify(session));
   } catch {

@@ -10,7 +10,7 @@ export interface RawExtractedBlock {
   professorText: string;
 }
 
-export interface NormalizedExtractedBlock {
+interface NormalizedExtractedBlock {
   day: DayKey;
   startMin: number;
   endMin: number;
@@ -19,17 +19,17 @@ export interface NormalizedExtractedBlock {
   professorText: string;
 }
 
-export interface TimetableImageParseResponse {
+interface TimetableImageParseResponse {
   isTimetable: boolean;
   blocks: RawExtractedBlock[];
 }
 
-export interface CourseMatchCandidate {
+interface CourseMatchCandidate {
   course: CourseSection;
   score: number;
 }
 
-export type RecognizedItemStatus = 'MATCHED' | 'AMBIGUOUS' | 'CUSTOM';
+type RecognizedItemStatus = 'MATCHED' | 'AMBIGUOUS' | 'CUSTOM';
 
 export interface RecognizedTimetableItem {
   id: string;
@@ -400,7 +400,7 @@ export function matchExtractedBlocksToCatalog(
   return results;
 }
 
-export interface PreparedImagePayload {
+interface PreparedImagePayload {
   imageBase64: string;
   mimeType: 'image/jpeg';
   previewUrl: string;

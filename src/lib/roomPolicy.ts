@@ -23,7 +23,7 @@ const LEVEL_SEVERITY: Record<RoomPolicyLevel, number> = {
   INFO: 2,
 };
 
-export function matchesPolicyScope(
+function matchesPolicyScope(
   room: Pick<Classroom, 'id' | 'buildingCode' | 'floor'>,
   scope: RoomPolicyScope,
 ): boolean {
@@ -42,7 +42,7 @@ export function matchesPolicyScope(
   return true;
 }
 
-export function isPolicyConditionActive(
+function isPolicyConditionActive(
   condition: RoomPolicyCondition,
   ctx: PolicyEvalContext,
 ): boolean {

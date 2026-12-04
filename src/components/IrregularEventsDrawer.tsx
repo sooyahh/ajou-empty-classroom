@@ -28,21 +28,11 @@ import {
 } from '../lib/availability';
 import type { AjouAuthSession } from '../lib/ajouAuth';
 import { AjouAuthInlineBox } from './AjouAuthInlineBox';
+import { loadStringList, saveStringList } from '../lib/localStore';
 
 const CONFIRMED_SCHEDULES_KEY = 'ajou_confirmed_schedules_v1';
 const REPORTED_SCHEDULES_KEY = 'ajou_reported_schedules_v1';
 const REPORT_REASON_CHIPS = ['강의실 비어있음', '시간·장소 다름', '허위·장난 일정'];
-
-function loadStoredScheduleIds(key: string): string[] {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
 
 function formatExpiryMmDd(iso?: string): string | null {
   if (!iso) return null;
@@ -62,7 +52,7 @@ interface BuildingClosureGroup {
 }
 
 /** 같은 공지·같은 건물들의 날짜별 통제를 한 줄로 묶어요 (예: 논술고사 12/5, 12/6). */
-export function groupBuildingClosures(closures: BuildingClosure[]): BuildingClosureGroup[] {
+function groupBuildingClosures(closures: BuildingClosure[]): BuildingClosureGroup[] {
   const groups = new Map<string, BuildingClosureGroup>();
   for (const cl of closures) {
     const buildingNames = cl.buildings.map((b) => b.name).join(', ');
@@ -126,10 +116,10 @@ export function IrregularEventsDrawer({
 }: IrregularEventsDrawerProps) {
   const [tab, setTab] = useState<DrawerTab>('notice');
   const [confirmedIds, setConfirmedIds] = useState<string[]>(() =>
-    loadStoredScheduleIds(CONFIRMED_SCHEDULES_KEY),
+    loadStringList(CONFIRMED_SCHEDULES_KEY),
   );
   const [reportedIds, setReportedIds] = useState<string[]>(() =>
-    loadStoredScheduleIds(REPORTED_SCHEDULES_KEY),
+    loadStringList(REPORTED_SCHEDULES_KEY),
   );
   const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   const [reportingId, setReportingId] = useState<string | null>(null);
@@ -147,11 +137,7 @@ export function IrregularEventsDrawer({
       await onConfirmSchedule(scheduleId);
       const next = [...confirmedIds, scheduleId];
       setConfirmedIds(next);
-      try {
-        localStorage.setItem(CONFIRMED_SCHEDULES_KEY, JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
+      saveStringList(CONFIRMED_SCHEDULES_KEY, next);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : '일정 확인에 실패했어요.');
     }
@@ -169,11 +155,7 @@ export function IrregularEventsDrawer({
       const next = [...reportedIds, scheduleId];
       setReportedIds(next);
       setReportingId(null);
-      try {
-        localStorage.setItem(REPORTED_SCHEDULES_KEY, JSON.stringify(next));
-      } catch {
-        // ignore storage errors
-      }
+      saveStringList(REPORTED_SCHEDULES_KEY, next);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : '허위 일정 신고에 실패했어요.');
     }

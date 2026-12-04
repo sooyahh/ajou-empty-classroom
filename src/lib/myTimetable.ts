@@ -14,13 +14,13 @@ import type {
 } from '../types/timetable';
 import { DEFAULT_DAY_END_MIN } from './availability';
 
-export const MY_TIMETABLE_STORAGE_KEY = 'ajou_my_timetable_v1';
-export const MIN_BETWEEN_GAP_MIN = 30;
-export const MIN_EDGE_GAP_MIN = 60;
-export const MIN_PARTIAL_GAP_MIN = 60;
+const MY_TIMETABLE_STORAGE_KEY = 'ajou_my_timetable_v1';
+const MIN_BETWEEN_GAP_MIN = 30;
+const MIN_EDGE_GAP_MIN = 60;
+const MIN_PARTIAL_GAP_MIN = 60;
 export const DEFAULT_TIMETABLE_START_MIN = 9 * 60; // 09:00
 export const DEFAULT_TIMETABLE_END_MIN = 18 * 60; // 18:00
-export const SCHEDULE_PALETTE_SIZE = 8;
+const SCHEDULE_PALETTE_SIZE = 8;
 
 const NODE_BY_CODE = new Map<string, CampusMapNode>(CAMPUS_MAP_NODES.map((n) => [n.code, n]));
 
@@ -340,7 +340,7 @@ export function computeDayFreeGaps(
   return gaps;
 }
 
-export function computeBuildingDistance(
+function computeBuildingDistance(
   codeA: string | undefined,
   codeB: string | undefined,
 ): number | null {
@@ -355,9 +355,9 @@ export function computeBuildingDistance(
   return Math.hypot(dx, dy);
 }
 
-export type GapRoomTier = 'FULL' | 'PARTIAL' | 'NONE';
+type GapRoomTier = 'FULL' | 'PARTIAL' | 'NONE';
 
-export interface GapRoomEvaluation {
+interface GapRoomEvaluation {
   tier: GapRoomTier;
   /** windowStartMin부터 실제로 비어 있는 분 수 */
   usableMinutes: number;
@@ -461,7 +461,7 @@ export interface RankedGapRoom {
   sameBuildingPriority: number; // 0: both/next/prev match, 1: nearby/other
 }
 
-export interface RankRoomsForGapParams {
+interface RankRoomsForGapParams {
   rooms: readonly { room: Classroom; policySummary: RoomPolicySummary }[];
   gap: MyFreeGap;
   windowStartMin: number;

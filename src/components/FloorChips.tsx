@@ -1,4 +1,4 @@
-export interface FloorOption {
+interface FloorOption {
   floor: number;
   label: string;
 }

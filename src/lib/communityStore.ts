@@ -6,7 +6,7 @@ const LOCAL_STORAGE_COMMUNITY_KEY = 'ajou_community_fallback_v1';
 
 export type CommunityStorageMode = 'supabase' | 'local-api' | 'local-storage';
 
-export interface CommunityState {
+interface CommunityState {
   reports: LiveReport[];
   schedules: CommunitySchedule[];
   mode: CommunityStorageMode;

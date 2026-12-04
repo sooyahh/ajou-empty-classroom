@@ -8,7 +8,7 @@ export interface CampusMapNode {
   mobileCompact?: boolean;
 }
 
-export interface CampusLandmark {
+interface CampusLandmark {
   id: string;
   label: string;
   x: number;
