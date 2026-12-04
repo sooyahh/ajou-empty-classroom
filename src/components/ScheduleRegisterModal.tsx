@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useEscapeToClose } from '../hooks/useEscapeToClose';
 import { CheckCircle2, ChevronDown, ImageUp, Search, ShieldAlert, Sparkles, X } from 'lucide-react';
 import {
   DAY_KEYS,
@@ -166,13 +167,7 @@ export function ScheduleRegisterModal({
   const [proofResult, setProofResult] = useState<ProofVerificationResult | null>(null);
   const [showAiProof, setShowAiProof] = useState(false);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   const suggestions = useMemo(() => {
     const q = roomSearch.trim();

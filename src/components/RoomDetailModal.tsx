@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useEscapeToClose } from '../hooks/useEscapeToClose';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -143,13 +144,7 @@ export function RoomDetailModal({
     setShowNotices(Boolean(policySummary?.hasRestricted));
   }, [initialDay, room.id, reservationGuide.channelType, policySummary?.hasRestricted]);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   const isSameDayAsQuery = activeDay === initialDay;
   const availability = evaluateRoomAvailability(

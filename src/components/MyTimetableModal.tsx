@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEscapeToClose } from '../hooks/useEscapeToClose';
 import { AlertCircle, ArrowLeft, Camera, Check, Loader2, Search, X } from 'lucide-react';
 import {
   DAY_LABELS,
@@ -142,13 +143,7 @@ export function MyTimetableModal({
   const gridRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  useEscapeToClose(onClose);
 
   useEffect(() => {
     if (viewMode !== 'editor') return;
