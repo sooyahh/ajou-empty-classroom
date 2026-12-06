@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { useEscapeToClose } from '../hooks/useEscapeToClose';
 import { useCoursesCatalog } from '../hooks/useCoursesCatalog';
 import { useDraftSelection } from '../hooks/useDraftSelection';
@@ -14,9 +14,12 @@ import type {
 } from '../types/timetable';
 import { buildDayScheduleBlocks, computeDayFreeGaps } from '../lib/myTimetable';
 import { COURSE_DOTS, getGridRange, getVisibleDays, mapVisibleDays } from '../lib/timetableGrid';
-import { TimetableImageImportView } from './TimetableImageImportView';
 import { MyTimetableGrid } from './MyTimetableGrid';
 import { CourseSearch, MyCourseList } from './MyTimetableSidePanel';
+
+const TimetableImageImportView = lazy(() =>
+  import('./TimetableImageImportView').then((m) => ({ default: m.TimetableImageImportView })),
+);
 
 interface MyTimetableModalProps {
   timetable: MyTimetableState;
@@ -193,18 +196,26 @@ export function MyTimetableModal({
         </div>
 
         {viewMode === 'import' ? (
-          <TimetableImageImportView
-            catalog={catalog}
-            catalogLoading={catalogLoading}
-            hasExistingTimetable={totalItemCount > 0}
-            initialFile={pastedImportFile}
-            onApply={(courses, customBlocks, mode) => {
-              onApplyImported(courses, customBlocks, mode);
-              setPastedImportFile(null);
-              setViewMode('editor');
-              setMobileTab('grid');
-            }}
-          />
+          <Suspense
+            fallback={
+              <div className="flex flex-1 items-center justify-center text-[13.5px] text-grey-500">
+                캡처 인식 화면을 준비하는 중...
+              </div>
+            }
+          >
+            <TimetableImageImportView
+              catalog={catalog}
+              catalogLoading={catalogLoading}
+              hasExistingTimetable={totalItemCount > 0}
+              initialFile={pastedImportFile}
+              onApply={(courses, customBlocks, mode) => {
+                onApplyImported(courses, customBlocks, mode);
+                setPastedImportFile(null);
+                setViewMode('editor');
+                setMobileTab('grid');
+              }}
+            />
+          </Suspense>
         ) : (
           <>
             {/* Mobile Tabs */}

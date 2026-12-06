@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
 import type { Classroom, MyFreeGap } from './types/timetable';
 import {
@@ -35,13 +35,35 @@ import {
   EmptyRoomResult,
   SelectedBuildingRoomsCard,
 } from './components/RoomListSections';
-import { RoomDetailModal } from './components/RoomDetailModal';
-import { IrregularEventsDrawer } from './components/IrregularEventsDrawer';
-import { ScheduleRegisterModal } from './components/ScheduleRegisterModal';
 import { ExamPeriodBanner } from './components/ExamPeriodBanner';
 import { MyTimetableStrip } from './components/MyTimetableStrip';
-import { MyTimetableModal } from './components/MyTimetableModal';
-import { GapRecommendationPanel } from './components/GapRecommendationPanel';
+
+const loadRoomDetailModal = () => import('./components/RoomDetailModal');
+const loadIrregularEventsDrawer = () => import('./components/IrregularEventsDrawer');
+const loadScheduleRegisterModal = () => import('./components/ScheduleRegisterModal');
+const loadMyTimetableModal = () => import('./components/MyTimetableModal');
+const loadGapRecommendationPanel = () => import('./components/GapRecommendationPanel');
+
+const RoomDetailModal = lazy(() =>
+  loadRoomDetailModal().then((m) => ({ default: m.RoomDetailModal })),
+);
+const IrregularEventsDrawer = lazy(() =>
+  loadIrregularEventsDrawer().then((m) => ({ default: m.IrregularEventsDrawer })),
+);
+const ScheduleRegisterModal = lazy(() =>
+  loadScheduleRegisterModal().then((m) => ({ default: m.ScheduleRegisterModal })),
+);
+const MyTimetableModal = lazy(() =>
+  loadMyTimetableModal().then((m) => ({ default: m.MyTimetableModal })),
+);
+const GapRecommendationPanel = lazy(() =>
+  loadGapRecommendationPanel().then((m) => ({ default: m.GapRecommendationPanel })),
+);
+
+type IdleWindow = Window & {
+  requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
+  cancelIdleCallback?: (handle: number) => void;
+};
 
 export default function App() {
   const {
@@ -58,6 +80,25 @@ export default function App() {
     error,
     refreshCommunity,
   } = useCampusData();
+
+  // 지도 화면이 뜬 뒤 브라우저가 한가할 때 모달·서랍 청크를 미리 받아둡니다.
+  useEffect(() => {
+    if (loading || !dataset) return;
+    const idleWin = window as IdleWindow;
+    const preloadAll = () => {
+      void loadRoomDetailModal();
+      void loadIrregularEventsDrawer();
+      void loadScheduleRegisterModal();
+      void loadMyTimetableModal();
+      void loadGapRecommendationPanel();
+    };
+    if (typeof idleWin.requestIdleCallback === 'function') {
+      const id = idleWin.requestIdleCallback(preloadAll, { timeout: 2500 });
+      return () => idleWin.cancelIdleCallback?.(id);
+    }
+    const timerId = window.setTimeout(preloadAll, 600);
+    return () => window.clearTimeout(timerId);
+  }, [loading, dataset]);
 
   // Date & Time state
   const {
@@ -535,25 +576,33 @@ export default function App() {
           className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-y-contain bg-transparent pb-16 lg:pb-2"
         >
           {activeGap && gapRanked && gapTimeline ? (
-            <GapRecommendationPanel
-              gap={activeGap}
-              windowStartMin={gapWindowStartMin}
-              canToggleNowStart={canToggleGapNowStart}
-              useNowStart={gapUseNowStart}
-              onToggleUseNowStart={handleToggleGapNowStart}
-              fullRooms={gapRanked.full}
-              partialRooms={gapRanked.partial}
-              timeline={gapTimeline}
-              excludeSpecial={excludeSpecial}
-              onToggleExcludeSpecial={setExcludeSpecial}
-              excludeRestricted={excludeRestricted}
-              onToggleExcludeRestricted={setExcludeRestricted}
-              selectedBuildingMeta={activeBuildingMeta}
-              onClearBuilding={() => handleSelectBuilding('all')}
-              onExit={() => setActiveGap(null)}
-              onOpenMyTimetable={() => setShowMyTimetableModal(true)}
-              onSelectRoom={handleSelectRoom}
-            />
+            <Suspense
+              fallback={
+                <div className="px-5 py-10 text-center text-[13.5px] text-grey-500">
+                  공강 추천 목록을 불러오는 중...
+                </div>
+              }
+            >
+              <GapRecommendationPanel
+                gap={activeGap}
+                windowStartMin={gapWindowStartMin}
+                canToggleNowStart={canToggleGapNowStart}
+                useNowStart={gapUseNowStart}
+                onToggleUseNowStart={handleToggleGapNowStart}
+                fullRooms={gapRanked.full}
+                partialRooms={gapRanked.partial}
+                timeline={gapTimeline}
+                excludeSpecial={excludeSpecial}
+                onToggleExcludeSpecial={setExcludeSpecial}
+                excludeRestricted={excludeRestricted}
+                onToggleExcludeRestricted={setExcludeRestricted}
+                selectedBuildingMeta={activeBuildingMeta}
+                onClearBuilding={() => handleSelectBuilding('all')}
+                onExit={() => setActiveGap(null)}
+                onOpenMyTimetable={() => setShowMyTimetableModal(true)}
+                onSelectRoom={handleSelectRoom}
+              />
+            </Suspense>
           ) : (
             <>
               {activeExamPeriod && !activeBuildingMeta && (
@@ -630,86 +679,88 @@ export default function App() {
         </div>
       </main>
 
-      {selectedRoom && (
-        <RoomDetailModal
-          room={selectedRoom}
-          selectedDate={activeDateYmd}
-          initialDay={activeDay}
-          queryMin={activeMin}
-          activeExamPeriod={activeExamPeriod}
-          policySummary={selectedRoomItem?.policySummary}
-          activeReports={mergedCampus.reportsByRoomOnDate[selectedRoom.id] ?? []}
-          pendingSchedules={pendingSchedulesForSelectedRoom}
-          clientToken={clientToken}
-          isFavorite={favoriteIdSet.has(selectedRoom.id)}
-          onToggleFavorite={toggleFavorite}
-          onCreateReport={handleCreateReport}
-          onUpvoteReport={handleUpvoteReport}
-          onDeleteReport={handleDeleteReport}
-          onDeleteSchedule={handleDeleteSchedule}
-          onOpenRegisterForRoom={(r) => setRegisterModalRoom(r)}
-          onOpenEventsDrawer={() => setShowEventsDrawer(true)}
-          onClose={() => setSelectedRoomId(null)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {selectedRoom && (
+          <RoomDetailModal
+            room={selectedRoom}
+            selectedDate={activeDateYmd}
+            initialDay={activeDay}
+            queryMin={activeMin}
+            activeExamPeriod={activeExamPeriod}
+            policySummary={selectedRoomItem?.policySummary}
+            activeReports={mergedCampus.reportsByRoomOnDate[selectedRoom.id] ?? []}
+            pendingSchedules={pendingSchedulesForSelectedRoom}
+            clientToken={clientToken}
+            isFavorite={favoriteIdSet.has(selectedRoom.id)}
+            onToggleFavorite={toggleFavorite}
+            onCreateReport={handleCreateReport}
+            onUpvoteReport={handleUpvoteReport}
+            onDeleteReport={handleDeleteReport}
+            onDeleteSchedule={handleDeleteSchedule}
+            onOpenRegisterForRoom={(r) => setRegisterModalRoom(r)}
+            onOpenEventsDrawer={() => setShowEventsDrawer(true)}
+            onClose={() => setSelectedRoomId(null)}
+          />
+        )}
 
-      {showEventsDrawer && (
-        <IrregularEventsDrawer
-          noticeEvents={upcomingNoticeEvents}
-          examPeriods={upcomingExamPeriods}
-          buildingClosures={upcomingBuildingClosures}
-          communitySchedules={upcomingCommunitySchedules}
-          liveReports={activeLiveReports}
-          roomNameMap={roomNameMap}
-          clientToken={clientToken}
-          ajouSession={ajouSession}
-          onAuthChange={(next) => {
-            setAjouSession(next);
-            void refreshCommunity(next?.userId ?? null);
-          }}
-          onJumpToEvent={handleJumpToEvent}
-          onJumpToDate={handleSelectDate}
-          onConfirmSchedule={handleConfirmSchedule}
-          onReportSchedule={handleReportSchedule}
-          onDeleteSchedule={handleDeleteSchedule}
-          onDeleteReport={handleDeleteReport}
-          onOpenRegisterModal={() => setRegisterModalRoom(null)}
-          onClose={() => setShowEventsDrawer(false)}
-        />
-      )}
+        {showEventsDrawer && (
+          <IrregularEventsDrawer
+            noticeEvents={upcomingNoticeEvents}
+            examPeriods={upcomingExamPeriods}
+            buildingClosures={upcomingBuildingClosures}
+            communitySchedules={upcomingCommunitySchedules}
+            liveReports={activeLiveReports}
+            roomNameMap={roomNameMap}
+            clientToken={clientToken}
+            ajouSession={ajouSession}
+            onAuthChange={(next) => {
+              setAjouSession(next);
+              void refreshCommunity(next?.userId ?? null);
+            }}
+            onJumpToEvent={handleJumpToEvent}
+            onJumpToDate={handleSelectDate}
+            onConfirmSchedule={handleConfirmSchedule}
+            onReportSchedule={handleReportSchedule}
+            onDeleteSchedule={handleDeleteSchedule}
+            onDeleteReport={handleDeleteReport}
+            onOpenRegisterModal={() => setRegisterModalRoom(null)}
+            onClose={() => setShowEventsDrawer(false)}
+          />
+        )}
 
-      {registerModalRoom !== undefined && (
-        <ScheduleRegisterModal
-          rooms={mergedCampus.rooms}
-          initialRoom={registerModalRoom}
-          defaultDate={activeDateYmd}
-          defaultDay={activeDay}
-          clientToken={clientToken}
-          ajouSession={ajouSession}
-          onAuthChange={(next) => {
-            setAjouSession(next);
-            void refreshCommunity(next?.userId ?? null);
-          }}
-          onSubmit={handleSubmitSchedule}
-          onClose={() => setRegisterModalRoom(undefined)}
-        />
-      )}
+        {registerModalRoom !== undefined && (
+          <ScheduleRegisterModal
+            rooms={mergedCampus.rooms}
+            initialRoom={registerModalRoom}
+            defaultDate={activeDateYmd}
+            defaultDay={activeDay}
+            clientToken={clientToken}
+            ajouSession={ajouSession}
+            onAuthChange={(next) => {
+              setAjouSession(next);
+              void refreshCommunity(next?.userId ?? null);
+            }}
+            onSubmit={handleSubmitSchedule}
+            onClose={() => setRegisterModalRoom(undefined)}
+          />
+        )}
 
-      {showMyTimetableModal && (
-        <MyTimetableModal
-          timetable={myTimetable}
-          onAddCourse={handleAddCourse}
-          onRemoveCourse={handleRemoveCourse}
-          onAddCustomBlock={handleAddCustomBlock}
-          onRemoveCustomBlock={handleRemoveCustomBlock}
-          onClearAll={handleClearMyTimetable}
-          onApplyImported={handleApplyImportedTimetable}
-          onSyncCatalog={handleSyncCatalog}
-          onSelectGap={handleSelectGap}
-          getGapRoomStats={getGapRoomStats}
-          onClose={() => setShowMyTimetableModal(false)}
-        />
-      )}
+        {showMyTimetableModal && (
+          <MyTimetableModal
+            timetable={myTimetable}
+            onAddCourse={handleAddCourse}
+            onRemoveCourse={handleRemoveCourse}
+            onAddCustomBlock={handleAddCustomBlock}
+            onRemoveCustomBlock={handleRemoveCustomBlock}
+            onClearAll={handleClearMyTimetable}
+            onApplyImported={handleApplyImportedTimetable}
+            onSyncCatalog={handleSyncCatalog}
+            onSelectGap={handleSelectGap}
+            getGapRoomStats={getGapRoomStats}
+            onClose={() => setShowMyTimetableModal(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

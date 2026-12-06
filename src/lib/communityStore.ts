@@ -7,6 +7,8 @@ import {
 
 const CLIENT_TOKEN_KEY = 'ajou_client_token_v1';
 const LOCAL_STORAGE_COMMUNITY_KEY = 'ajou_community_fallback_v1';
+const COMMUNITY_CACHE_KEY = 'ajou_community_cache_v1';
+const SUPABASE_FETCH_TIMEOUT_MS = 5000;
 
 export type CommunityStorageMode = 'supabase' | 'local-api' | 'local-storage';
 
@@ -35,6 +37,26 @@ export function isUsableSupabaseConfig(
 
 export function isSupabaseConfigured(): boolean {
   return isUsableSupabaseConfig(SUPABASE_URL, SUPABASE_ANON_KEY);
+}
+
+export function getInitialStorageMode(isDev: boolean = import.meta.env.DEV): CommunityStorageMode {
+  if (isSupabaseConfigured()) return 'supabase';
+  if (isDev) return 'local-api';
+  return 'local-storage';
+}
+
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+  timeoutMs: number = SUPABASE_FETCH_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
 }
 
 export function getClientToken(): string {
@@ -97,6 +119,37 @@ function writeLocalStorageState(data: {
 }): void {
   try {
     localStorage.setItem(LOCAL_STORAGE_COMMUNITY_KEY, JSON.stringify(data));
+  } catch {
+    // ignore quota errors
+  }
+}
+
+export function readCachedCommunityState(): {
+  reports: LiveReport[];
+  schedules: CommunitySchedule[];
+} {
+  try {
+    const raw = localStorage.getItem(COMMUNITY_CACHE_KEY);
+    if (!raw) return { reports: [], schedules: [] };
+    const parsed = JSON.parse(raw) as {
+      reports?: unknown;
+      schedules?: unknown;
+    };
+    return {
+      reports: filterActiveReports(Array.isArray(parsed.reports) ? parsed.reports : []),
+      schedules: filterActiveSchedules(Array.isArray(parsed.schedules) ? parsed.schedules : []),
+    };
+  } catch {
+    return { reports: [], schedules: [] };
+  }
+}
+
+export function writeCachedCommunityState(data: {
+  reports: LiveReport[];
+  schedules: CommunitySchedule[];
+}): void {
+  try {
+    localStorage.setItem(COMMUNITY_CACHE_KEY, JSON.stringify(data));
   } catch {
     // ignore quota errors
   }
@@ -252,22 +305,28 @@ export async function fetchCommunityState(userId?: string | null): Promise<Commu
       const nowIso = encodeURIComponent(new Date().toISOString());
       const myToken = getClientToken();
       const [repRes, schRes, myHash, myUserHash] = await Promise.all([
-        fetch(
+        fetchWithTimeout(
           `${SUPABASE_URL}/rest/v1/live_reports_public?expires_at=gt.${nowIso}&order=created_at.desc`,
           { headers: supabaseHeaders() },
         ),
-        fetch(`${SUPABASE_URL}/rest/v1/community_schedules_public?order=created_at.desc`, {
-          headers: supabaseHeaders(),
-        }),
+        fetchWithTimeout(
+          `${SUPABASE_URL}/rest/v1/community_schedules_public?order=created_at.desc`,
+          { headers: supabaseHeaders() },
+        ),
         hashClientToken(myToken).catch(() => null),
         userId ? hashClientToken(userId).catch(() => null) : Promise.resolve(null),
       ]);
       if (repRes.ok && schRes.ok) {
         const repRows = (await repRes.json()) as Record<string, unknown>[];
         const schRows = (await schRes.json()) as Record<string, unknown>[];
+        const reports = repRows.map((row) => mapSupabaseReport(row, myHash, myToken));
+        const schedules = schRows.map((row) =>
+          mapSupabaseSchedule(row, myHash, myUserHash, myToken),
+        );
+        writeCachedCommunityState({ reports, schedules });
         return {
-          reports: repRows.map((row) => mapSupabaseReport(row, myHash, myToken)),
-          schedules: schRows.map((row) => mapSupabaseSchedule(row, myHash, myUserHash, myToken)),
+          reports,
+          schedules,
           mode: 'supabase',
         };
       }
@@ -276,26 +335,37 @@ export async function fetchCommunityState(userId?: string | null): Promise<Commu
     }
   }
 
-  // 2. Vite local shared file API mode
-  try {
-    const res = await fetch('/api/community');
-    if (res.ok) {
-      const data = (await res.json()) as {
-        reports: LiveReport[];
-        schedules: CommunitySchedule[];
-      };
-      return {
-        reports: filterActiveReports(data.reports ?? []),
-        schedules: filterActiveSchedules(data.schedules ?? []),
-        mode: 'local-api',
-      };
+  // 2. Vite local shared file API mode (개발 서버 전용 미들웨어)
+  if (import.meta.env.DEV) {
+    try {
+      const res = await fetch('/api/community');
+      if (res.ok) {
+        const data = (await res.json()) as {
+          reports: LiveReport[];
+          schedules: CommunitySchedule[];
+        };
+        const reports = filterActiveReports(data.reports ?? []);
+        const schedules = filterActiveSchedules(data.schedules ?? []);
+        writeCachedCommunityState({ reports, schedules });
+        return {
+          reports,
+          schedules,
+          mode: 'local-api',
+        };
+      }
+    } catch {
+      // fall through to localStorage
     }
-  } catch {
-    // fall through to localStorage
   }
 
-  // 3. Static localStorage fallback
+  // 3. Static localStorage fallback (운영 환경에서 일시 장애 시 직전 SWR 캐시 우선 유지)
   const ls = readLocalStorageState();
+  if (isSupabaseConfigured() && ls.reports.length === 0 && ls.schedules.length === 0) {
+    const cached = readCachedCommunityState();
+    if (cached.reports.length > 0 || cached.schedules.length > 0) {
+      return { ...cached, mode: 'local-storage' };
+    }
+  }
   return { ...ls, mode: 'local-storage' };
 }
 

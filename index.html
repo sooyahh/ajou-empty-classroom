@@ -7,7 +7,15 @@
     <meta name="color-scheme" content="light only" />
     <meta name="description" content="아주대학교 실시간 빈 강의실 찾기 및 앞 수업 종료 시각 확인" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link rel="preload" as="image" href="/illustrations/loading.webp" type="image/webp" />
+    <link
+      rel="preload"
+      as="image"
+      href="/campus-map-official-3d.webp"
+      type="image/webp"
+      fetchpriority="high"
+    />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -26,14 +34,64 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link
       rel="stylesheet"
-      as="style"
       crossorigin
+      media="print"
+      onload="this.media='all'"
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
+    <noscript>
+      <link
+        rel="stylesheet"
+        crossorigin
+        href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+      />
+    </noscript>
     <title>아주 빈강의실 - 아주대학교 실시간 빈 강의실 찾기</title>
   </head>
   <body class="antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <div
+        role="status"
+        style="
+          min-height: 100vh;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 16px;
+          background: #ffffff;
+          color: #6b7684;
+          font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+        "
+      >
+        <img
+          src="/illustrations/loading.webp"
+          alt=""
+          width="160"
+          height="160"
+          style="width: 160px; height: 160px; object-fit: contain; user-select: none"
+        />
+        <p style="margin: 0; font-size: 14px; font-weight: 500">
+          아주대학교 시간표와 공지 일정을 불러오는 중...
+        </p>
+      </div>
+    </div>
+    <script>
+      window.__AJOU_PREFETCH__ = {
+        timetable: fetch('/data/ajou-timetable.json').then(function (res) {
+          if (!res.ok) throw new Error('시간표 데이터를 불러오지 못했습니다 (HTTP ' + res.status + ')');
+          return res.json();
+        }),
+        events: fetch('/data/ajou-events.json')
+          .then(function (res) {
+            return res.ok ? res.json() : null;
+          })
+          .catch(function () {
+            return null;
+          }),
+      };
+      window.__AJOU_PREFETCH__.timetable.catch(function () {});
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

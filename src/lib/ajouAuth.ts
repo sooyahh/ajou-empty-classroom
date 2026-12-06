@@ -121,11 +121,14 @@ export async function getValidAjouSession(): Promise<AjouAuthSession | null> {
     return null;
   }
 
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), 5000);
   try {
     const res = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
       method: 'POST',
       headers: supabaseAuthHeaders(),
       body: JSON.stringify({ refresh_token: current.refreshToken }),
+      signal: controller.signal,
     });
     if (!res.ok) {
       signOutAjou();
@@ -157,6 +160,8 @@ export async function getValidAjouSession(): Promise<AjouAuthSession | null> {
     return refreshed;
   } catch {
     return null;
+  } finally {
+    globalThis.clearTimeout(timer);
   }
 }
 

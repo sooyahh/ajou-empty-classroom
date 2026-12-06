@@ -409,6 +409,8 @@ export function CampusMapStage({
               src={`${import.meta.env.BASE_URL}campus-map-official-3d.webp`}
               alt="아주대학교 3D 캠퍼스 미니어처 지도"
               draggable={false}
+              fetchPriority="high"
+              decoding="async"
               style={{
                 WebkitMaskImage:
                   'linear-gradient(to bottom, transparent 0%, black 2.5%, black 97.5%, transparent 100%), linear-gradient(to right, transparent 0%, black 2.5%, black 97.5%, transparent 100%)',
