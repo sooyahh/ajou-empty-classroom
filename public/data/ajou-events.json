@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-10T11:00:30.347519+00:00",
-  "scannedNotices": 160,
+  "updatedAt": "2026-12-11T11:54:54.254423+00:00",
+  "scannedNotices": 161,
   "examPeriods": [
     {
       "id": "exam-2026-04-21-2026-04-27",
@@ -135,32 +135,6 @@
       },
       "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=380392",
       "postDate": "2026-12-02"
-    },
-    {
-      "id": "notice-379909-dasan-B105-2027-02-11-840",
-      "sourceType": "NOTICE",
-      "eventKind": "EVENT",
-      "articleNo": "379909",
-      "title": "2027 사회문제 해결 창업경진대회 with EF Hult Prize",
-      "noticeTitle": "2027 사회문제 해결 창업경진대회 with EF Hult Prize 참가팀 모집 🚀",
-      "category": "행사",
-      "department": "사회과학대학교학팀",
-      "date": "2027-02-11",
-      "startMin": 840,
-      "endMin": 1020,
-      "room": {
-        "id": "dasan-B105",
-        "buildingCode": "dasan",
-        "buildingName": "다산관",
-        "shortName": "다",
-        "roomNumber": "B105",
-        "shortCode": "다B105",
-        "displayName": "다산관 B105호",
-        "floor": -1,
-        "floorLabel": "B1층"
-      },
-      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=379909",
-      "postDate": "2026-11-24"
     }
   ],
   "buildingClosures": [
