@@ -79,6 +79,17 @@ export const ROOM_ACCESS_POLICIES: RoomAccessPolicy[] = [
     description:
       '실기 수업과 동아리 연습에 사용되는 특수 공간으로 일반 자습용 강의실이 아니에요.',
   },
+  {
+    id: 'restricted-yeonam-law-school',
+    level: 'RESTRICTED',
+    scope: { buildingCode: 'yeonam', floors: [3, 4, 5] },
+    condition: { type: 'ALWAYS' },
+    shortBadge: '로스쿨 전용',
+    title: '법학전문대학원 전용 강의실',
+    description:
+      '연암관 3~5층 강의실은 법학전문대학원 전용으로 운영돼요. 일반 자습 목적의 이용은 제한돼요.',
+    targetGroup: '법학전문대학원 소속',
+  },
 
   // --- 주의 안내 (CAUTION: 전공·프로젝트 전용 공간) ---
   {

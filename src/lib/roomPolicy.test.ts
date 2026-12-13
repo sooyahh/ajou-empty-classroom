@@ -38,6 +38,9 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
       { id: 'yulgok-150', buildingCode: 'yulgok', floor: 1 },
       { id: 'dasan-B121', buildingCode: 'dasan', floor: -1 },
       { id: 'shinhak-B103', buildingCode: 'shinhak', floor: -1 },
+      { id: 'yeonam-301', buildingCode: 'yeonam', floor: 3, expectedBadge: '로스쿨 전용' },
+      { id: 'yeonam-401', buildingCode: 'yeonam', floor: 4, expectedBadge: '로스쿨 전용' },
+      { id: 'yeonam-501', buildingCode: 'yeonam', floor: 5, expectedBadge: '로스쿨 전용' },
     ];
 
     for (const room of restrictedRooms) {
@@ -45,6 +48,9 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
       expect(summary.hasRestricted).toBe(true);
       expect(summary.effectiveLevel).toBe('RESTRICTED');
       expect(summary.primaryBadge).toBeTruthy();
+      if ('expectedBadge' in room && room.expectedBadge) {
+        expect(summary.primaryBadge).toBe(room.expectedBadge);
+      }
     }
   });
 
@@ -137,6 +143,12 @@ describe('evaluateRoomPolicies (default ROOM_ACCESS_POLICIES)', () => {
     // seongho-135 is room-specific so it should not appear as a building-wide banner or badge
     expect(getBuildingScopePolicies('seongho', 'all', BASE_CTX)).toHaveLength(0);
     expect(getBuildingBadgePolicy('seongho', BASE_CTX)).toBeNull();
+    // yeonam law-school floors are floor-scoped: no building-wide badge when floor=all
+    expect(getBuildingScopePolicies('yeonam', 'all', BASE_CTX)).toHaveLength(0);
+    expect(getBuildingBadgePolicy('yeonam', BASE_CTX)).toBeNull();
+    expect(getBuildingScopePolicies('yeonam', 5, BASE_CTX).map((p) => p.id)).toEqual([
+      'restricted-yeonam-law-school',
+    ]);
   });
 });
 
