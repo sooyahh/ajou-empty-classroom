@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-12T12:06:07.431043+00:00",
-  "scannedNotices": 161,
+  "updatedAt": "2026-12-13T09:54:43.867955+00:00",
+  "scannedNotices": 160,
   "examPeriods": [
     {
       "id": "exam-2026-04-21-2026-04-27",
@@ -138,23 +138,6 @@
     }
   ],
   "buildingClosures": [
-    {
-      "id": "closure-378135-2026-11-01",
-      "articleNo": "378135",
-      "title": "성호관 건물 10월 31일(토) ~11월 1일(일) 출입 통제",
-      "noticeTitle": "[과학영재교육원] 성호관 건물 10월 31일(토) ~11월 1일(일) 출입 통제 안내",
-      "date": "2026-11-01",
-      "startMin": 0,
-      "endMin": 1020,
-      "buildings": [
-        {
-          "code": "seongho",
-          "name": "성호관"
-        }
-      ],
-      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378135",
-      "postDate": "2026-10-28"
-    },
     {
       "id": "closure-378962-2026-11-14",
       "articleNo": "378962",
