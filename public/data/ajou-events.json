@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-13T09:54:43.867955+00:00",
+  "updatedAt": "2026-12-14T10:25:40.308556+00:00",
   "scannedNotices": 160,
   "examPeriods": [
     {
@@ -32,32 +32,6 @@
     }
   ],
   "events": [
-    {
-      "id": "notice-379930-dasan-506-2026-11-25-900",
-      "sourceType": "NOTICE",
-      "eventKind": "EVENT",
-      "articleNo": "379930",
-      "title": "[불어권협력센터] 2026학년도 릴레이 세미나(4)",
-      "noticeTitle": "당일재공지 / [불어권협력센터] 2026학년도 릴레이 세미나(4) 개최 안내",
-      "category": "행사",
-      "department": "불어권협력센터",
-      "date": "2026-11-25",
-      "startMin": 900,
-      "endMin": 990,
-      "room": {
-        "id": "dasan-506",
-        "buildingCode": "dasan",
-        "buildingName": "다산관",
-        "shortName": "다",
-        "roomNumber": "506",
-        "shortCode": "다506",
-        "displayName": "다산관 506호",
-        "floor": 5,
-        "floorLabel": "5층"
-      },
-      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=379930",
-      "postDate": "2026-11-25"
-    },
     {
       "id": "notice-380373-dasan-109-2026-12-02-990",
       "sourceType": "NOTICE",
