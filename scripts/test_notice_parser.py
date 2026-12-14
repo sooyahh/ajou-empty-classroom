@@ -135,6 +135,54 @@ class TestAjouNoticeParser(unittest.TestCase):
         self.assertEqual(periods[1]["title"], "2학기 기말시험")
         self.assertEqual((periods[1]["startDate"], periods[1]["endDate"]), ("2026-12-15", "2026-12-21"))
 
+    def test_exam_period_end_date_crossing_month(self) -> None:
+        def calendar_html(month: int, date_text: str) -> str:
+            return f"""
+            <div class="b-cal-day-box"><p><span>2026</span></p></div>
+            <div>
+              <p>{month}월</p>
+              <div>
+                <div class="b-cal-wrap">
+                  <p class="b-cal-date">{date_text}</p>
+                  <ul class="b-cal-undergrad"><li>[학부]2학기 중간시험</li></ul>
+                </div>
+              </div>
+            </div>
+            """
+
+        cases = [
+            # 두 자리 월(10·11·12월)로 끝나는 범위가 연도(2010·2011)로 오인되면 안 된다
+            (10, "27(화) <span>~</span> 11.2(월)", ("2026-10-27", "2026-11-02")),
+            (9, "28(월) <span>~</span> 10.5(월)", ("2026-09-28", "2026-10-05")),
+            (4, "28(화) <span>~</span> 5.4(월)", ("2026-04-28", "2026-05-04")),
+            # 연말→연초 및 두 자리 연도 접두사
+            (12, "28(월) <span>~</span> 1.3(일)", ("2026-12-28", "2027-01-03")),
+            (12, "28(월) <span>~</span> 27.1.3(일)", ("2026-12-28", "2027-01-03")),
+            # 단일 날짜
+            (12, "15(화)", ("2026-12-15", "2026-12-15")),
+        ]
+        for month, date_text, expected in cases:
+            with self.subTest(date_text=date_text):
+                periods = parse_academic_calendar_exam_periods(calendar_html(month, date_text), base_year=2026)
+                self.assertEqual(len(periods), 1)
+                self.assertEqual((periods[0]["startDate"], periods[0]["endDate"]), expected)
+                self.assertEqual(periods[0]["id"], f"exam-{expected[0]}-{expected[1]}")
+
+    def test_exam_period_with_end_before_start_is_dropped(self) -> None:
+        html_text = """
+        <div class="b-cal-day-box"><p><span>2026</span></p></div>
+        <div>
+          <p>10월</p>
+          <div>
+            <div class="b-cal-wrap">
+              <p class="b-cal-date">27(화) <span>~</span> 20(화)</p>
+              <ul class="b-cal-undergrad"><li>[학부]2학기 중간시험</li></ul>
+            </div>
+          </div>
+        </div>
+        """
+        self.assertEqual(parse_academic_calendar_exam_periods(html_text, base_year=2026), [])
+
 
     def test_extracts_exam_building_closure_per_day(self) -> None:
         detail = {

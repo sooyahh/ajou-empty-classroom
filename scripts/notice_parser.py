@@ -817,7 +817,12 @@ def parse_academic_calendar_exam_periods(
             s_year = year + 1 if s_month <= 2 else year
 
             if len(parts) >= 2:
-                m_end = re.search(r"(?:(\d{2})\.)?(?:(\d{1,2})\.)?(\d{1,2})", parts[1])
+                # Two-digit year prefix ("27.1.3") only when followed by month.day, so that
+                # cross-month ends like "11.2(월)" are not misread as year 2011.
+                m_end = re.search(
+                    r"(?:(\d{2})\.(?=\d{1,2}\.\d))?(?:(\d{1,2})\.)?(\d{1,2})",
+                    parts[1],
+                )
                 if m_end:
                     e_year_short, e_month_s, e_day_s = m_end.groups()
                     e_month = int(e_month_s) if e_month_s else s_month
@@ -835,6 +840,8 @@ def parse_academic_calendar_exam_periods(
                 start_iso = date(s_year, s_month, s_day).isoformat()
                 end_iso = date(e_year, e_month, e_day).isoformat()
             except ValueError:
+                continue
+            if end_iso < start_iso:
                 continue
 
             for title in exam_titles:
