@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-14T10:25:40.308556+00:00",
+  "updatedAt": "2026-12-15T16:23:25.877101+00:00",
   "scannedNotices": 160,
   "examPeriods": [
     {
@@ -109,6 +109,32 @@
       },
       "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=380392",
       "postDate": "2026-12-02"
+    },
+    {
+      "id": "notice-381042-paldal-311-2027-01-06-600",
+      "sourceType": "NOTICE",
+      "eventKind": "EVENT",
+      "articleNo": "381042",
+      "title": "[수학과/BK21] 「겨울학교: 의료·보건 데이터 분석」 개최 및 참가",
+      "noticeTitle": "[수학과/BK21] 「겨울학교: 의료·보건 데이터 분석」 개최 및 참가 신청 안내(~12.30 18:00까지)",
+      "category": "행사",
+      "department": "수학과",
+      "date": "2027-01-06",
+      "startMin": 600,
+      "endMin": 970,
+      "room": {
+        "id": "paldal-311",
+        "buildingCode": "paldal",
+        "buildingName": "팔달관",
+        "shortName": "팔",
+        "roomNumber": "311",
+        "shortCode": "팔311",
+        "displayName": "팔달관 311호",
+        "floor": 3,
+        "floorLabel": "3층"
+      },
+      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=381042",
+      "postDate": "2026-12-15"
     }
   ],
   "buildingClosures": [
