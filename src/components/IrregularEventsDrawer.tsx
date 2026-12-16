@@ -22,8 +22,10 @@ import {
   type NoticeEvent,
 } from '../types/timetable';
 import {
+  formatDateYmd,
   formatMinutes,
   getDayKeyFromYmd,
+  getExamPeriodJumpDate,
   getRequiredConfirmations,
   isVerifiedCommunitySchedule,
 } from '../lib/availability';
@@ -265,22 +267,35 @@ export function IrregularEventsDrawer({
                     <span>아주대 정기시험 기간</span>
                   </div>
                   <p className="mt-1 text-[12px] leading-relaxed text-grey-700">
-                    시험기간 날짜를 누르면 해당 기간으로 이동해 고사장 안내 배너를 확인할 수 있어요.
+                    시험기간 날짜를 누르면 해당 기간(진행 중이면 오늘)으로 이동해 고사장 안내 배너를 확인할 수 있어요.
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {examPeriods.map((ep) => (
-                      <button
-                        key={ep.id}
-                        type="button"
-                        onClick={() => {
-                          onJumpToDate(ep.startDate);
-                          onClose();
-                        }}
-                        className="rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-ochre shadow-xs hover:bg-grey-50"
-                      >
-                        {ep.title} {ep.startDate.slice(5)}–{ep.endDate.slice(5)}
-                      </button>
-                    ))}
+                    {examPeriods.map((ep) => {
+                      const todayYmd = formatDateYmd(new Date());
+                      const isOngoing = ep.startDate <= todayYmd && todayYmd <= ep.endDate;
+                      const rangeLabel = `${ep.startDate.slice(5).replace('-', '.')}–${ep.endDate
+                        .slice(5)
+                        .replace('-', '.')}`;
+                      return (
+                        <button
+                          key={ep.id}
+                          type="button"
+                          onClick={() => {
+                            onJumpToDate(getExamPeriodJumpDate(ep, todayYmd));
+                            onClose();
+                          }}
+                          aria-label={`${ep.title} ${rangeLabel}${isOngoing ? ', 진행 중, 오늘로 이동' : ', 시작일로 이동'}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-ochre shadow-xs hover:bg-grey-50"
+                        >
+                          {isOngoing && (
+                            <span className="rounded-full bg-ochre-soft px-1.5 py-px text-[10.5px] font-bold text-ochre ring-1 ring-ochre-border">
+                              진행 중
+                            </span>
+                          )}
+                          {ep.title} {rangeLabel}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}
