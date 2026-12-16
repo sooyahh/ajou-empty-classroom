@@ -6,6 +6,7 @@ import {
   getTimelineTicks,
   evaluateRoomAvailability,
   findActiveExamPeriod,
+  getExamPeriodJumpDate,
   formatDurationKo,
   formatMinutes,
   getDateForDayInSameWeek,
@@ -344,6 +345,21 @@ describe('mergeRoomsWithExternalEvents (Notice + Club + LiveReport)', () => {
     expect(findActiveExamPeriod('2026-12-18', periods)?.title).toBe('2학기 기말시험');
     expect(findActiveExamPeriod('2026-12-21', periods)?.title).toBe('2학기 기말시험');
     expect(findActiveExamPeriod('2026-12-22', periods)).toBeNull();
+  });
+
+  it('jumps to today for an ongoing exam period and to the start date otherwise', () => {
+    const period = {
+      id: 'exam-2026-12-15-2026-12-21',
+      title: '2학기 기말시험',
+      startDate: '2026-12-15',
+      endDate: '2026-12-21',
+      sourceUrl: 'https://www.ajou.ac.kr/kr/bachelor/schedule.do',
+    };
+    expect(getExamPeriodJumpDate(period, '2026-12-01')).toBe('2026-12-15');
+    expect(getExamPeriodJumpDate(period, '2026-12-15')).toBe('2026-12-15');
+    expect(getExamPeriodJumpDate(period, '2026-12-16')).toBe('2026-12-16');
+    expect(getExamPeriodJumpDate(period, '2026-12-21')).toBe('2026-12-21');
+    expect(getExamPeriodJumpDate(period, '2026-12-22')).toBe('2026-12-15');
   });
 });
 

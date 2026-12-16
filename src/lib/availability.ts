@@ -98,6 +98,14 @@ export function isUpcomingExamPeriod(ep: ExamPeriod, nowDate: Date): boolean {
   return ep.endDate >= todayYmd;
 }
 
+/**
+ * 시험기간 바로가기로 이동할 날짜. 이미 진행 중인 기간이면 지난 시작일 대신 오늘로 이동해요.
+ */
+export function getExamPeriodJumpDate(ep: ExamPeriod, todayYmd: string): string {
+  if (ep.startDate <= todayYmd && todayYmd <= ep.endDate) return todayYmd;
+  return ep.startDate;
+}
+
 const WEEKLY_SCHEDULE_TTL_DAYS = 28;
 export const REPORT_HIDE_THRESHOLD = 2;
 
