@@ -15,6 +15,7 @@ from notice_parser import (
     extract_building_closures_from_notice,
     extract_events_from_notice,
     extract_rooms_from_text,
+    normalize_event_activity_title,
     parse_academic_calendar_exam_periods,
 )
 
@@ -80,6 +81,31 @@ class TestAjouNoticeParser(unittest.TestCase):
         self.assertEqual(
             repost_events[0]["title"], "[불어권협력센터] 2026학년도 릴레이 세미나(4)"
         )
+
+    def test_normalize_event_activity_title_strips_markers_and_compound_suffixes(self) -> None:
+        cases = [
+            # 실제 수집 사례: '개최 및 참가 신청 안내'가 '개최 및 참가'로 남던 문제
+            (
+                "[수학과/BK21] 「겨울학교: 의료·보건 데이터 분석」 개최 및 참가 신청 안내(~12.30 18:00까지)",
+                "[수학과/BK21] 「겨울학교: 의료·보건 데이터 분석」",
+            ),
+            # 실제 수집 사례: 제목 앞 '★오늘마감!' 표식
+            (
+                "★오늘마감! [앵커] 경기도형 창업특화주택(청년형) 입주자 모집 설명회(선착순 50명)",
+                "[앵커] 경기도형 창업특화주택(청년형) 입주자 모집 설명회(선착순 50명)",
+            ),
+            ("[마감임박] [SW] 해커톤 진행/참여 안내", "[SW] 해커톤"),
+            ("[긴급] [학생처] 특강 운영 안내", "[학생처] 특강"),
+            ("당일재공지 / [불어권협력센터] 릴레이 세미나(5) 개최 안내", "[불어권협력센터] 릴레이 세미나(5)"),
+            # 행사 이름의 일부인 단어는 지우지 않는다
+            ("긴급구조 교육 개최 안내", "긴급구조 교육"),
+            ("D-Day 축제", "D-Day 축제"),
+            # 지울 것만 남는 제목은 원문을 유지한다
+            ("오늘마감", "오늘마감"),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize_event_activity_title(raw), expected)
 
     def test_multi_room_comma_list_extraction(self) -> None:
         rooms = extract_rooms_from_text("다산관 B106호, B121호(대강당)")

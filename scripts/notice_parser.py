@@ -318,12 +318,21 @@ def normalize_event_activity_title(raw_title: str) -> str:
     t = raw_title.strip()
     # Remove leading repost prefixes
     t = re.sub(r"^(?:당일\s*재공지|재공지)\s*[/·:\-]?\s*", "", t)
+    # Remove leading urgency markers like '★오늘마감!', '[마감임박]', '[긴급]'
+    t = re.sub(
+        r"^(?:[★☆※◆■●▶\s]*(?:[\[(](?:오늘\s*마감|마감\s*임박|D-\d+|긴급)[\])]|오늘\s*마감|마감\s*임박)"
+        r"[!！]*\s*)+",
+        "",
+        t,
+    )
+    t = re.sub(r"^[★☆※◆■●▶]+\s*", "", t)
     # Remove proctor recruitment phrases
     t = re.sub(r"\s*대학원생\s*감독(?:자|관)?\s*모집(?:\s*안내)?", "", t)
     t = re.sub(r"\s*감독(?:자|관|위원)?\s*모집(?:\s*안내)?", "", t)
     # Remove participant recruitment / announcement suffixes
     t = re.sub(r"\s*참가(?:자|팀|학생)?\s*모집.*$", "", t)
-    t = re.sub(r"\s*(?:개최|진행|운영|신청|참여|참가)\s*안내.*$", "", t)
+    # Single or compound suffixes: '신청 안내', '개최 및 참가 신청 안내', '진행/참여 안내'
+    t = re.sub(r"\s*(?:(?:개최|진행|운영|신청|참여|참가)\s*(?:및|/|·)?\s*)+안내.*$", "", t)
     # Remove trailing date parentheses like (12.03.(목))
     t = re.sub(r"\s*\(\d{1,2}[./]\d{1,2}\.?(?:\([월화수목금토일]\))?\)\s*$", "", t)
     t = re.sub(r"\s+", " ", t).strip()
