@@ -785,8 +785,11 @@ def parse_academic_calendar_exam_periods(
         m_yr = re.search(r'<div[^>]*class="b-cal-day-box"[^>]*>[\s\S]*?<span>(20\d{2})</span>', schedule_html)
         year = int(m_yr.group(1)) if m_yr else datetime.now().year
 
+    # Month headers are "3월" … "12월", but January/February of the next calendar year are
+    # written with a year prefix such as "2027. 1월"; both forms must start a month block.
     month_blocks = re.findall(
-        r"<p>\s*(\d{1,2})월\s*</p>([\s\S]*?)(?=<p>\s*\d{1,2}월\s*</p>|</div>\s*</div>\s*</div>)",
+        r"<p>\s*(?:(20\d{2})\.\s*)?(\d{1,2})월\s*</p>([\s\S]*?)"
+        r"(?=<p>\s*(?:20\d{2}\.\s*)?\d{1,2}월\s*</p>|</div>\s*</div>\s*</div>)",
         schedule_html,
     )
 
@@ -794,8 +797,12 @@ def parse_academic_calendar_exam_periods(
     seen_ids: set[str] = set()
     source_url = f"https://www.ajou.ac.kr/kr/bachelor/schedule.do?mode=userList&year={year}"
 
-    for month_str, body in month_blocks:
+    for block_year_str, month_str, body in month_blocks:
         month_num = int(month_str)
+        if block_year_str:
+            block_year = int(block_year_str)
+        else:
+            block_year = year + 1 if month_num <= 2 else year
 
         wraps = re.findall(
             r'<p[^>]*class="b-cal-date"[^>]*>([\s\S]*?)</p>\s*<ul[^>]*>([\s\S]*?)</ul>',
@@ -823,7 +830,7 @@ def parse_academic_calendar_exam_periods(
                 continue
             s_month = int(m_start.group(1)) if m_start.group(1) else month_num
             s_day = int(m_start.group(2))
-            s_year = year + 1 if s_month <= 2 else year
+            s_year = block_year + 1 if (month_num == 12 and s_month <= 2) else block_year
 
             if len(parts) >= 2:
                 # Two-digit year prefix ("27.1.3") only when followed by month.day, so that
@@ -839,7 +846,7 @@ def parse_academic_calendar_exam_periods(
                     if e_year_short:
                         e_year = 2000 + int(e_year_short)
                     else:
-                        e_year = s_year + 1 if (s_month == 12 and e_month <= 2) else s_year
+                        e_year = s_year + 1 if e_month < s_month else s_year
                 else:
                     e_year, e_month, e_day = s_year, s_month, s_day
             else:

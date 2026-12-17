@@ -194,6 +194,44 @@ class TestAjouNoticeParser(unittest.TestCase):
                 self.assertEqual((periods[0]["startDate"], periods[0]["endDate"]), expected)
                 self.assertEqual(periods[0]["id"], f"exam-{expected[0]}-{expected[1]}")
 
+    def test_exam_period_in_year_prefixed_january_header(self) -> None:
+        # 실제 학사일정은 다음 해 1·2월 머리글을 "2027. 1월"처럼 연도와 함께 표기한다.
+        # 이 머리글도 월 구분으로 인식해야 1·2월 일정이 누락되거나 12월로 오인되지 않는다.
+        html_text = """
+        <div class="b-cal-day-box"><p><span>2026</span></p></div>
+        <div>
+          <p>
+            12월
+          </p>
+          <div>
+            <div class="b-cal-wrap">
+              <p class="b-cal-date">15(화) <span>~</span> 21(월)</p>
+              <ul class="b-cal-undergrad"><li><span class="b-cal-pc-hide">[학부]</span>2학기 기말시험</li></ul>
+            </div>
+          </div>
+        </div>
+        <div>
+          <p>
+            2027.
+            1월
+          </p>
+          <div>
+            <div class="b-cal-wrap">
+              <p class="b-cal-date">11(월) <span>~</span> 15(금)</p>
+              <ul class="b-cal-undergrad"><li><span class="b-cal-pc-hide">[학부]</span>동계 계절수업 기말시험</li></ul>
+            </div>
+          </div>
+        </div>
+        """
+        periods = parse_academic_calendar_exam_periods(html_text, base_year=2026)
+        self.assertEqual(
+            [(p["title"], p["startDate"], p["endDate"]) for p in periods],
+            [
+                ("2학기 기말시험", "2026-12-15", "2026-12-21"),
+                ("동계 계절수업 기말시험", "2027-01-11", "2027-01-15"),
+            ],
+        )
+
     def test_exam_period_with_end_before_start_is_dropped(self) -> None:
         html_text = """
         <div class="b-cal-day-box"><p><span>2026</span></p></div>
