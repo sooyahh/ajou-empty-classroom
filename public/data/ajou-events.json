@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-20T01:38:40.340485+00:00",
-  "scannedNotices": 161,
+  "updatedAt": "2026-12-21T01:47:34.997050+00:00",
+  "scannedNotices": 159,
   "examPeriods": [
     {
       "id": "exam-2026-04-21-2026-04-27",
@@ -171,88 +171,6 @@
       ],
       "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378962",
       "postDate": "2026-11-09"
-    },
-    {
-      "id": "closure-378716-2026-12-05",
-      "articleNo": "378716",
-      "title": "2027학년도 논술고사 실시에 따른 고사건물 출입통제",
-      "noticeTitle": "2027학년도 논술고사 실시에 따른 고사건물 출입통제 및 출입허가신청 안내",
-      "date": "2026-12-05",
-      "startMin": 360,
-      "endMin": 1380,
-      "buildings": [
-        {
-          "code": "dasan",
-          "name": "다산관"
-        },
-        {
-          "code": "seongho",
-          "name": "성호관"
-        },
-        {
-          "code": "pharmacy",
-          "name": "약학관"
-        },
-        {
-          "code": "yulgok",
-          "name": "율곡관"
-        },
-        {
-          "code": "gym",
-          "name": "체육관"
-        },
-        {
-          "code": "paldal",
-          "name": "팔달관"
-        },
-        {
-          "code": "library",
-          "name": "중앙도서관"
-        }
-      ],
-      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378716",
-      "postDate": "2026-11-05"
-    },
-    {
-      "id": "closure-378716-2026-12-06",
-      "articleNo": "378716",
-      "title": "2027학년도 논술고사 실시에 따른 고사건물 출입통제",
-      "noticeTitle": "2027학년도 논술고사 실시에 따른 고사건물 출입통제 및 출입허가신청 안내",
-      "date": "2026-12-06",
-      "startMin": 360,
-      "endMin": 1140,
-      "buildings": [
-        {
-          "code": "dasan",
-          "name": "다산관"
-        },
-        {
-          "code": "seongho",
-          "name": "성호관"
-        },
-        {
-          "code": "pharmacy",
-          "name": "약학관"
-        },
-        {
-          "code": "yulgok",
-          "name": "율곡관"
-        },
-        {
-          "code": "gym",
-          "name": "체육관"
-        },
-        {
-          "code": "paldal",
-          "name": "팔달관"
-        },
-        {
-          "code": "library",
-          "name": "중앙도서관"
-        }
-      ],
-      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378716",
-      "postDate": "2026-11-05"
     }
   ]
 }
