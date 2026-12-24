@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-23T03:02:44.930585+00:00",
-  "scannedNotices": 160,
+  "updatedAt": "2026-12-24T03:00:16.204757+00:00",
+  "scannedNotices": 159,
   "examPeriods": [
     {
       "id": "exam-2026-04-21-2026-04-27",
@@ -33,32 +33,6 @@
   ],
   "events": [
     {
-      "id": "notice-380373-dasan-109-2026-12-02-990",
-      "sourceType": "NOTICE",
-      "eventKind": "EVENT",
-      "articleNo": "380373",
-      "title": "[불어권협력센터] 2026학년도 릴레이 세미나(5)",
-      "noticeTitle": "당일재공지 / [불어권협력센터] 2026학년도 릴레이 세미나(5) 개최 안내",
-      "category": "행사",
-      "department": "불어권협력센터",
-      "date": "2026-12-02",
-      "startMin": 990,
-      "endMin": 1080,
-      "room": {
-        "id": "dasan-109",
-        "buildingCode": "dasan",
-        "buildingName": "다산관",
-        "shortName": "다",
-        "roomNumber": "109",
-        "shortCode": "다109",
-        "displayName": "다산관 109호",
-        "floor": 1,
-        "floorLabel": "1층"
-      },
-      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=380373",
-      "postDate": "2026-12-02"
-    },
-    {
       "id": "notice-380547-yulgok-151-2026-12-08-720",
       "sourceType": "NOTICE",
       "eventKind": "EVENT",
@@ -83,32 +57,6 @@
       },
       "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=380547",
       "postDate": "2026-12-04"
-    },
-    {
-      "id": "notice-380392-hyegang-209-2026-12-09-1020",
-      "sourceType": "NOTICE",
-      "eventKind": "EVENT",
-      "articleNo": "380392",
-      "title": "[약학대학] [2026.12.09.(수)] 약학대학 특론세미나2 / 강건욱 교수(서울대학교 약학대학) 초청 세미나",
-      "noticeTitle": "[약학대학] [2026.12.09.(수)] 약학대학 특론세미나2 / 강건욱 교수(서울대학교 약학대학) 초청 세미나 개최 안내",
-      "category": "학사",
-      "department": "약학대학 교학팀",
-      "date": "2026-12-09",
-      "startMin": 1020,
-      "endMin": 1140,
-      "room": {
-        "id": "hyegang-209",
-        "buildingCode": "hyegang",
-        "buildingName": "혜강관",
-        "shortName": "혜",
-        "roomNumber": "209",
-        "shortCode": "혜209",
-        "displayName": "혜강관 209호",
-        "floor": 2,
-        "floorLabel": "2층"
-      },
-      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=380392",
-      "postDate": "2026-12-02"
     },
     {
       "id": "notice-381042-paldal-311-2027-01-06-600",
