@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-24T03:00:16.204757+00:00",
-  "scannedNotices": 159,
+  "updatedAt": "2026-12-25T02:52:54.316640+00:00",
+  "scannedNotices": 158,
   "examPeriods": [
     {
       "id": "exam-2026-04-21-2026-04-27",
@@ -85,40 +85,5 @@
       "postDate": "2026-12-15"
     }
   ],
-  "buildingClosures": [
-    {
-      "id": "closure-378962-2026-11-14",
-      "articleNo": "378962",
-      "title": "제109회 한국어능력시험(TOPIK) 시행에 따른 성호관 출입 제한",
-      "noticeTitle": "제109회 한국어능력시험(TOPIK) 시행에 따른 성호관 출입 제한 안내(11.14~11.15)",
-      "date": "2026-11-14",
-      "startMin": 0,
-      "endMin": 1440,
-      "buildings": [
-        {
-          "code": "seongho",
-          "name": "성호관"
-        }
-      ],
-      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378962",
-      "postDate": "2026-11-09"
-    },
-    {
-      "id": "closure-378962-2026-11-15",
-      "articleNo": "378962",
-      "title": "제109회 한국어능력시험(TOPIK) 시행에 따른 성호관 출입 제한",
-      "noticeTitle": "제109회 한국어능력시험(TOPIK) 시행에 따른 성호관 출입 제한 안내(11.14~11.15)",
-      "date": "2026-11-15",
-      "startMin": 0,
-      "endMin": 1440,
-      "buildings": [
-        {
-          "code": "seongho",
-          "name": "성호관"
-        }
-      ],
-      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=378962",
-      "postDate": "2026-11-09"
-    }
-  ]
+  "buildingClosures": []
 }
