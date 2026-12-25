@@ -240,6 +240,20 @@ def _to_24h(hour: int, ampm: str | None) -> int:
     return hour
 
 
+def _infer_year(month: int, ref_year: int, ref_month: int) -> int:
+    """Guess the year of a year-less "M.D" date relative to the notice's post month.
+
+    Notices around New Year mention dates on the other side of it: a November/December post
+    about "1.5" means next January, and a January/February post recalling "12.30" means last
+    December (not a phantom event eleven months ahead).
+    """
+    if ref_month >= 11 and month <= 2:
+        return ref_year + 1
+    if ref_month <= 2 and month >= 11:
+        return ref_year - 1
+    return ref_year
+
+
 def extract_date_from_text(text: str, ref_year: int, ref_month: int = 1) -> str | None:
     """Extract YYYY-MM-DD date from Korean text."""
     m_full = DATE_FULL_PATTERN.search(text)
@@ -263,7 +277,7 @@ def extract_date_from_text(text: str, ref_year: int, ref_month: int = 1) -> str 
         if "/" not in matched_str and "월" not in matched_str and "(" not in matched_str:
             if "." not in matched_str:
                 continue
-        year = ref_year + 1 if (ref_month >= 11 and mo <= 2) else ref_year
+        year = _infer_year(mo, ref_year, ref_month)
         try:
             return date(year, mo, d).isoformat()
         except ValueError:
@@ -581,7 +595,7 @@ def _closure_dated_ranges(
         tail = text[m.end() : m.end() + 1]
         if tail in (":", "원", "명", "%"):
             continue
-        year = int(y_s) if y_s else (ref_year + 1 if (ref_month >= 11 and mo <= 2) else ref_year)
+        year = int(y_s) if y_s else _infer_year(mo, ref_year, ref_month)
         try:
             iso = date(year, mo, d).isoformat()
         except ValueError:
