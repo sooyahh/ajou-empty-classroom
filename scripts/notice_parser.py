@@ -333,8 +333,14 @@ def normalize_event_activity_title(raw_title: str) -> str:
     t = re.sub(r"\s*참가(?:자|팀|학생)?\s*모집.*$", "", t)
     # Single or compound suffixes: '신청 안내', '개최 및 참가 신청 안내', '진행/참여 안내'
     t = re.sub(r"\s*(?:(?:개최|진행|운영|신청|참여|참가)\s*(?:및|/|·)?\s*)+안내.*$", "", t)
-    # Remove trailing date parentheses like (12.03.(목))
-    t = re.sub(r"\s*\(\d{1,2}[./]\d{1,2}\.?(?:\([월화수목금토일]\))?\)\s*$", "", t)
+    # Remove bracketed date tags anywhere, e.g. '[2026.12.09.(수)]', '(12.03.(목))', '[12/9]'.
+    # The event date is shown separately, so the tag only duplicates it.
+    t = re.sub(
+        r"\s*[\[(]\s*(?:20\d{2}\s*[./-]\s*)?\d{1,2}\s*[./-]\s*\d{1,2}\.?\s*"
+        r"(?:\(\s*[월화수목금토일]\s*\))?\s*[\])]",
+        " ",
+        t,
+    )
     t = re.sub(r"\s+", " ", t).strip()
     return t or raw_title.strip()
 
