@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-28T02:37:01.939535+00:00",
-  "scannedNotices": 158,
+  "updatedAt": "2026-12-29T04:32:35.035423+00:00",
+  "scannedNotices": 159,
   "examPeriods": [
     {
       "id": "exam-2026-04-21-2026-04-27",
@@ -57,6 +57,32 @@
       },
       "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=381042",
       "postDate": "2026-12-15"
+    },
+    {
+      "id": "notice-381559-paldal-1020-2027-01-27-600",
+      "sourceType": "NOTICE",
+      "eventKind": "EVENT",
+      "articleNo": "381559",
+      "title": "[미래자동차 Skill-UP] VISSIM 실습 특강",
+      "noticeTitle": "[미래자동차 Skill-UP] VISSIM 실습 특강 신청 안내(~1/18)",
+      "category": "비교과",
+      "department": "미래자동차 혁신융합대학사업단",
+      "date": "2027-01-27",
+      "startMin": 600,
+      "endMin": 960,
+      "room": {
+        "id": "paldal-1020",
+        "buildingCode": "paldal",
+        "buildingName": "팔달관",
+        "shortName": "팔",
+        "roomNumber": "1020",
+        "shortCode": "팔1020",
+        "displayName": "팔달관 1020호",
+        "floor": 10,
+        "floorLabel": "10층"
+      },
+      "sourceUrl": "https://www.ajou.ac.kr/kr/ajou/notice.do?mode=view&articleNo=381559",
+      "postDate": "2026-12-28"
     }
   ],
   "buildingClosures": []
