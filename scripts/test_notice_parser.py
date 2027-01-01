@@ -13,6 +13,7 @@ if str(SCRIPT_DIR) not in sys.path:
 from notice_parser import (
     _closure_dated_ranges,
     extract_building_closures_from_notice,
+    extract_date_from_text,
     extract_events_from_notice,
     extract_rooms_from_text,
     normalize_event_activity_title,
@@ -320,6 +321,19 @@ class TestAjouNoticeParser(unittest.TestCase):
                 "2026-10-28",
             ),
             [("2026-11-01", 0, 1020)],
+        )
+
+    def test_year_less_dates_across_new_year(self) -> None:
+        # December post about January -> next year
+        self.assertEqual(extract_date_from_text("1월 5일(화) 특강", 2026, 12), "2027-01-05")
+        # January post recalling December -> last year, not a phantom event next December
+        self.assertEqual(extract_date_from_text("12/30(수) 행사 결과", 2027, 1), "2026-12-30")
+        # Mid-year posts keep the post year
+        self.assertEqual(extract_date_from_text("12월 3일 행사", 2026, 6), "2026-12-03")
+        # A January closure notice spanning New Year keeps only the dates from the post date on
+        self.assertEqual(
+            _closure_dated_ranges("12.31(목) ~ 1.2(토) 출입 통제", 2027, 1, "2027-01-01"),
+            [("2027-01-02", 0, 1440)],
         )
 
 if __name__ == "__main__":
